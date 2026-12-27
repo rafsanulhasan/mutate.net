@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blazor and bUnit · mutate.net</title>
+<meta name="description" content="mutate.net mutates Blazor components, .razor files included, and runs their bUnit tests like any other tests. There is nothing to configure: point it at the …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/blazor.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Blazor and bUnit · mutate.net">
+<meta property="og:description" content="mutate.net mutates Blazor components, .razor files included, and runs their bUnit tests like any other tests. There is nothing to configure: point it at the …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/blazor.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html" aria-current="page">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="blazor-components-and-bunit">Blazor components and bUnit</h1>
+<p>mutate.net mutates Blazor components, <code>.razor</code> files included, and runs their <a href="https://bunit.dev">bUnit</a> tests like any
+other tests. There is nothing to configure: point it at the project that holds the components.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet mutate <span class="word">--project</span> src/Bank.Operations</code></pre></div>
+<p>The tests run on Microsoft.Testing.Platform or VSTest as usual. bUnit 2 with xUnit v3 is what was tried; both the .NET 10 and
+.NET 11 SDKs work.</p>
+<h2 id="what-is-mutated">What is mutated<a class="anchor" href="#what-is-mutated" aria-label="Link to this section">#</a></h2>
+<p><strong>The C# in <code>.razor</code> files</strong> gets every C# mutator: <code>@code</code> blocks, the conditions and bodies of <code>@if</code>, <code>@foreach</code> and
+<code>@switch</code>, attribute expressions, event lambdas and output expressions. Code-behind (<code>.razor.cs</code>) and components
+written as plain classes were mutated before and still are.</p>
+<p><strong>The markup</strong> gets the <code>blazor.*</code> mutators below. They change what the component renders or how it reacts, which is
+what a bUnit test looks at: <code>Find(...).Click()</code> throws when the handler is gone, and <code>MarkupMatches</code>, <code>TextContent</code> and
+<code>HasAttribute</code> see missing output.</p>
+<p>Mutants are reported at their line and column in the <code>.razor</code> file. File globs match that file too:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--mutate</span> <span class="text">&#39;**/*.razor&#39;</span>
+dotnet mutate <span class="word">--mutate</span> <span class="text">&#39;!Pages/**/*.razor&#39;</span></code></pre></div>
+<p>A <code>mutate.json</code> with <code>&quot;mutate&quot;: [&quot;**/*.cs&quot;]</code> leaves the <code>.razor</code> files out; add <code>&quot;**/*.razor&quot;</code> to mutate them.
+<code>dotnet mutate init</code> writes both when the project has <code>.razor</code> files.</p>
+<h2 id="the-mutators">The mutators<a class="anchor" href="#the-mutators" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Profile</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>blazor.remove-event-handler</code></td>
+<td>default</td>
+<td>Removes <code>@onclick=&quot;Save&quot;</code>, or an <code>EventCallback</code> parameter of a component (<code>OnValidSubmit=&quot;Submit&quot;</code>).</td>
+</tr>
+<tr>
+<td><code>blazor.remove-event-modifier</code></td>
+<td>default</td>
+<td>Removes <code>@onclick:preventDefault</code> or <code>@onclick:stopPropagation</code>. With a value (<code>=&quot;true&quot;</code>), <code>bool.*</code> flips it instead.</td>
+</tr>
+<tr>
+<td><code>blazor.bind-one-way</code></td>
+<td>default</td>
+<td><code>@bind</code> still shows the value, but an edit is no longer written back.</td>
+</tr>
+<tr>
+<td><code>blazor.skip-bind-after</code></td>
+<td>default</td>
+<td>The <code>@bind:after</code> callback is not called.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-parameter</code></td>
+<td>default</td>
+<td>Does not pass a parameter to a component, so its default applies.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-child-content</code></td>
+<td>default</td>
+<td>Does not pass child content, or another <code>RenderFragment</code>, to a component.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-ref</code></td>
+<td>default</td>
+<td>Does not set the <code>@ref</code> field.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-output</code></td>
+<td>default</td>
+<td>Does not render <code>@expression</code>.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-attribute</code></td>
+<td>default</td>
+<td>Removes an attribute whose value has C# in it (<code>disabled=&quot;@busy&quot;</code>), the value <code>@bind</code> shows, or <code>@attributes</code>.</td>
+</tr>
+<tr>
+<td><code>blazor.skip-callback</code></td>
+<td>default</td>
+<td><code>Changed.InvokeAsync(x)</code> → <code>Task.CompletedTask</code>, where it is returned or passed on. <code>await Changed.InvokeAsync(x);</code> is removed by <code>statement.remove-expression</code>.</td>
+</tr>
+<tr>
+<td><code>blazor.skip-state-has-changed</code></td>
+<td>default</td>
+<td><code>InvokeAsync(StateHasChanged)</code> → <code>InvokeAsync(() =&gt; { })</code>. <code>StateHasChanged();</code> is removed by <code>statement.remove-void-call</code>.</td>
+</tr>
+<tr>
+<td><code>blazor.should-render-true</code>, <code>blazor.should-render-false</code></td>
+<td>default</td>
+<td>An override of <code>ShouldRender</code> returns <code>true</code> or <code>false</code>.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-markup</code></td>
+<td>strong</td>
+<td>Removes static text or elements.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-static-attribute</code></td>
+<td>strong</td>
+<td>Removes a plain HTML attribute (<code>class=&quot;total&quot;</code>, <code>role=&quot;status&quot;</code>).</td>
+</tr>
+<tr>
+<td><code>blazor.remove-key</code></td>
+<td>strong</td>
+<td>Removes <code>@key</code>.</td>
+</tr>
+<tr>
+<td><code>blazor.remove-render-mode</code></td>
+<td>strong</td>
+<td>Removes <code>@rendermode</code>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The strong ones are opt-in because few tests check every label, class and key. <code>--mutator-profile strong</code> turns them on
+with the other strong mutators, <code>--include-mutator blazor.remove-markup</code> one at a time, and <code>--exclude-mutator blazor.*</code>
+turns all of them off. <code>skip-callback</code>, <code>skip-state-has-changed</code> and <code>should-render-*</code> also apply to <code>.cs</code> files.</p>
+<h2 id="leaving-code-out">Leaving code out<a class="anchor" href="#leaving-code-out" aria-label="Link to this section">#</a></h2>
+<p>In <code>@code</code>, use the usual comment. In markup, use a Razor comment on the line above:</p>
+<div class="code"><pre tabindex="0"><code>@* mutate-disable-next-line blazor.remove-output -- shown <span class="word">for</span> debugging only *@
+&lt;small&gt;@_renders&lt;/small&gt;</code></pre></div>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<p>Razor compiles a <code>.razor</code> file to C# with a source generator, and marks the code it copied from the file with <code>#line</code>.
+mutate.net places its mutants in that generated C#, in the same single build as all others. It touches only code that
+maps back to the file and whose text is really there, plus the render tree calls that stand for markup. Tags, attribute
+names and static text have no <code>#line</code>, so they are looked up in the <code>.razor</code> file; markup that cannot be found is not
+mutated rather than reported at the wrong place.</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Changes that only a browser notices are not here: Playwright tests turn those on (<a href="playwright.html">playwright.md</a>).</li>
+<li><code>.cshtml</code> files (Razor Pages and MVC views) have mutators of their own: <a href="razor-pages.html">razor-pages.md</a>.</li>
+<li><code>@bind:set</code> has no mutator of its own. The method it names is mutated as C#.</li>
+<li>For a generic component whose type argument is inferred, such as <code>&lt;CascadingValue Value=&quot;x&quot;&gt;</code>, parameters are mutated
+but its child content is not.</li>
+<li>Two components on one line with the same static text can have a static-markup mutant reported at the first of them.</li>
+<li>All the markup of a component is one method, so an edit to it tests all of that component's markup mutants again. Mutants in <code>@code</code> methods
+keep their results.</li>
+<li>Some mutants are equivalent more often than others: <code>StateHasChanged</code> inside an event handler, where Blazor renders
+anyway, and <code>@key</code> on a list whose items hold no state.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/blazor.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="platforms.html"><span>Previous</span>MAUI and target frameworks</a><a rel="next" href="razor-pages.html"><span>Next</span>Razor Pages and MVC views</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-is-mutated">What is mutated</a></li>
+<li class="level-2"><a href="#the-mutators">The mutators</a></li>
+<li class="level-2"><a href="#leaving-code-out">Leaving code out</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

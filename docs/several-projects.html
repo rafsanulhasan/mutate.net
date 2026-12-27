@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Several projects in one run · mutate.net</title>
+<meta name="description" content="One test project often tests several assemblies, and several test projects often test one. mutate.net runs them together: every project is mutated, every test …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/several-projects.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Several projects in one run · mutate.net">
+<meta property="og:description" content="One test project often tests several assemblies, and several test projects often test one. mutate.net runs them together: every project is mutated, every test …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/several-projects.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details open><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html" aria-current="page">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="several-projects-and-test-projects-in-one-run">Several projects and test projects in one run</h1>
+<p>One test project often tests several assemblies, and several test projects often test one. mutate.net runs them together: every project
+is mutated, every test project runs once for all the projects it references, and there is one report and one score.</p>
+<h2 id="on-the-command-line">On the command line<a class="anchor" href="#on-the-command-line" aria-label="Link to this section">#</a></h2>
+<p><code>--project</code> (<code>-p</code>) and <code>--test-project</code> (<code>-t</code>) can be repeated and take globs. A leading <code>!</code> excludes. Quote the globs, so that the shell
+leaves them alone. The examples are for the <a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/csharp">Bank sample</a> and run in its folder.</p>
+<div class="code"><pre tabindex="0"><code><span class="comment"># Several projects; their test projects are found</span>
+dotnet mutate <span class="word">--project</span> src/Bank.Domain <span class="word">--project</span> src/Bank.Application
+
+<span class="comment"># One test project that tests several assemblies: mutate everything it references</span>
+dotnet mutate <span class="word">--project</span> tests/Bank.Architecture.Tests
+
+<span class="comment"># Several test projects that test one assembly</span>
+dotnet mutate <span class="word">--project</span> src/Bank.Application <span class="word">-t</span> tests/Bank.Application.UnitTests <span class="word">-t</span> tests/Bank.Application.IntegrationTests
+
+<span class="comment"># Globs</span>
+dotnet mutate <span class="word">--project</span> <span class="text">&quot;src/**/*.csproj&quot;</span> <span class="word">--project</span> <span class="text">&quot;!src/Bank.Api/**&quot;</span> <span class="word">--test-project</span> <span class="text">&quot;tests/**/*.csproj&quot;</span>
+
+<span class="comment"># Some projects of a solution</span>
+dotnet mutate <span class="word">--solution</span> Bank.slnx <span class="word">--project</span> src/Bank.Domain <span class="word">--project</span> src/Bank.Application
+
+<span class="comment"># Several languages</span>
+dotnet mutate <span class="word">--solution</span> Bank.slnx <span class="word">--project</span> web/payments/package.json</code></pre></div>
+<h2 id="in-mutatejson">In mutate.json<a class="anchor" href="#in-mutatejson" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;projects&quot;</span>: [<span class="text">&quot;src/**/*.csproj&quot;</span>, <span class="text">&quot;!src/Bank.Api/**&quot;</span>, <span class="text">&quot;web/payments/package.json&quot;</span>],
+  <span class="text">&quot;testProjects&quot;</span>: [<span class="text">&quot;tests/**/*.csproj&quot;</span>]
+}</code></pre></div>
+<p>Paths start from the folder of the file. <code>&quot;project&quot;</code> still names a single project; with both, the run has all of them. A <code>--project</code> or
+<code>--solution</code> on the command line replaces what the file names, and <code>--test-project</code> replaces <code>&quot;testProjects&quot;</code>. <code>dotnet mutate init --project src/Bank.Domain --project web/payments</code> writes such a file.</p>
+<p>Each language can also name its own, in its part of <code>mutate.json</code> or in <code>mutate.&lt;language&gt;.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;languages&quot;</span>: {
+    <span class="text">&quot;csharp&quot;</span>: { <span class="text">&quot;projects&quot;</span>: [<span class="text">&quot;src/Bank.Domain&quot;</span>, <span class="text">&quot;src/Bank.Application&quot;</span>], <span class="text">&quot;testProjects&quot;</span>: [<span class="text">&quot;tests/**/*.csproj&quot;</span>] },
+    <span class="text">&quot;javascript&quot;</span>: { <span class="text">&quot;projects&quot;</span>: [<span class="text">&quot;web/payments&quot;</span>, <span class="text">&quot;web/lending&quot;</span>] }
+  }
+}</code></pre></div>
+<p><code>dotnet mutate</code> then runs them all, and <code>dotnet mutate --language javascript</code> only the JavaScript ones. <a href="configuration.html">Settings files</a>
+says which settings a project gets.</p>
+<h2 id="what-a-value-can-be">What a value can be<a class="anchor" href="#what-a-value-can-be" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>What it names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A project file</td>
+<td><code>.csproj</code>, <code>.fsproj</code>, <code>package.json</code>, <code>Cargo.toml</code>, <code>go.mod</code>, <code>pyproject.toml</code>, <code>pom.xml</code> and the others <code>--project</code> takes</td>
+</tr>
+<tr>
+<td>A folder</td>
+<td>The one project in it</td>
+</tr>
+<tr>
+<td>A glob</td>
+<td>Every project file it matches, and the project of every folder it matches. <code>bin</code>, <code>obj</code>, <code>node_modules</code>, <code>target</code>, <code>vendor</code>, <code>venv</code> and folders that start with a dot are skipped. Test projects among them are not mutated</td>
+</tr>
+<tr>
+<td>A test project</td>
+<td>The projects it references. Only that test project then runs for them, unless <code>--test-project</code> names others</td>
+</tr>
+<tr>
+<td>A <code>.sln</code> or <code>.slnx</code></td>
+<td>The whole solution, or only the C# and F# projects that are named next to it</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="which-tests-run-for-which-project">Which tests run for which project<a class="anchor" href="#which-tests-run-for-which-project" aria-label="Link to this section">#</a></h2>
+<p>A test project runs for the projects it references, directly or through another project. Without <code>--test-project</code>, mutate.net looks for the
+test projects that reference each project, as it does for a single one. A test project you name that references none of the
+projects is left out, and the run says so.</p>
+<p>A project that no test project references is skipped, and the run says so too.</p>
+<h2 id="c-and-f">C# and F#<a class="anchor" href="#c-and-f" aria-label="Link to this section">#</a></h2>
+<p>All C# and F# projects are one run. Their test projects build together, a test project loads all the mutated assemblies
+it references in one sandbox and runs its coverage pass once, and all test projects share one pool of test processes. Projects in different
+folders may have the same name.</p>
+<p><code>--solution</code> mutates the F# projects of a solution as well as the C# ones since preview8.</p>
+<h2 id="other-languages">Other languages<a class="anchor" href="#other-languages" aria-label="Link to this section">#</a></h2>
+<p>Every other project is tested on its own, after the C# and F# ones, with its files in <code>.mutate/projects/&lt;folder name&gt;</code>. The report in <code>.mutate</code>
+covers them all. These work over the whole run:</p>
+<ul>
+<li><strong>Score and exit code.</strong> <code>--break-at</code> and <code>--fail-on-survivors</code> judge the score of all projects together. When a language has thresholds of its own
+in the settings, its part is judged by those as well.</li>
+<li><strong>Failures.</strong> A project that does not build, or whose tests fail before mutation, is recorded in the report. The others still run, and the exit code is 1.</li>
+<li><strong>Budgets.</strong> <code>--max-mutants</code> and <code>--time-budget</code> are for the whole run: each part gets what the ones before it left. A project that gets nothing
+is not run, and the run is incomplete (exit code 4).</li>
+<li><strong>Incremental file.</strong> Each part has its own, such as <code>mutate-incremental.dotnet.json</code> and <code>mutate-incremental.web.json</code>.</li>
+<li><strong>File globs.</strong> A glob that takes every file of one language (<code>**/*.cs</code>) does not leave out the files of the others.</li>
+</ul>
+<p><code>--wasm</code>, <code>--native</code> and <code>--llvm</code> still take one project.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/several-projects.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="configuration.html"><span>Previous</span>Settings files</a><a rel="next" href="incremental.html"><span>Next</span>Incremental file</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#on-the-command-line">On the command line</a></li>
+<li class="level-2"><a href="#in-mutatejson">In mutate.json</a></li>
+<li class="level-2"><a href="#what-a-value-can-be">What a value can be</a></li>
+<li class="level-2"><a href="#which-tests-run-for-which-project">Which tests run for which project</a></li>
+<li class="level-2"><a href="#c-and-f">C# and F#</a></li>
+<li class="level-2"><a href="#other-languages">Other languages</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture tests · mutate.net</title>
+<meta name="description" content="An architecture test checks the design instead of the behaviour: &quot;the domain uses no other layer&quot;, &quot;services are sealed&quot;, &quot;languages do not use each other&quot; …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/architecture-tests.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Architecture tests · mutate.net">
+<meta property="og:description" content="An architecture test checks the design instead of the behaviour: &quot;the domain uses no other layer&quot;, &quot;services are sealed&quot;, &quot;languages do not use each other&quot; …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/architecture-tests.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html" aria-current="page">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="architecture-tests-c">Architecture tests (C#)</h1>
+<p>An architecture test checks the design instead of the behaviour: &quot;the domain uses no other layer&quot;, &quot;services are
+sealed&quot;, &quot;languages do not use each other&quot;. <a href="https://github.com/BenMorris/NetArchTest">NetArchTest</a> and
+<a href="https://github.com/TNG/ArchUnitNET">ArchUnitNET</a> are the usual libraries. Such a test can pass for the wrong reason: a
+rule that looks in a namespace nobody uses any more finds no types, and passes for ever.</p>
+<p>mutate.net makes mutants that break the design, one small change each, and runs the architecture tests against them. A
+mutant that survives is a design rule that nobody wrote, or one that no longer checks anything. These two are from the
+<a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/csharp">Bank sample</a>:</p>
+<div class="code"><pre tabindex="0"><code>Killed    arch.unseal       Bank.Application.CarLoan.CarLoanService is no longer sealed
+Survived  arch.drop-suffix  Bank.Application.CarLoan.CarLoanCalculator is named CarLoan, without the suffix Calculator</code></pre></div>
+<p>One of the Bank's rules says that services, validators and calculators are sealed. None says that a calculator has to be named
+<code>...Calculator</code>.</p>
+<p>There is nothing to turn on. Tests that use either library are found in the built test assembly, on
+Microsoft.Testing.Platform and on VSTest, for a single project and with <code>--solution</code>. The run says what it found:</p>
+<div class="code"><pre tabindex="0"><code>Architecture tests in Bank.Architecture.Tests: run on their own against 250 arch.* mutants</code></pre></div>
+<h2 id="three-projects-to-try-it-on">Three projects to try it on<a class="anchor" href="#three-projects-to-try-it-on" aria-label="Link to this section">#</a></h2>
+<p>The <code>arch.*</code> mutants of all three were run on 2026-12-26, with 4 test processes on 4 cores.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Its architecture tests</th>
+<th>Mutated project</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/csharp">Bank</a></td>
+<td><a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/csharp/tests/Bank.Architecture.Tests"><code>Bank.Architecture.Tests</code></a>, NetArchTest and ArchUnitNET</td>
+<td><code>Bank.Application</code></td>
+<td style="text-align: right;">250</td>
+<td style="text-align: right;">53</td>
+<td style="text-align: right;">197</td>
+</tr>
+<tr>
+<td><a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Calculator/csharp">Calculator</a></td>
+<td><a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Calculator/csharp/Calculator.ArchitectureTests"><code>Calculator.ArchitectureTests</code></a>, NetArchTest</td>
+<td><code>Calculator</code></td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td></td>
+<td></td>
+<td><code>Calculator.Store</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td>mutate.net itself</td>
+<td><a href="https://github.com/rafsanulhasan/mutate.net/tree/main/tests/Mutate.Architecture.Tests"><code>Mutate.Architecture.Tests</code></a>, NetArchTest</td>
+<td><code>Mutate.CSharp</code></td>
+<td style="text-align: right;">133</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">104</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The commands below also list the other mutants of the project as not covered, because the architecture tests never run its code. Give the unit tests with a
+second <code>-t</code> for a full run.</p>
+<h3 id="bank-layers-and-product-modules">Bank: layers and product modules<a class="anchor" href="#bank-layers-and-product-modules" aria-label="Link to this section">#</a></h3>
+<p>The Bank has a domain, an application layer with one module per product, and an infrastructure. Its rules say that the domain uses no other
+layer, that the product modules do not use each other, and that services, validators and calculators are sealed.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet mutate <span class="word">--project</span> src/Bank.Application <span class="word">-t</span> tests/Bank.Architecture.Tests</code></pre></div>
+<div class="code"><pre tabindex="0"><code>Killed    arch.unseal          Bank.Application.CarLoan.CarLoanService is no longer sealed
+Killed    arch.drop-suffix     Bank.Application.CarLoan.CarLoanService is named CarLoan, without the suffix Service
+Killed    arch.move-namespace  Bank.Application.CarLoan.CarLoanCalculator is in namespace Bank.Application instead of Bank.Application.CarLoan
+Survived  arch.drop-suffix     Bank.Application.CarLoan.CarLoanMapper is named CarLoan, without the suffix Mapper
+Survived  arch.unseal          Bank.Application.CarLoan.CarLoanQuote is no longer sealed</code></pre></div>
+<p>The rules cover services and calculators. No rule names mappers, views and quotes, so 197 mutants survive: either write a rule for them
+or decide that their names do not matter and exclude <code>arch.drop-suffix</code>.</p>
+<p>The strong profile adds the one that breaks the layers. It is killed:</p>
+<div class="code"><pre tabindex="0"><code>Killed    arch.dependent-dependency  Bank.Application.Accounts.AccountService uses Bank.Infrastructure.Clock of Bank.Infrastructure, a project that depends on this one</code></pre></div>
+<h3 id="calculator-a-small-design">Calculator: a small design<a class="anchor" href="#calculator-a-small-design" aria-label="Link to this section">#</a></h3>
+<p>Three rules: the calculator does not know its store or Fluxor, its classes are sealed, and so are the actions of the store.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/csharp
+dotnet mutate <span class="word">--project</span> Calculator.Store <span class="word">-t</span> Calculator.ArchitectureTests</code></pre></div>
+<div class="code"><pre tabindex="0"><code>Killed    arch.unseal          Calculator.Store.ClearHistoryAction is no longer sealed (stands for 7 similar types)
+Survived  arch.drop-suffix     Calculator.Store.ClearHistoryAction is named ClearHistory, without the suffix Action (stands for 7 similar types)
+Survived  arch.move-namespace  Calculator.Store.ClearHistoryAction is in namespace Calculator instead of Calculator.Store (stands for 7 similar types)
+Survived  arch.unseal          Calculator.Store.BusyMiddleware is no longer sealed (stands for 3 similar types)</code></pre></div>
+<p>The first survivor shows a rule that is easy to get wrong. &quot;Types whose name ends in <code>Action</code> are sealed&quot; cannot see an action that has lost its
+<code>Action</code>: it is no longer one of the types the rule looks at.</p>
+<h3 id="mutatenet-languages-that-do-not-know-each-other">mutate.net: languages that do not know each other<a class="anchor" href="#mutatenet-languages-that-do-not-know-each-other" aria-label="Link to this section">#</a></h3>
+<p>mutate.net has a core that knows no language, a project per language, and one for the .NET test platforms. The rules say that the core uses none of the others,
+and that a language uses neither another language nor the test platforms.</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> src/Mutate.CSharp <span class="word">-t</span> tests/Mutate.Architecture.Tests</code></pre></div>
+<div class="code"><pre tabindex="0"><code>Killed    arch.sibling-dependency  MutateNet.CSharp.Architecture.ArchitectureEngine uses MutateNet.FSharp.FSharpLanguageModule of Mutate.FSharp, another project it has nothing to do with
+Killed    arch.sibling-dependency  MutateNet.CSharp.Architecture.ArchitectureEngine uses MutateNet.Mtp.ArchitectureTestRunner of Mutate.Mtp, another project it has nothing to do with
+Survived  arch.sibling-dependency  MutateNet.CSharp.Architecture.ArchitectureEngine uses MutateNet.Tree.CompileOutcome of Mutate.Tree, another project it has nothing to do with</code></pre></div>
+<p>The second one survived at first. The rule said that a language does not use another language or the command line, and nobody had thought of the
+test platforms. Adding them to the rule killed it. The third one stays: <code>Mutate.Tree</code> holds what the Java, C, C++ and PHP engines share, and no rule keeps
+C# away from it.</p>
+<h2 id="the-mutators">The mutators<a class="anchor" href="#the-mutators" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Profile</th>
+<th>Change</th>
+<th>A rule that kills it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arch.reverse-dependency</code></td>
+<td>default</td>
+<td>Namespace B uses A, so a type of A also uses B: the lower layer depends on the upper one.</td>
+<td>&quot;The domain uses no other layer&quot;</td>
+</tr>
+<tr>
+<td><code>arch.sibling-dependency</code></td>
+<td>default</td>
+<td>A type uses a project of the solution that its own project has nothing to do with.</td>
+<td>&quot;Languages do not use each other&quot;</td>
+</tr>
+<tr>
+<td><code>arch.unseal</code></td>
+<td>default</td>
+<td><code>sealed class</code> → <code>class</code></td>
+<td>&quot;Services, validators and calculators are sealed&quot;</td>
+</tr>
+<tr>
+<td><code>arch.make-public</code></td>
+<td>default</td>
+<td><code>internal</code> → <code>public</code></td>
+<td>&quot;Mutators are internal&quot;</td>
+</tr>
+<tr>
+<td><code>arch.drop-suffix</code></td>
+<td>default</td>
+<td><code>AccountService</code> → <code>Account</code>, where several types share the suffix.</td>
+<td>&quot;Month end participants are named ...Service&quot;</td>
+</tr>
+<tr>
+<td><code>arch.move-namespace</code></td>
+<td>default</td>
+<td>A type with a shared suffix moves to the parent namespace.</td>
+<td>&quot;Products live in their own namespace&quot;</td>
+</tr>
+<tr>
+<td><code>arch.skip-layer</code></td>
+<td>strong</td>
+<td>A uses B and B uses C, so A also uses C.</td>
+<td>&quot;The API reaches the infrastructure only through the application&quot;</td>
+</tr>
+<tr>
+<td><code>arch.peer-dependency</code></td>
+<td>strong</td>
+<td>A and B both use C but not each other, so A uses B.</td>
+<td>&quot;Product modules do not use each other&quot;</td>
+</tr>
+<tr>
+<td><code>arch.dependent-dependency</code></td>
+<td>strong</td>
+<td>A type uses a project that depends on its own project.</td>
+<td>&quot;The core knows no language&quot;</td>
+</tr>
+<tr>
+<td><code>arch.package-dependency</code></td>
+<td>strong</td>
+<td>A type uses a package that only other projects use.</td>
+<td>&quot;The core does not use the C# compiler&quot;</td>
+</tr>
+<tr>
+<td><code>arch.drop-interface-prefix</code></td>
+<td>strong</td>
+<td><code>IContractRepository</code> → <code>ContractRepository</code></td>
+<td>&quot;Interfaces start with an I&quot;</td>
+</tr>
+<tr>
+<td><code>arch.make-mutable</code></td>
+<td>strong</td>
+<td>A <code>readonly</code> field of an immutable type is no longer <code>readonly</code>.</td>
+<td>&quot;Value objects are immutable&quot;</td>
+</tr>
+<tr>
+<td><code>arch.remove-attribute</code></td>
+<td>strong</td>
+<td>An attribute that several types carry is removed from one of them.</td>
+<td>&quot;Controllers carry <code>[Authorize]</code>&quot;</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The strong ones come with <code>--mutator-profile strong</code>, or one at a time with <code>--include-mutator arch.skip-layer</code>. With
+<code>--mutation-level</code>, the default ones are <code>Standard</code> and the strong ones <code>Advanced</code>.</p>
+<p><strong>One mutant stands for a group.</strong> A rule covers many types, so a mutant per type would ask the same question many times.
+For the changes to one type, types with the same namespace and the same name suffix form a group, and the first type
+that is not disabled stands for it. In the Calculator, <code>ClearHistoryAction</code> &quot;stands for 7 similar types&quot;. For <code>arch.drop-interface-prefix</code> and
+<code>arch.remove-attribute</code> the namespace alone makes the group. A dependency mutant is made once per pair of
+namespaces, or once per other project or package.</p>
+<h2 id="choosing-the-tests-and-the-mutants">Choosing the tests and the mutants<a class="anchor" href="#choosing-the-tests-and-the-mutants" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>--architecture-tests &lt;expr&gt;</code> (<code>&quot;architectureTests&quot;</code> in mutate.json) names further architecture tests, in the
+<a href="quick-start.html#choosing-tests"><code>--test-filter</code></a> syntax. Use it for rules written with plain reflection, and for rules
+that live in a helper assembly outside the test project.</li>
+<li><code>--test-filter</code> applies to architecture tests too.</li>
+<li><code>--exclude-mutator arch.*</code> turns the mutants off. The architecture tests are then left out of the run.</li>
+<li><code>// mutate-disable-next-line arch.unseal</code> above a type leaves that type out; another type of its group stands in.</li>
+</ul>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<p>The other C# mutants all sit in one assembly, and a switch turns one on at run time. That cannot work here. An
+architecture test reads the assembly file, or its metadata, and never runs the code, so it sees every mutant at once or
+none. It also sees mutate.net's own switch types in the assembly, and a rule over every type (&quot;all types live under
+<code>Bank.Application</code>&quot;) then fails with no mutant active. Until preview7 such a rule stopped the whole run.</p>
+<p>So architecture tests run on their own:</p>
+<ol>
+<li>They are left out of the ordinary run. Ordinary mutants do not count them as coverage.</li>
+<li>Each <code>arch.*</code> mutant is a copy of the <strong>original</strong> assembly with one metadata change, made with Mono.Cecil when it is
+needed. Nothing is compiled again. A dependency is added as a <code>typeof(T)</code> in a method the type already has.</li>
+<li>The copy goes into a sandbox, and the project's architecture tests run there in a fresh process, because the
+libraries keep what they read for the life of the process.</li>
+<li>A test that fails because the changed assembly cannot be loaded gives a runtime error, not a kill.</li>
+</ol>
+<p>Verdicts are cached like any other. The key of an <code>arch.*</code> mutant holds a hash of the assembly's design (types,
+visibility, base types, members, dependencies), because a rule reads all of it: editing a method body keeps the
+verdicts, and adding a type or a dependency tests them again.</p>
+<h2 id="cost">Cost<a class="anchor" href="#cost" aria-label="Link to this section">#</a></h2>
+<p>A fresh process per mutant costs more than flipping a switch: about <strong>0.26 s per <code>arch.*</code> mutant</strong> with 4 test processes on 4
+cores, on the Bank's <code>Bank.Application</code> (250 mutants in 65 s) and on <code>Mutate.CSharp</code> (133 in 34 s) alike. On the Calculator it is less than a second in all.
+The figures are in <a href="benchmarks.html#architecture-mutants">benchmarks.md</a> and
+<a href="performance.html#architecture-tests">performance.md</a>.</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>C# only. In a run over an F# project the architecture tests are left out, and no <code>arch.*</code> mutants are made.</li>
+<li>No mutants are made with <code>--no-test</code>, or when no test project has architecture tests.</li>
+<li>Types that another assembly in the test output refers to are not renamed or moved, since that assembly would no longer
+load. In a layered solution that leaves the names of a shared project's public types untested.</li>
+<li>Only top-level types are changed.</li>
+<li>Rules about method bodies, method names or parameters have no mutants of their own.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/architecture-tests.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="property-testing.html"><span>Previous</span>FsCheck and CsCheck</a><a rel="next" href="stores.html"><span>Next</span>Redux, Fluxor and stores</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#three-projects-to-try-it-on">Three projects to try it on</a></li>
+<li class="level-3"><a href="#bank-layers-and-product-modules">Bank: layers and product modules</a></li>
+<li class="level-3"><a href="#calculator-a-small-design">Calculator: a small design</a></li>
+<li class="level-3"><a href="#mutatenet-languages-that-do-not-know-each-other">mutate.net: languages that do not know each other</a></li>
+<li class="level-2"><a href="#the-mutators">The mutators</a></li>
+<li class="level-2"><a href="#choosing-the-tests-and-the-mutants">Choosing the tests and the mutants</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#cost">Cost</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

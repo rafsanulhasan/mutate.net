@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en" data-root="">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mutate.net: mutation testing for .NET and more</title>
+<meta name="description" content="A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="mutate.net: mutation testing for .NET and more">
+<meta property="og:description" content="A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script src="assets/theme.js"></script>
+<script type="module" src="assets/site.js"></script>
+</head>
+<body class="home">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="index.html"><img src="assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="features.html">Features</a>
+<a class="docs" href="docs/quick-start.html">Docs</a>
+<a href="docs/installation-guide.html">Install</a>
+<a href="docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<main id="main">
+<section class="hero band">
+<div>
+<h1>Would your tests notice?</h1>
+<p class="lead">A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust.</p>
+<p>mutate.net makes small changes to your code, one at a time, and runs the tests that cover each. If they still pass, you have found something they don’t check.</p>
+<div class="command"><code>dotnet tool install --global dotnet-mutate --prerelease</code><button type="button" class="copy" hidden>Copy</button></div>
+<p class="calls"><a class="main-call" href="docs/quick-start.html">Quick start</a> <a href="#install">Other ways to install</a> <a href="docs/release-notes/1.0.0-preview8.html">1.0.0-preview8 release notes</a></p>
+</div>
+<div class="demo is-explained" id="demo">
+<p class="demo-title">Nine mutants of <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/samples/Calculator/csharp/Calculator/Functions.cs">Functions.cs</a>. Pick one.</p>
+<pre tabindex="0"><code><i>14</i><span class="word">case</span> <span class="text">&quot;sin&quot;</span>:
+<i>15</i>    <span class="word">return</span> <span class="site" data-line="15" data-original="Math.Sin">Math.Sin</span>(Single(name, arguments));
+<i>16</i><span class="word">case</span> <span class="text">&quot;cos&quot;</span>:
+<i>17</i>    <span class="word">return</span> <span class="site" data-line="17" data-original="Math.Cos"><ins>Math.Cosh</ins></span>(Single(name, arguments));
+<i>18</i><span class="word">case</span> <span class="text">&quot;tan&quot;</span>:
+<i>19</i>    <span class="word">return</span> <span class="site" data-line="19" data-original="Math.Tan">Math.Tan</span>(Single(name, arguments));
+</code></pre>
+<div class="mutants" role="group" aria-label="Mutants">
+<button type="button" class="killed" aria-pressed="false" data-line="15" data-replacement="Math.Sinh" data-unit="Calls_functions(expression: &quot;sin(1)&quot;, expected: 0.8414709848078965)" data-all="A_right_triangle">Math.Sin → Math.Sinh</button>
+<button type="button" class="killed" aria-pressed="false" data-line="15" data-replacement="Math.Cos" data-unit="Calls_functions(expression: &quot;sin(0)&quot;, expected: 0)" data-all="A_right_triangle">Math.Sin → Math.Cos</button>
+<button type="button" class="killed" aria-pressed="false" data-line="15" data-replacement="Math.Tan" data-unit="Calls_functions(expression: &quot;sin(1)&quot;, expected: 0.8414709848078965)" data-all="A_right_triangle">Math.Sin → Math.Tan</button>
+<button type="button" class="survived" aria-pressed="true" data-line="17" data-replacement="Math.Cosh" data-unit="" data-all="A_right_triangle">Math.Cos → Math.Cosh</button>
+<button type="button" class="killed" aria-pressed="false" data-line="17" data-replacement="Math.Sin" data-unit="Calls_functions(expression: &quot;cos(0)&quot;, expected: 1)" data-all="A_right_triangle">Math.Cos → Math.Sin</button>
+<button type="button" class="killed" aria-pressed="false" data-line="17" data-replacement="Math.Tan" data-unit="Calls_functions(expression: &quot;cos(0)&quot;, expected: 1)" data-all="A_right_triangle">Math.Cos → Math.Tan</button>
+<button type="button" class="killed" aria-pressed="false" data-line="19" data-replacement="Math.Tanh" data-unit="Calls_functions(expression: &quot;tan(1)&quot;, expected: 1.5574077246549023)" data-all="Calls_functions(expression: &quot;tan(1)&quot;, expected: 1.5574077246549023)">Math.Tan → Math.Tanh</button>
+<button type="button" class="killed" aria-pressed="false" data-line="19" data-replacement="Math.Cos" data-unit="Calls_functions(expression: &quot;tan(0)&quot;, expected: 0)" data-all="Calls_functions(expression: &quot;tan(0)&quot;, expected: 0)">Math.Tan → Math.Cos</button>
+<button type="button" class="killed" aria-pressed="false" data-line="19" data-replacement="Math.Sin" data-unit="Calls_functions(expression: &quot;tan(1)&quot;, expected: 1.5574077246549023)" data-all="Calls_functions(expression: &quot;tan(1)&quot;, expected: 1.5574077246549023)">Math.Tan → Math.Sin</button>
+</div>
+
+<div class="verdict survived" role="status"><b>Survived</b> <span>Every test that covers it still passes.</span></div>
+<p class="hint">The unit tests only try <code>cos(0)</code>, and <code>cosh(0)</code> is 1 too.</p>
+<label class="switch" hidden><input type="checkbox" id="integration"> Run the integration tests too</label>
+</div>
+</section>
+
+<section class="band" id="languages">
+<h2>One command for every language you test</h2>
+<p>Point it at a project file. It finds the tests, picks the test runner and writes the same report whatever the language. The pale ones are experimental.</p>
+<ul class="languages">
+<li><b>C#</b><span>449 mutators</span></li>
+<li><b>F#</b><span>284 mutators</span></li>
+<li><b>JavaScript and TypeScript</b><span>130 mutators</span></li>
+<li><b>Rust</b><span>72 mutators</span></li>
+<li><b>Go</b><span>78 mutators</span></li>
+<li><b>Python</b><span>123 mutators</span></li>
+<li class="experimental"><b>Java</b><span>127 mutators</span></li>
+<li class="experimental"><b>C and C++</b><span>51 mutators</span></li>
+<li class="experimental"><b>PHP</b><span>101 mutators</span></li>
+<li class="experimental"><b>Assembly</b><span>26 mutators</span></li>
+<li class="experimental"><b>WebAssembly</b><span>26 mutators</span></li>
+<li class="experimental"><b>Machine code</b><span>26 mutators</span></li>
+<li class="experimental"><b>LLVM IR</b><span>26 mutators</span></li>
+</ul>
+<p><a href="docs/mutators.html">Every mutator, by language</a> · <a href="features.html">Test runners and frameworks</a></p>
+</section>
+
+<section class="band tint" id="speed">
+<h2>How long a run takes</h2>
+<p>mutate.net, Mutato and Stryker.NET on the same C# and F# code, with the same tests. Each row shows the time of a run and the mutants killed out of all it found. Shorter is better, and the rows where mutate.net is slower are here too.</p>
+<div class="speeds">
+<div><h3>Calculator</h3><ul class="speed">
+<li><b>C#</b><div class="bar ours"><span>mutate.net</span><i><u style="width:6.1%"></u></i><em>16.1 s</em><em>548/559</em></div><div class="bar theirs"><span>Mutato</span><i><u style="width:9%"></u></i><em>23.6 s</em><em>333/344</em></div><div class="bar theirs"><span>Stryker.NET</span><i><u style="width:100%"></u></i><em>4 min 23 s</em><em>348/357</em></div></li>
+<li><b>F#</b><div class="bar ours"><span>mutate.net</span><i><u style="width:44.3%"></u></i><em>16.2 s</em><em>468/486</em></div><div class="bar theirs"><span>Mutato</span><i><u style="width:100%"></u></i><em>36.6 s</em><em>277/293</em></div><div class="bar none"><span>Stryker.NET</span><em>does not mutate F#</em></div></li>
+</ul></div>
+<div><h3>Bank.Application</h3><ul class="speed">
+<li><b>C#</b><div class="bar ours"><span>mutate.net</span><i><u style="width:8.6%"></u></i><em>87.9 s</em><em>2,793/3,457</em></div><div class="bar theirs"><span>Mutato</span><i><u style="width:9.1%"></u></i><em>93.0 s</em><em>1,706/2,042</em></div><div class="bar theirs"><span>Stryker.NET</span><i><u style="width:100%"></u></i><em>17 min 5 s</em><em>1,932/2,550</em></div></li>
+<li><b>F#</b><div class="bar ours"><span>mutate.net</span><i><u style="width:94.7%"></u></i><em>64.1 s</em><em>2,406/2,939</em></div><div class="bar theirs"><span>Mutato</span><i><u style="width:100%"></u></i><em>67.7 s</em><em>1,475/1,868</em></div><div class="bar none"><span>Stryker.NET</span><em>does not mutate F#</em></div></li>
+</ul></div>
+<div><h3>mutate.net itself</h3><ul class="speed">
+<li><b>C#</b><div class="bar ours"><span>mutate.net</span><i><u style="width:46.6%"></u></i><em>7 h 37 min</em><em>32,038/32,207</em></div><div class="bar theirs"><span>Mutato</span><i><u style="width:18.3%"></u></i><em>3 h</em><em>16,709/16,818</em></div><div class="bar theirs"><span>Stryker.NET</span><i><u style="width:100%"></u></i><em>16 h 21 min</em><em>19,077/21,377</em></div></li>
+</ul>
+<p class="hint">16 projects, all in C#, one after the other. Measured before mutate.net’s newest speed change.</p></div>
+</div>
+<p>Each tool makes its own mutants, so their numbers differ, and mutate.net often uses more processor time and memory. The machines, versions and scores are in <a href="docs/benchmarks.html">the benchmarks</a>, and the other languages, next to the tools they already have, in <a href="docs/comparison.html">the comparison</a>.</p>
+</section>
+
+<section class="band" id="how">
+<h2>Why it doesn’t take all night</h2>
+<ol class="steps">
+<li><h3>Build once</h3><p>All mutants go into the code together, each behind a switch, so there is one build and not one per mutant.</p></li>
+<li><h3>See what covers what</h3><p>One pass over the tests records which of them reach each mutant. A mutant no test reaches is reported at once.</p></li>
+<li><h3>Test in warm processes</h3><p>Only the covering tests run, the likely killers first, and the first failure ends it. The test processes stay open.</p></li>
+<li><h3>Keep the verdicts</h3><p>The next run tests only what changed. The verdicts fit in one file that your CI can keep.</p></li>
+</ol>
+<p><a href="docs/how-it-works.html">How it works, step by step</a></p>
+</section>
+
+<section class="band split" id="report">
+<div>
+<h2>A report that shows you the line</h2>
+<p>Each survivor stands next to the code it changed, with the tests that ran and didn’t notice. Timeouts and endless loops are counted apart from kills, so they never raise your score.</p>
+<p>There are formats for people, CI and AI agents: HTML, PDF, Markdown, JSON, Stryker’s format, GitHub annotations and TOON. A dashboard you host yourself keeps the history.</p>
+<p><a class="main-call" href="assets/sample-report.html">Open a real report</a> <a href="docs/reports.html">All formats</a> <a href="docs/dashboard.html">The dashboard</a></p>
+</div>
+<a class="picture" href="assets/sample-report.html"><img src="assets/report.png" width="1440" height="900" loading="lazy" alt="The mutation report of the Calculator sample: the file Functions.cs, with a survivor in which Math.Cos became Math.Cosh."></a>
+</section>
+
+<section class="band tint" id="install">
+<h2>Install 1.0.0-preview8</h2>
+<div class="tabs" role="tablist" aria-label="System" hidden>
+<button role="tab" type="button" id="tab-dotnet" aria-controls="with-dotnet" aria-selected="true">.NET tool</button>
+<button role="tab" type="button" id="tab-windows" aria-controls="on-windows" aria-selected="false">Windows</button>
+<button role="tab" type="button" id="tab-linux" aria-controls="on-linux" aria-selected="false">Linux</button>
+<button role="tab" type="button" id="tab-macos" aria-controls="on-macos" aria-selected="false">macOS</button>
+</div>
+<div class="ways">
+<div role="tabpanel" id="with-dotnet" aria-labelledby="tab-dotnet"><h3>.NET tool, on any system</h3><p>Needs the .NET 10 or .NET 11 runtime, and has every language.</p>
+<div class="command"><code>dotnet tool install --global dotnet-mutate --prerelease</code><button type="button" class="copy" hidden>Copy</button></div>
+<div class="command"><code>dotnet mutate --project path/to/your.csproj</code><button type="button" class="copy" hidden>Copy</button></div></div>
+<div role="tabpanel" id="on-windows" aria-labelledby="tab-windows"><h3>Windows, without .NET</h3><p>Download the setup or the <code>.msi</code> from <a href="https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview8">the release</a>, or use PowerShell. No administrator needed. They are not code-signed, so SmartScreen can warn.</p>
+<div class="command"><code>irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.ps1 | iex</code><button type="button" class="copy" hidden>Copy</button></div></div>
+<div role="tabpanel" id="on-linux" aria-labelledby="tab-linux"><h3>Linux, without .NET</h3><p>For your own user, without root. A <code>.deb</code> for Debian and Ubuntu is on <a href="https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview8">the release</a> too.</p>
+<div class="command"><code>curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh</code><button type="button" class="copy" hidden>Copy</button></div></div>
+<div role="tabpanel" id="on-macos" aria-labelledby="tab-macos"><h3>macOS 15 or later, without .NET</h3><p>A script or a <code>.pkg</code> from <a href="https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview8">the release</a>. Neither has been tried on a real Mac yet, and the <code>.pkg</code> is not signed. <a href="https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml">Tell us how it went</a>.</p>
+<div class="command"><code>curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh</code><button type="button" class="copy" hidden>Copy</button></div></div>
+</div>
+<p><a href="docs/installation-guide.html">Installation guide</a> · <a href="docs/installer-commands.html">Every installer option</a> · <a href="docs/migrating-from-stryker.html">Coming from Stryker.NET</a></p>
+</section>
+</main>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="docs/changelog.html">Changelog</a>
+<a href="docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

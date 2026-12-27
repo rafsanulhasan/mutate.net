@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PHP · mutate.net</title>
+<meta name="description" content="Experimental. PHP support is new in preview 8. It was tried on the samples and small projects, on Linux only. Check surprising results, and please report them.">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/php.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PHP · mutate.net">
+<meta property="og:description" content="Experimental. PHP support is new in preview 8. It was tried on the samples and small projects, on Linux only. Check surprising results, and please report them.">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/php.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html" aria-current="page">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="php">PHP</h1>
+<p><strong>Experimental.</strong> PHP support is new in preview 8. It was tried on the <a href="samples.html">samples</a> and small projects, on Linux only.
+Check surprising results, and please <a href="https://github.com/rafsanulhasan/mutate.net/issues">report them</a>.</p>
+<div class="code"><pre tabindex="0"><code>composer install
+dotnet mutate <span class="word">--project</span> composer.json      <span class="comment"># or the folder</span></code></pre></div>
+<h2 id="what-it-needs">What it needs<a class="anchor" href="#what-it-needs" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PHP</td>
+<td>8.1 or later: <code>MUTATE_PHP</code>, else <code>php</code> on the PATH</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>PHPUnit 9 or later, installed with Composer</td>
+</tr>
+<tr>
+<td>Fast runs</td>
+<td>The <code>pcntl</code> and <code>posix</code> extensions, which PHP for Linux and macOS usually has</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Neither Xdebug nor PCOV is needed.</p>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>The project is copied, and the engine writes every mutant of the <code>autoload</code> folders in <code>composer.json</code> into the copy, behind a switch. PHP's own
+parser checks the result. There is no build.</li>
+<li>PHPUnit runs the whole suite once and records which test method reaches which mutant.</li>
+<li>Workers load the project's classes once and fork for each mutant, so each one starts at once in a clean process and runs only the tests
+that reach it. Without <code>pcntl</code> and <code>posix</code>, and for code that runs while a file is loaded, each mutant gets a new PHP process, which is slower.</li>
+</ol>
+<p>Endless loops stop at the <a href="loop-detection.html">hit limit</a>.</p>
+<h2 id="choosing-tests">Choosing tests<a class="anchor" href="#choosing-tests" aria-label="Link to this section">#</a></h2>
+<p>A test's groups are its <code>Category</code>. Names have dots where PHP has <code>\</code> and <code>::</code>:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> . <span class="word">--test-filter</span> Calculator.Tests.Unit
+dotnet mutate <span class="word">--project</span> . <span class="word">--test-filter</span> <span class="text">&quot;Category!=slow&quot;</span></code></pre></div>
+<h2 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h2>
+<p>101, 36 of them for RxPHP (<a href="reactive.html">reactive.md</a>, not yet tried on a project with RxPHP), listed in <a href="mutators.html#php">mutators.md</a> and by <code>dotnet mutate list-mutators --language php</code>. On top of the common ones they change casts,
+<code>??</code>, <code>.</code>, <code>===</code>, <code>foreach</code> and integers, and unwrap functions such as <code>trim(x)</code>.</p>
+<h2 id="speed">Speed<a class="anchor" href="#speed" aria-label="Link to this section">#</a></h2>
+<p>On the <a href="benchmarks.html#the-two-samples-in-every-language">samples</a>, 4 vCPUs: the Calculator takes 9.4 s against 18.0 s with Infection 0.35.16, the Bank 1 min 54 s against
+4 min 3 s. Infection makes more mutants, 503 against 388 and 3,833 against 3,292. The 9.4 s is the median of 3 runs, the other times are of one run each.</p>
+<h2 id="known-limits">Known limits<a class="anchor" href="#known-limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Pest, Codeception and PHPSpec are not supported.</li>
+<li>No mutants are made in Blade templates (<code>*.blade.php</code>), in class constants, and in the default values of properties and parameters.</li>
+<li><code>mutate-disable-next-line</code> comments have no effect in PHP. Use <code>--mutate</code> or <code>--exclude-mutator</code>.</li>
+<li>Tests are counted per method. The data sets of a data provider count as one test.</li>
+<li>A mutant with a changed type under <code>strict_types</code> can end in a <code>TypeError</code>, which counts as a kill.</li>
+<li>The <a href="code-coverage.html">code coverage</a> in the report needs Xdebug or PCOV. Mutation testing itself needs neither.</li>
+<li>Not tried on Windows or macOS. Windows has no <code>pcntl</code>, so every mutant would start its own process there.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/php.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="c-and-cpp.html"><span>Previous</span>C and C++</a><a rel="next" href="assembly.html"><span>Next</span>Assembly</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-it-needs">What it needs</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#choosing-tests">Choosing tests</a></li>
+<li class="level-2"><a href="#mutators">Mutators</a></li>
+<li class="level-2"><a href="#speed">Speed</a></li>
+<li class="level-2"><a href="#known-limits">Known limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

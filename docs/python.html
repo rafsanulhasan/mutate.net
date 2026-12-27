@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python · mutate.net</title>
+<meta name="description" content="mutate.net mutates Python projects that are tested with pytest, with the same command, settings and reports as the other languages.">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/python.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Python · mutate.net">
+<meta property="og:description" content="mutate.net mutates Python projects that are tested with pytest, with the same command, settings and reports as the other languages.">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/python.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html" aria-current="page">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="python">Python</h1>
+<p>mutate.net mutates Python projects that are tested with pytest, with the same command, settings and reports as the other languages.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/python
+dotnet mutate <span class="word">--project</span> .</code></pre></div>
+<p>On the <a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Calculator/python">Calculator sample</a>, with its unit and integration tests, this prints (shortened):</p>
+<div class="code"><pre tabindex="0"><code>  53% of the cores were busy: running 4 at once from here on (--concurrency fixes the number)
+Python coverage: monitoring; instrumented code ran 1.00x the plain time in calibration
+Project   calculator
+Tests     155, 796 mutants tested, 0 reused from earlier runs
+Static    13 static mutants (code that runs once per process): 13 tested against every test, 3.2 s of test time
+
+Survived:
+  calculator/arithmetic.py:66  left == 0 or right == 0 -&gt; left == 0 and right == 0  (logic.or-to-and)
+  calculator/arithmetic.py:77  value &lt; 0 -&gt; value &lt;= 0  (rel.lt-to-le)
+  ...
+
+Mutants   795: Killed 95.0% (755) &#183; Survived 3.8% (30) &#183; No coverage 1.3% (10)
+Not counted as mutants: Timeout 1 &#183; Hit limit 10 &#183; Compile error 0
+Score     95.0% ✅ good: at or above high 80% (covered code: 96.2%)
+Code coverage: lines 99.5% (377/379) &#183; branches 100.0% (148/148) &#183; methods 100.0% (53/53)</code></pre></div>
+<p>The number of mutants can differ by one or two between runs: a mutant that never ends is killed when a test notices it first, and is a hit limit or a
+timeout otherwise.</p>
+<h2 id="what-it-needs">What it needs<a class="anchor" href="#what-it-needs" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python</td>
+<td>3.10 or later: <code>MUTATE_PYTHON</code>, else the project's <code>.venv</code> or <code>venv</code>, else <code>python</code> on the PATH. From 3.12 on, finding the mutants that each test reaches costs less, and the report has line, branch and method coverage</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>pytest, in the same Python. Tests written with <code>unittest</code> run through pytest too</td>
+</tr>
+<tr>
+<td>Project</td>
+<td>A <code>pyproject.toml</code> or <code>setup.py</code>. Name the file or its folder with <code>--project</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>mutate.net itself installs nothing into your environment. The tests run as they do in your shell, so install the project's dependencies first.</p>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><p>The project is copied to <code>.mutate/python/src</code>, without version control, virtual environments and caches. Your own files stay as they are.</p>
+</li>
+<li><p>The engine parses each source file with <a href="https://tree-sitter.github.io">tree-sitter</a> and writes all mutants into the copy at once, each behind a switch:</p>
+<div class="code"><pre tabindex="0"><code>return ((left * right) if __mutate__(8) else (left / right))</code></pre></div>
+<p>Python then compiles the files. A mutant that does not compile is taken out and shown as a compile error.</p>
+</li>
+<li><p>pytest runs all tests once to record which test reaches which mutant.</p>
+</li>
+<li><p>Worker processes start pytest once each and keep it open. For every mutant they run only the tests that reach it and stop at the first that
+fails. Code that runs on import (module level, class bodies, default values) gets a new pytest process for each mutant.</p>
+</li>
+</ol>
+<p>It starts with half as many processes as there are cores, and adds more while the cores sit idle, up to twice their number, for example because tests
+wait. <code>--concurrency</code> fixes the number.</p>
+<p>Endless loops stop at the <a href="loop-detection.html">hit limit</a>.</p>
+<h2 id="how-coverage-is-recorded">How coverage is recorded<a class="anchor" href="#how-coverage-is-recorded" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th><code>--python-coverage</code></th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>monitoring</code> (default)</td>
+<td>Runs a plain copy of the project under Python's own <code>sys.monitoring</code> and goes by the lines that ran. Needs Python 3.12; an older one uses <code>switch</code></td>
+</tr>
+<tr>
+<td><code>switch</code></td>
+<td>Asks the switches in the changed copy. Slower, but it also sees which part of a line ran, such as the untested half of <code>a if ok else b</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In <code>mutate.json</code> it is <code>&quot;pythonCoverage&quot;: &quot;switch&quot;</code>.</p>
+<h2 id="choosing-what-is-mutated">Choosing what is mutated<a class="anchor" href="#choosing-what-is-mutated" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> . <span class="word">--mutate</span> <span class="text">&quot;calculator/**&quot;</span> <span class="word">--mutate</span> <span class="text">&quot;!calculator/errors.py&quot;</span>
+dotnet mutate <span class="word">--project</span> . <span class="word">--exclude-mutator</span> <span class="text">&quot;string.*&quot;</span></code></pre></div>
+<p><code># pragma: no mutate</code> at the end of a line keeps mutants off it, as with mutmut.</p>
+<p>These get no mutants by themselves: test files (<code>test_*.py</code>, <code>*_test.py</code>, <code>conftest.py</code> and the folders <code>test</code>, <code>tests</code> and <code>testing</code>), <code>setup.py</code>,
+<code>noxfile.py</code>, the folders <code>docs</code>, <code>build</code> and <code>dist</code>, docstrings, annotations, decorators,
+f-strings and <code>if __name__ == &quot;__main__&quot;:</code> blocks.</p>
+<h2 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h2>
+<p>123, listed in <a href="mutators.html#python">mutators.md</a> and by <code>dotnet mutate list-mutators --language python</code>: arithmetic, comparisons (<code>is</code> and <code>in</code> too), logic,
+numbers, strings, call arguments, string methods, assignments, <code>break</code> and <code>continue</code>, <code>case</code> and <code>lambda</code>. 44 of them are for RxPY
+(<a href="reactive.html">reactive.md</a>). They cover every kind that mutmut 3 makes, and code at module and class level, which mutmut leaves alone.</p>
+<h2 id="speed">Speed<a class="anchor" href="#speed" aria-label="Link to this section">#</a></h2>
+<p>On the <a href="benchmarks.html#the-two-samples-in-every-language">samples</a>, 4 vCPUs, next to mutmut 3.10.0:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th style="text-align: right;">mutate.net</th>
+<th style="text-align: right;">mutmut</th>
+<th style="text-align: right;">Mutants, mutate.net</th>
+<th style="text-align: right;">mutmut</th>
+<th style="text-align: right;">Score, mutate.net</th>
+<th style="text-align: right;">mutmut</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calculator</td>
+<td style="text-align: right;">9.9 s</td>
+<td style="text-align: right;">53.8 s</td>
+<td style="text-align: right;">793</td>
+<td style="text-align: right;">746</td>
+<td style="text-align: right;">95.0%</td>
+<td style="text-align: right;">94.9%</td>
+</tr>
+<tr>
+<td>Bank</td>
+<td style="text-align: right;">4 min 39 s</td>
+<td style="text-align: right;">5 min 39 s</td>
+<td style="text-align: right;">9,176</td>
+<td style="text-align: right;">8,247</td>
+<td style="text-align: right;">84.9%</td>
+<td style="text-align: right;">85.4%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Only mutate.net's Calculator time is a median, of 3 runs; the others are single runs. On the Bank mutate.net is ahead because it runs up to 8 processes and
+mutmut 4: the tests there wait for a slow store. Held to 4 processes, mutate.net was slower than mutmut.</p>
+<h2 id="what-the-samples-show">What the samples show<a class="anchor" href="#what-the-samples-show" aria-label="Link to this section">#</a></h2>
+<p>The integration tests matter: with the unit tests alone the Calculator scores 83.1%, with both 95.0%. On the
+<a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/python">Bank</a> the step is from 33.6% to 84.9%.</p>
+<h2 id="known-limits">Known limits<a class="anchor" href="#known-limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>--test-filter</code> does not work for Python yet. The run says so and runs all tests; to run fewer, set <code>testpaths</code> or <code>addopts</code> in the pytest settings.</li>
+<li><code>// mutate-disable-next-line</code> is not read. Use <code># pragma: no mutate</code>, <code>--exclude-mutator</code> or <code>--mutate</code>.</li>
+<li>Only files that are valid UTF-8 are mutated.</li>
+<li>A mutant that removes or changes a whole statement needs the statement on a line of its own, not after a <code>;</code> or on the line of an <code>if ...:</code>.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/python.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="typescript-checker.html"><span>Previous</span>TypeScript checker</a><a rel="next" href="java.html"><span>Next</span>Java</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-it-needs">What it needs</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#how-coverage-is-recorded">How coverage is recorded</a></li>
+<li class="level-2"><a href="#choosing-what-is-mutated">Choosing what is mutated</a></li>
+<li class="level-2"><a href="#mutators">Mutators</a></li>
+<li class="level-2"><a href="#speed">Speed</a></li>
+<li class="level-2"><a href="#what-the-samples-show">What the samples show</a></li>
+<li class="level-2"><a href="#known-limits">Known limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

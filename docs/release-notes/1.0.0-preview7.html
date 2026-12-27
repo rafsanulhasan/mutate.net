@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotnet-mutate 1.0.0-preview7 · mutate.net</title>
+<meta name="description" content="Released 2026-12-24. The plan behind it is in the release plan.">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview7.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dotnet-mutate 1.0.0-preview7 · mutate.net">
+<meta property="og:description" content="Released 2026-12-24. The plan behind it is in the release plan.">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview7.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/theme.js"></script>
+<script type="module" src="../../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../../index.html"><img src="../../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../../features.html">Features</a>
+<a class="docs" href="../../docs/quick-start.html">Docs</a>
+<a href="../../docs/installation-guide.html">Install</a>
+<a href="../../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="../installation-guide.html">Installation guide</a></li>
+<li><a href="../quick-start.html">Quick start</a></li>
+<li><a href="../how-it-works.html">How it works</a></li>
+<li><a href="../migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="../installation.html">Every way to install</a></li>
+<li><a href="../installer-commands.html">Installer commands</a></li>
+<li><a href="../samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="../mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="../mutators.html">Every mutator</a></li>
+<li><a href="../fsharp.html">F# support</a></li>
+<li><a href="../javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="../typescript-checker.html">TypeScript checker</a></li>
+<li><a href="../python.html">Python</a></li>
+<li><a href="../java.html">Java</a></li>
+<li><a href="../c-and-cpp.html">C and C++</a></li>
+<li><a href="../php.html">PHP</a></li>
+<li><a href="../assembly.html">Assembly</a></li>
+<li><a href="../wasm.html">WebAssembly</a></li>
+<li><a href="../llvm.html">LLVM IR</a></li>
+<li><a href="../native.html">Machine code</a></li>
+<li><a href="../platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="../blazor.html">Blazor and bUnit</a></li>
+<li><a href="../razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="../playwright.html">Playwright tests (C#)</a></li>
+<li><a href="../property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="../architecture-tests.html">Architecture tests</a></li>
+<li><a href="../stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="../reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="../parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="../configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="../configuration.html">Settings files</a></li>
+<li><a href="../several-projects.html">Several projects in one run</a></li>
+<li><a href="../incremental.html">Incremental file</a></li>
+<li><a href="../budgets.html">Mutant and time budgets</a></li>
+<li><a href="../mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="../runsettings.html">.runsettings files</a></li>
+<li><a href="../static-mutants.html">Static mutants</a></li>
+<li><a href="../equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="../loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="../kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="../reports.html">Report formats</a></li>
+<li><a href="../code-coverage.html">Code coverage</a></li>
+<li><a href="../suggested-tests.html">Suggested tests</a></li>
+<li><a href="../agent-output.html">Agents and CI</a></li>
+<li><a href="../dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="../comparison.html">Next to other tools</a></li>
+<li><a href="../benchmarks.html">Benchmarks</a></li>
+<li><a href="../performance.html">Performance notes</a></li>
+<li><a href="../self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details open><summary>Releases</summary><ul>
+<li><a href="../milestones/index.html">Roadmap</a></li>
+<li><a href="../changelog.html">Changelog</a></li>
+<li><a href="1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="1.0.0-preview7.html" aria-current="page">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="dotnet-mutate-100-preview7">dotnet-mutate 1.0.0-preview7</h1>
+<p>Released 2026-12-24. The plan behind it is in <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/docs/release-plan.md">the release plan</a>.</p>
+<h2 id="new-features">New features<a class="anchor" href="#new-features" aria-label="Link to this section">#</a></h2>
+<h3 id="test-frameworks-and-runners">Test frameworks and runners<a class="anchor" href="#test-frameworks-and-runners" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>VSTest support.</strong> Test projects that are not on Microsoft.Testing.Platform now work: xUnit v2, NUnit, MSTest and
+anything else with a VSTest adapter, with Microsoft.NET.Test.Sdk 17 or later. There is nothing to configure; each
+test project of a run is detected on its own, so a solution can mix both platforms. mutate.net drives the <code>testhost</code>
+from the project's output directly and keeps it open, so per-test coverage, the hit limit, static mutants,
+<code>--test-filter</code> and the result cache work as they do on MTP. Tests marked explicit are left out. A <code>.runsettings</code>
+file is not read and data collectors do not run. Before, such a project ended the run with &quot;did not start in server
+mode&quot;.</li>
+<li><strong>TUnit support.</strong> TUnit projects run in warm hosts like the other frameworks, in C# and F#, source-generated or in
+reflection mode; tested with TUnit 1.95. Before, one <code>[Explicit]</code> test was enough to end the run with &quot;tests fail
+without any mutant active&quot;. Explicit tests are now left out, as TUnit itself does; <code>ClassName</code> and
+<code>FullyQualifiedName</code> in <code>--test-filter</code> match classes that take constructor arguments; a mutant caught only by a test
+that another one depends on (<code>[DependsOn]</code>) counts as killed; and TUnit no longer writes its HTML, JSON, JUnit and
+GitHub reports for every mutant.</li>
+<li><strong>Every test runner StrykerJS supports.</strong> JavaScript and TypeScript projects could use Vitest or Jest; now also
+Mocha (8.2+), Jasmine (4+), Karma (also Angular's <code>ng test</code>), Cucumber (9+), Tap (node-tap, <code>node:test</code>, tape) and,
+for anything else, a test command. The runner is found from <code>package.json</code>. Mocha, Jasmine, Karma and Cucumber stay
+warm between mutants and keep per-test coverage, the hit limit and static mutants. On the calculator sample
+mutate.net is 1.5 to 3.6× as fast as StrykerJS 10.2.0 on those four, level on Tap, and slower on the test
+command (16.9 s against 13.2 s) because it runs two at once where StrykerJS runs four. New options: <code>--test-runner-config</code>,
+<code>--test-command</code>, <code>--test-files</code> and <code>--test-node-args</code>. See
+<a href="../javascript-test-runners.html">javascript-test-runners.md</a>.</li>
+</ul>
+<h3 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>F# mutators level with C#.</strong> F# goes from 30 mutators to 223: every C# mutator whose syntax exists in F#, under
+the same ids. New are removed statements and blocks, conditions forced to <code>true</code> and <code>false</code>, swapped <code>List</code>, <code>Seq</code>,
+<code>Array</code> and <code>Set</code> functions and LINQ methods, string, math and regex changes, options, patterns, <code>ConfigureAwait</code>
+and the <code>strong</code> and <code>all</code> profiles; <code>--mutation-level</code> works too. mutate.net now type-checks the project first, so
+changes that cannot compile are not tried, and mutates expressions over several lines. See <a href="../fsharp.html">fsharp.md</a>.</li>
+<li><strong>Blazor components and bUnit.</strong> <code>.razor</code> files are now mutated: the C# in them with every C# mutator, and their
+markup with new <code>blazor.*</code> mutators that remove event handlers, make <code>@bind</code> one-way, drop component parameters,
+child content, output and attributes, skip <code>EventCallback</code>s and render requests, and force <code>ShouldRender</code>. Mutants
+are reported at their line in the <code>.razor</code> file, <code>--mutate '**/*.razor'</code> selects them, and
+<code>@* mutate-disable-next-line *@</code> leaves markup out. Before, <code>.razor</code> files got no mutants, so <strong>the mutant count
+and score of a Blazor project will change</strong>. A <code>mutate.json</code> that lists only <code>**/*.cs</code> keeps leaving them out. See
+<a href="../blazor.html">blazor.md</a>.</li>
+<li><strong>Mutators for architecture tests (C#).</strong> Tests that use NetArchTest or ArchUnitNET are found on their own and get
+mutants made for them: 13 <code>arch.*</code> mutators that break one design rule each. By default a lower layer uses the one
+above it, a type uses an unrelated project, a sealed class is unsealed, an internal type becomes public, a type loses
+its suffix or moves to the parent namespace; <code>--mutator-profile strong</code> adds seven more. A survivor is a rule nobody
+wrote, or one that matches no type any more. <code>--architecture-tests &lt;expr&gt;</code> (<code>&quot;architectureTests&quot;</code>) adds rules written
+with plain reflection, and <code>--exclude-mutator arch.*</code> turns the mutants off. Each mutant takes about 0.3 s, since it
+needs a test process of its own. See <a href="../architecture-tests.html">architecture-tests.md</a>.</li>
+<li><strong>FsCheck and CsCheck tests.</strong> Property-based tests get the same generated inputs in every run (<code>--property-seed</code>,
+default 0; <code>random</code> leaves them random), so a verdict no longer changes by chance. In C# projects 17 <code>property.*</code>
+mutators turn on for the kinds of tests found: random, model-based, metamorphic, specification, parallel, equality,
+regression and performance. <code>--exclude-mutator property.*</code> turns them off. <strong>A project with such tests gets more
+mutants than before.</strong> With parallel or performance tests the time limit per mutant starts at 30 s, not 5 s, unless
+<code>--timeout-ms</code> is set. See <a href="../property-testing.html">property-testing.md</a>.</li>
+<li><strong>A list of every mutator by language,</strong> with the ones all languages share: <a href="../mutators.html">mutators.md</a>.</li>
+</ul>
+<h3 id="verdicts-and-reports">Verdicts and reports<a class="anchor" href="#verdicts-and-reports" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><code>--loop-detection both|hit-limit|timeout</code> (<code>&quot;loopDetection&quot;</code>) picks what stops a mutant that never ends, in every language.
+<code>both</code> is the default. <code>hit-limit</code> raises the timeout to 2 minutes, so that a deadlock still cannot hang the run. See
+<a href="../loop-detection.html">loop-detection.md</a>.</li>
+<li><strong>Kill confirmation.</strong> <code>--confirm-kills</code> (<code>&quot;confirmKills&quot;: true</code>) runs every test that killed a mutant again on the
+original code, in a fresh test process, <code>--confirm-runs</code> times (<code>&quot;confirmRuns&quot;</code>, default 2). A kill whose test
+passes there is confirmed (<code>&quot;killConfirmed&quot;: true</code> in mutate-report.json). A test that fails without any mutant is
+flaky: it is named in the summary's <code>Confirmed</code> line and in the report's <code>flakyTests</code>, and each mutant it killed is
+tested again with its other tests; a mutant that only the flaky test killed survives. Works in every language.
+A kill whose test times out or crashes on the original code stands, but is not confirmed, and is counted apart.
+On the C# sample, 22 kills are confirmed in 1.7 s. See <a href="../kill-confirmation.html">kill-confirmation.md</a>.</li>
+<li><strong>Suggested tests for survivors.</strong> <code>report suggest-tests</code> reads an existing report and asks Claude (by default
+<code>claude-opus-5-6</code>; <code>--model</code> picks another) for a test that kills each surviving, then uncovered, mutant: a
+sentence on which input tells the original from the mutant, and the test, in the style of an existing test file
+found next to the code. The drafts go to <code>.mutate/suggested-tests.md</code> (<code>--output</code>), or JSON with <code>--format json</code>.
+<code>--mutant &lt;id&gt;</code>, <code>--file &lt;glob&gt;</code> and <code>--max-suggestions &lt;n&gt;</code> (default 10) choose the mutants. It is opt-in and the
+only command that sends code: the mutant, its source file and one test file go to the Claude API, with
+credentials from <code>ANTHROPIC_API_KEY</code> or <code>ant auth login</code>. <code>--dry-run</code> writes the prompts instead and sends
+nothing. See <a href="../suggested-tests.html">suggested-tests.md</a>.</li>
+<li><strong>TOON and PDF reports.</strong> <code>--reporter toon</code> writes <code>mutate-report.toon</code>, the score and every mutant in
+<a href="https://github.com/toon-format/spec">TOON</a>, a compact text form of JSON for language models: 73% fewer tokens than
+<code>mutate-report.json</code> on a report of 2,623 mutants. <code>--reporter pdf</code> writes <code>mutate-report.pdf</code>, an A4 report to print
+or attach, with the score against the thresholds, a table of files and every undetected mutant before and after.
+See <a href="../reports.html">reports.md</a>.</li>
+</ul>
+<h3 id="installing">Installing<a class="anchor" href="#installing" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Standalone packages.</strong> Besides the .NET tool, which stays as it is, <code>build/installers/build.sh</code> builds a Windows installer
+with winget manifests, <code>.deb</code> packages with an apt repository, Homebrew formulas for macOS and Linux, and npm packages
+for JavaScript/TypeScript. They need no .NET to run mutate.net, and the Windows installer, apt and Homebrew let you
+choose the parts: languages with their test runners and frameworks, reporters, and other tools. The dashboard is a package of its own, <code>mutate-dashboard</code>.
+Only apt needs an administrator: <code>install.sh</code> installs on Linux and macOS in your home folder, with the same choice of
+parts. They are not in the package managers yet, and the macOS
+and Linux arm64 programs have not been run. See <a href="../installation.html">installation.md</a>.</li>
+<li><strong>Installers to download.</strong> The GitHub release has a Windows <code>.exe</code> and <code>.msi</code>, a <code>.deb</code>, a macOS <code>.pkg</code>, <code>install.sh</code> and, for
+PowerShell on any system, <code>install.ps1</code>. Each can install the dashboard too, which is off unless you ask for it. The dashboard has the same set for itself, and
+its <code>.exe</code> installs it for you without an administrator or as a Windows service. The
+<a href="../installation-guide.html">installation guide</a> says which file you need;
+<a href="../installer-commands.html">commands.md</a> has every argument.</li>
+<li><strong>The dashboard as a background service or container.</strong> <code>mutate-dashboard service install</code> runs the dashboard in the
+background and starts it with the machine: a Windows service, a systemd unit or a launchd daemon, under an
+unprivileged account, with its settings and reports outside the program's folder so upgrades keep them. The first
+install makes an upload key and shows it once. With <code>--user</code> it runs for your own account instead, without an
+administrator, and the Windows installer of the dashboard does that unless you choose the service. The program is self-contained (<code>build/dashboard.sh</code> packs it for
+Windows, Linux and macOS). The container image shrank from 313 MB to 133 MB: it has no shell, runs as a non-root
+user, and is on Docker Hub for linux/amd64 and linux/arm64 as
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard"><code>rafsanulhasan/mutate-dashboard</code></a>. The services are tested on Windows 11 and Ubuntu 24.04; the
+macOS one has not been run on a real Mac yet. See <a href="../dashboard.html#run-it">dashboard.md</a>.</li>
+</ul>
+<h2 id="changed">Changed<a class="anchor" href="#changed" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Timeouts, hit limits and compile errors no longer count as mutants.</strong> The total is killed + survived + not covered, the
+score is killed ÷ that total, and every reporter, the dashboard and <code>--format json</code> show the rest as counts of their own
+(<code>notCounted</code> in JSON and TOON). Scores differ from earlier versions, where a timeout counted as detected: check your
+<code>--break-at</code>.</li>
+<li>An endless loop stopped by the hit limit now has its own status, <code>HitLimit</code>, instead of <code>Timeout</code>. A <code>Timeout</code> is a test
+that ran past its time limit, such as a deadlock or an await that never completes. Saved verdicts and dashboard databases
+from earlier versions are read as before.</li>
+<li>The hit limit now works in the two places it was missing: the JavaScript command runner (Node.js 20.16, 22.3 or later) and
+Python code that runs on import.</li>
+<li>More JavaScript test and config files are left out of mutation by default: <code>spec/</code>, <code>step_definitions/</code>,
+<code>features/support/</code>, <code>features/steps/</code>, <code>*Spec.*</code>, <code>*_test.*</code>, <code>*-spec.*</code>, <code>*.conf.*</code>, <code>.mocharc.*</code> and
+<code>cucumber.{js,mjs,cjs}</code>. A project that has code in such files gets fewer mutants than with preview6.</li>
+</ul>
+<h2 id="improvements">Improvements<a class="anchor" href="#improvements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>More test processes outside .NET.</strong> Rust, Go, Python and JavaScript/TypeScript runs add test processes when cores sit
+idle, as C# and F# runs do: up to twice the cores (at most 24), or one per core for JavaScript/TypeScript. A project
+whose tests wait for a database or a network runs up to 3.8 times as fast. An explicit <code>--concurrency</code> is kept as given.</li>
+<li><strong>Faster test requests on Linux.</strong> Every request to a Microsoft.Testing.Platform host waited 40 ms for a delayed TCP
+acknowledgement. On the Calculator sample (xUnit v3) a surviving mutant now takes 7 ms instead of 42 ms. Whole
+runs gain where the host count is fixed: mutate.net's core library with <code>--concurrency 4</code> takes 54.5 s instead of 71.9 s. With
+the automatic host count, runs take as long as before (the wait used to be filled with extra hosts), with fewer
+hosts and less memory. See <a href="../performance.html#delayed-acknowledgements-on-linux">performance.md</a>.</li>
+<li><strong>Test names in reports.</strong> Tests on Microsoft.Testing.Platform always carry their class, and tests with the same
+name are numbered (<code>Adds #2</code>), so the result cache can reuse the verdicts of mutants they cover.</li>
+</ul>
+<h2 id="fixes">Fixes<a class="anchor" href="#fixes" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Architecture tests no longer stop a run.</strong> A rule over every type of the assembly also saw the types mutate.net
+adds, and failed with no mutant active. Architecture tests now run against the original assembly.</li>
+<li><strong>Only test projects are run as test projects.</strong> Without <code>--test-project</code>, another layer that references the mutated
+project was started as a test project too, and the run ended with &quot;did not start in server mode&quot;. A project now counts
+when it has a test package or setting, or a name ending in <code>Tests</code>; <code>--verbose</code> lists the ones left out. When none
+qualifies, every referencing project is tried, as before.</li>
+<li><strong>Solution runs recheck doubtful kills.</strong> When a warm host turned out to be broken at the end of a <code>--solution</code> run, its
+last kills were kept. They are now tested again, as in project runs.</li>
+<li><strong>Theory rows that share one test id</strong> (rows of class objects or F# unions in xUnit v3) all count. Only the last row
+did, so a mutant that an earlier row killed was reported as survived.</li>
+<li><strong>Vitest with jsdom or happy-dom,</strong> as in React projects, no longer stops with &quot;Cannot find module .../vitest-setup.mjs&quot;.</li>
+<li><strong>TypeScript constructors that call <code>super()</code></strong> in a class with parameter properties or field initializers no longer fail
+without any mutant active.</li>
+<li><strong>Editors complete and check <code>mutate.json</code>.</strong> The JSON schema that <code>init</code> and <code>migrate</code> name in the file now exists
+(<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/schema/mutate.schema.json">schema/mutate.schema.json</a>).</li>
+<li><strong>What mutate.net's own mutants found.</strong> The whole solution was mutated with mutate.net, all 12 projects, and its tests extended
+until they kill every mutant a test can kill: 24,109 of 24,279, 99.3% (<a href="../self-mutation.html">self-mutation.md</a>). That turned up bugs that are fixed now:
+F# projects that could not be mutated with .NET in <code>C:\Program Files</code>, embedded resources missing from the mutated assembly, C# mutants that did not compile (<code>FormattableString</code>, <code>new(a, b)</code>
+without a type, <code>default(T)</code> and <code>is not</code> on older C# versions), a wait without end when the only test process died, Python
+compile errors blamed on the wrong mutant after an emoji, files missed by <code>--since</code> when git quotes their names, and names such
+as <code>CsCheck</code> in a string that turned on the <code>property.*</code> mutators. <strong>Some C# projects get a few more or fewer mutants than
+before.</strong> The whole list is in the <a href="../changelog.html">changelog</a>.</li>
+</ul>
+<h2 id="known-limitations">Known limitations<a class="anchor" href="#known-limitations" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The macOS <code>.pkg</code> installers have not been tested on a Mac, and Apple has not signed them: macOS blocks them until you allow
+them under System Settings &gt; Privacy &amp; Security &gt; Open Anyway. The Windows installers are not code-signed, so SmartScreen
+can warn.</li>
+<li>xUnit v3 tests marked <code>Explicit</code> still run on Microsoft.Testing.Platform. One that fails stops the run; leave it out
+with <code>--test-filter</code>.</li>
+<li>Architecture, Blazor and <code>property.*</code> mutators are for C# only, and <code>--solution</code> mutates C# projects only.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/release-notes/1.0.0-preview7.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="1.0.0-preview8.html"><span>Previous</span>dotnet-mutate 1.0.0-preview8</a><a rel="next" href="1.0.0-preview6.html"><span>Next</span>dotnet-mutate 1.0.0-preview6</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#new-features">New features</a></li>
+<li class="level-3"><a href="#test-frameworks-and-runners">Test frameworks and runners</a></li>
+<li class="level-3"><a href="#mutators">Mutators</a></li>
+<li class="level-3"><a href="#verdicts-and-reports">Verdicts and reports</a></li>
+<li class="level-3"><a href="#installing">Installing</a></li>
+<li class="level-2"><a href="#changed">Changed</a></li>
+<li class="level-2"><a href="#improvements">Improvements</a></li>
+<li class="level-2"><a href="#fixes">Fixes</a></li>
+<li class="level-2"><a href="#known-limitations">Known limitations</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../../docs/changelog.html">Changelog</a>
+<a href="../../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

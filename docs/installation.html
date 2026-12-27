@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every way to install · mutate.net</title>
+<meta name="description" content="Pick the row that fits. They all have the same program and the same options; they differ in what must already be on the machine and in how much of it you can …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/installation.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Every way to install · mutate.net">
+<meta property="og:description" content="Pick the row that fits. They all have the same program and the same options; they differ in what must already be on the machine and in how much of it you can …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/installation.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details open><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html" aria-current="page">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="installing-mutatenet">Installing mutate.net</h1>
+<p>Pick the row that fits. They all have the same program and the same options; they differ in what must already be on
+the machine and in how much of it you can leave out.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Install</th>
+<th>For</th>
+<th>Needs an administrator</th>
+<th>Needs .NET</th>
+<th>Command</th>
+<th>Parts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#net-tool">.NET tool</a></td>
+<td>.NET developers, any OS</td>
+<td>No</td>
+<td>The .NET 10 or 11 SDK</td>
+<td><code>dotnet mutate</code></td>
+<td>All</td>
+</tr>
+<tr>
+<td><a href="#windows">Windows installer</a> (.exe or .msi), winget</td>
+<td>Windows x64, and Arm through emulation</td>
+<td>No</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>Your choice</td>
+</tr>
+<tr>
+<td><a href="#linux-and-macos-without-root">Install script</a></td>
+<td>Linux with glibc, and macOS 15+; x64 and arm64</td>
+<td>No</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>Your choice</td>
+</tr>
+<tr>
+<td><a href="#powershell">PowerShell script</a></td>
+<td>Windows, Linux and macOS, as the two rows above</td>
+<td>No</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>Your choice</td>
+</tr>
+<tr>
+<td><a href="#one-deb-with-everything">One .deb</a></td>
+<td>Debian and Ubuntu, x64 and arm64</td>
+<td>Yes (<code>sudo</code>)</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>All</td>
+</tr>
+<tr>
+<td><a href="#macos-package">macOS package</a> (.pkg)</td>
+<td>macOS 15+; not tested, not signed</td>
+<td>No</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>Your choice</td>
+</tr>
+<tr>
+<td><a href="#debian-and-ubuntu">apt</a></td>
+<td>Debian and Ubuntu, x64 and arm64</td>
+<td>Yes (<code>sudo</code>)</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>Your choice</td>
+</tr>
+<tr>
+<td><a href="#macos-and-homebrew">Homebrew</a></td>
+<td>macOS 15+ on Apple silicon and Intel, and Linux</td>
+<td>Only to install Homebrew itself</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>Your choice</td>
+</tr>
+<tr>
+<td><a href="#npm">npm</a></td>
+<td>JavaScript and TypeScript projects</td>
+<td>No</td>
+<td>No</td>
+<td><code>npx mutate-net</code></td>
+<td>JavaScript/TypeScript</td>
+</tr>
+<tr>
+<td><a href="#archives">Archive</a></td>
+<td>Anything else, CI images</td>
+<td>No</td>
+<td>No</td>
+<td><code>mutate</code></td>
+<td>All</td>
+</tr>
+</tbody>
+</table>
+</div>
+<blockquote>
+<p><strong>Status:</strong> the .NET tool is on NuGet. The installers and scripts are files of the
+<a href="https://github.com/rafsanulhasan/mutate.net/releases/tag/v1.0.0-preview8">GitHub release</a>. The packages for winget, apt, Homebrew and
+npm are built and tested but not published yet, so those commands do not work until they are. To build everything
+yourself, see <a href="#building-the-packages">Building the packages</a>.</p>
+</blockquote>
+<p>In a hurry? The <a href="installation-guide.html">installation guide</a> goes through it step by step, and
+<a href="installer-commands.html">commands.md</a> lists every command and argument of the installers.</p>
+<p>&quot;Needs .NET: no&quot; is about running mutate.net itself. Mutating a project needs that project's own tools: the .NET SDK for
+C# and F#, Node.js 22.12+ for JavaScript/TypeScript, cargo for Rust, Go 1.24+ for Go, Python 3.10+ with pytest for Python,
+a JDK 11+ with Maven or Gradle for Java, CMake 3.15+ and a compiler for C and C++, PHP 8.1+ with PHPUnit for PHP.
+Compiled WebAssembly and machine code need nothing on Linux and Windows; on a Mac, machine code from Rust, C and C++ needs <code>dsymutil</code> from Xcode's command line tools
+or a <code>.dSYM</code> folder. LLVM IR needs clang 15+ for C and C++, or cargo with <code>rustup component add llvm-tools</code> for Rust.</p>
+<p>The <a href="dashboard.html">dashboard</a> is a program of its own, <code>mutate-dashboard</code>. Every installer below can install it too, when you ask for
+it: see <a href="#dashboard">Dashboard</a>.</p>
+<h2 id="choosing-the-parts">Choosing the parts<a class="anchor" href="#choosing-the-parts" aria-label="Link to this section">#</a></h2>
+<p>The Windows installers, the install scripts, the macOS package, apt and Homebrew let you choose what is installed. The parts are the same everywhere:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Part</th>
+<th>Name</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Languages</strong> / .NET</td>
+<td>C#</td>
+<td><code>csharp</code></td>
+</tr>
+<tr>
+<td></td>
+<td>F# (brings C#)</td>
+<td><code>fsharp</code></td>
+</tr>
+<tr>
+<td>.NET / Test runners</td>
+<td>Microsoft.Testing.Platform</td>
+<td><code>dotnet-runner-mtp</code></td>
+</tr>
+<tr>
+<td></td>
+<td>VSTest</td>
+<td><code>dotnet-runner-vstest</code></td>
+</tr>
+<tr>
+<td>.NET / Test frameworks</td>
+<td>xUnit v2 and v3</td>
+<td><code>dotnet-framework-xunit</code></td>
+</tr>
+<tr>
+<td></td>
+<td>NUnit</td>
+<td><code>dotnet-framework-nunit</code></td>
+</tr>
+<tr>
+<td></td>
+<td>MSTest</td>
+<td><code>dotnet-framework-mstest</code></td>
+</tr>
+<tr>
+<td></td>
+<td>TUnit</td>
+<td><code>dotnet-framework-tunit</code></td>
+</tr>
+<tr>
+<td></td>
+<td>bUnit</td>
+<td><code>dotnet-framework-bunit</code></td>
+</tr>
+<tr>
+<td></td>
+<td>FsCheck and CsCheck</td>
+<td><code>dotnet-framework-property</code></td>
+</tr>
+<tr>
+<td></td>
+<td>NetArchTest and ArchUnitNET</td>
+<td><code>dotnet-framework-architecture</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / JavaScript and TypeScript</td>
+<td>The language</td>
+<td><code>js</code></td>
+</tr>
+<tr>
+<td>JavaScript / Test runners</td>
+<td>Vitest</td>
+<td><code>js-runner-vitest</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Jest</td>
+<td><code>js-runner-jest</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Karma, Angular included</td>
+<td><code>js-runner-karma</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>node:test</code>, node-tap and tape</td>
+<td><code>js-runner-tap</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Any other test command</td>
+<td><code>js-runner-command</code></td>
+</tr>
+<tr>
+<td>JavaScript / Test frameworks</td>
+<td>Mocha</td>
+<td><code>js-framework-mocha</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Jasmine</td>
+<td><code>js-framework-jasmine</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Cucumber</td>
+<td><code>js-framework-cucumber</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / Python</td>
+<td>pytest</td>
+<td><code>python</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / Go</td>
+<td>go test</td>
+<td><code>go</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / Rust</td>
+<td>cargo test</td>
+<td><code>rust</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / Java</td>
+<td>JUnit and TestNG (experimental)</td>
+<td><code>java</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / C and C++</td>
+<td>CTest and GoogleTest, with <a href="assembly.html">assembly</a> (experimental)</td>
+<td><code>cpp</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / PHP</td>
+<td>PHPUnit (experimental)</td>
+<td><code>php</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / WebAssembly</td>
+<td>Compiled modules (<code>--wasm</code>), with the runtime for their tests</td>
+<td><code>wasm</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / Machine code</td>
+<td>Compiled programs (<code>--native</code>), Linux and macOS (x64, Arm64) and Windows (x64); not tested on a Mac</td>
+<td><code>native</code></td>
+</tr>
+<tr>
+<td><strong>Languages</strong> / LLVM IR</td>
+<td>clang and cargo builds (<code>--llvm</code>), Linux and macOS only for now</td>
+<td><code>llvm</code></td>
+</tr>
+<tr>
+<td><strong>Reporters</strong></td>
+<td>HTML</td>
+<td><code>reporter-html</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Markdown</td>
+<td><code>reporter-markdown</code></td>
+</tr>
+<tr>
+<td></td>
+<td>PDF</td>
+<td><code>reporter-pdf</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Stryker JSON</td>
+<td><code>reporter-stryker</code></td>
+</tr>
+<tr>
+<td></td>
+<td>TOON</td>
+<td><code>reporter-toon</code></td>
+</tr>
+<tr>
+<td></td>
+<td>GitHub Actions</td>
+<td><code>reporter-github</code></td>
+</tr>
+<tr>
+<td></td>
+<td>Dashboard upload</td>
+<td><code>reporter-dashboard</code></td>
+</tr>
+<tr>
+<td><strong>Other tools</strong></td>
+<td>Test suggestions (<code>report suggest-tests</code>)</td>
+<td><code>tool-suggest-tests</code></td>
+</tr>
+<tr>
+<td></td>
+<td>TypeScript checker (<code>--ts-checker</code>)</td>
+<td><code>tool-ts-checker</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Everything is on unless you leave it out.</li>
+<li>The parts <code>java</code>, <code>cpp</code>, <code>php</code>, <code>wasm</code>, <code>native</code> and <code>llvm</code> are new in preview8. Older installers do not know these names and stop with an error.</li>
+<li>Python, Go, Rust, Java, C and C++, and PHP are a single part each, with their test tools.</li>
+<li>Java, C, C++ and PHP share one engine, which is part of the core, so leaving one of them out saves no space.</li>
+<li><a href="wasm.html">WebAssembly</a>, <a href="native.html">machine code</a> and <a href="llvm.html">LLVM IR</a> are one part each too.</li>
+<li>The JSON report is always there: other commands read it. Without the HTML reporter, a run writes JSON only by default.</li>
+<li>The <a href="#dashboard">dashboard</a> belongs to the other tools but is a package of its own.</li>
+</ul>
+<p><strong>Leaving out a test runner, a framework or a reporter saves next to no disk space.</strong> Their code is a few kilobytes, or
+shared, so it stays on disk and the part only turns it on. What takes space is the core (about 88 MB on Linux x64, with
+the .NET runtime), C# (47 MB), F# (48 MB), Go (6 MB), JavaScript (4 MB), Rust and Python (3 MB each), and test
+suggestions (15 MB).</p>
+<p>A run that needs a part you left out stops and says how to add it:</p>
+<div class="code"><pre tabindex="0"><code>Bank.Domain.NUnit.Tests.dll: This install of mutate.net has no NUnit support (component &#39;dotnet-framework-nunit&#39;). Add it: sudo apt install mutate-net-dotnet-framework-nunit</code></pre></div>
+<h2 id="net-tool">.NET tool<a class="anchor" href="#net-tool" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>dotnet tool install <span class="word">--global</span> dotnet-mutate <span class="word">--prerelease</span>
+dotnet mutate</code></pre></div>
+<p>Per repository: <code>dotnet new tool-manifest</code>, then <code>dotnet tool install dotnet-mutate --prerelease</code>. This package always has
+every language.</p>
+<h2 id="windows">Windows<a class="anchor" href="#windows" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>winget install RafsanulHasan.MutateNet
+winget install RafsanulHasan.MutateNet <span class="word">--custom</span> <span class="text">&quot;/COMPONENTS=csharp,js&quot;</span>   <span class="comment"># only these languages</span></code></pre></div>
+<p>Or run <code>mutate-net-&lt;version&gt;-win-x64-setup.exe</code> and tick the parts in the tree. It installs for the current user, in
+<code>%LocalAppData%\Programs\mutate.net</code>, so it needs no administrator, and adds that folder to your PATH: open a new
+terminal afterwards. Unattended:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Switch</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/S</code></td>
+<td>Silent</td>
+</tr>
+<tr>
+<td><code>/COMPONENTS=&lt;names&gt;</code></td>
+<td>Only these parts, by the names above; <code>/COMPONENTS=all</code> for everything. Without it an upgrade keeps the parts you have, and a first install takes them all</td>
+</tr>
+<tr>
+<td><code>/DASHBOARD</code></td>
+<td>Install the <a href="#dashboard">dashboard</a> too, for you only</td>
+</tr>
+<tr>
+<td><code>/NOPATH</code></td>
+<td>Leave the PATH alone</td>
+</tr>
+<tr>
+<td><code>/D=C:\Tools\mutate</code></td>
+<td>Another folder. Must come last, without quotes</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A group that <code>/COMPONENTS</code> names nothing of is installed whole, and a minus leaves one part out:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th><code>/COMPONENTS=</code></th>
+<th>Installs</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>js</code></td>
+<td>JavaScript with every runner and framework, every reporter and tool; no other language</td>
+</tr>
+<tr>
+<td><code>js-runner-vitest,reporter-html</code></td>
+<td>JavaScript with Vitest only, the HTML and JSON reports, every tool</td>
+</tr>
+<tr>
+<td><code>csharp,dotnet-framework-xunit</code></td>
+<td>C# with xUnit only, on either test runner, every reporter and tool</td>
+</tr>
+<tr>
+<td><code>csharp,reporter-json</code></td>
+<td>C# with everything of .NET but F#, the JSON report only, every tool</td>
+</tr>
+<tr>
+<td><code>all,-rust,-tool-suggest-tests</code></td>
+<td>Everything but these two</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The groups are the languages, .NET's runners, .NET's frameworks, JavaScript's runners and frameworks together, the
+reporters and the other tools. A name that does not exist stops the installer with exit code 2.</p>
+<p>To add or remove parts later, run the installer again. Uninstall from Settings &gt; Apps, or with
+<code>winget uninstall RafsanulHasan.MutateNet</code>; only files the installer put there are deleted.</p>
+<p>The installer is not code-signed yet, so Windows SmartScreen can warn when you download and open it by hand.</p>
+<p><code>mutate-net-&lt;version&gt;-win-x64.msi</code> is the same for Windows Installer, for an antivirus that blocks the .exe or for deployment tools. It has the
+same tree, installs for the current user in the same folder, and does not mix with the .exe: each refuses while the other's install is
+there. <code>msiexec /i &lt;file&gt; /qn</code> installs silently, and <code>ADDLOCAL</code> and <code>REMOVE</code> choose the parts, by the names above with <code>_</code> instead of <code>-</code>:
+see <a href="installer-commands.html#windows-msi">commands.md</a>.</p>
+<h2 id="linux-and-macos-without-root">Linux and macOS without root<a class="anchor" href="#linux-and-macos-without-root" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>curl <span class="word">-fsSL</span> https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh
+curl <span class="word">-fsSL</span> https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh <span class="word">-s</span> -- <span class="word">--components</span> csharp,js</code></pre></div>
+<p>The script installs for the current user and never asks for <code>sudo</code>: the program goes in <code>~/.local/lib/mutate-net</code>, the
+<code>mutate</code> command in <code>~/.local/bin</code>. If that folder is not on your PATH, the script adds it in your shell's start-up file
+(<code>.bashrc</code>, <code>.bash_profile</code>, <code>.zshrc</code>, fish's <code>conf.d</code> or <code>.profile</code>). It checks the download against <code>SHA256SUMS</code>, and needs
+only <code>curl</code> or <code>wget</code>, <code>tar</code> and <code>awk</code>. Each release has its own script, which installs that version.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--components &lt;names&gt;</code></td>
+<td>Only these parts, with the same names and rules as the Windows installer's <a href="#windows"><code>/COMPONENTS</code></a>: <code>js-runner-vitest,reporter-html</code> or <code>all,-rust</code>. Without it an upgrade keeps the parts you have, and a first install takes them all</td>
+</tr>
+<tr>
+<td><code>--add &lt;names&gt;</code>, <code>--remove &lt;names&gt;</code></td>
+<td>Change the parts you have</td>
+</tr>
+<tr>
+<td><code>--list</code></td>
+<td>Show the names</td>
+</tr>
+<tr>
+<td><code>--prefix &lt;folder&gt;</code></td>
+<td>Another folder than <code>~/.local</code></td>
+</tr>
+<tr>
+<td><code>--no-path</code></td>
+<td>Leave the shell's start-up file alone</td>
+</tr>
+<tr>
+<td><code>--from &lt;folder or URL&gt;</code></td>
+<td>Take the archives and <code>SHA256SUMS</code> from there, for a machine without internet access or a mirror</td>
+</tr>
+<tr>
+<td><code>--with-dashboard</code></td>
+<td>Install the <a href="#dashboard">dashboard</a> too; with <code>--uninstall</code>, remove both</td>
+</tr>
+<tr>
+<td><code>--dashboard</code></td>
+<td>Install only the dashboard</td>
+</tr>
+<tr>
+<td><code>--uninstall</code></td>
+<td>Remove mutate.net, and the PATH line once the dashboard is gone too</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Run it again to upgrade or to change the parts. Alpine and other Linuxes with musl need the <a href="#net-tool">.NET tool</a>. No Mac was
+available to run the macOS programs on.</p>
+<h2 id="macos-package">macOS package<a class="anchor" href="#macos-package" aria-label="Link to this section">#</a></h2>
+<p><code>mutate-net-&lt;version&gt;-osx-arm64.pkg</code> (Apple silicon) and <code>-osx-x64.pkg</code> (Intel) install what <code>install.sh</code> does, in the same place and for you only,
+with the parts to tick under <strong>Installation Type</strong>.</p>
+<p><strong>Known limitation:</strong> no Mac was available, so these packages are not tested, and they are not signed or notarized by Apple. macOS
+blocks them until you choose <strong>Open Anyway</strong> under System Settings &gt; Privacy &amp; Security. If one does not work, use
+<a href="#linux-and-macos-without-root">install.sh</a>.</p>
+<h2 id="powershell">PowerShell<a class="anchor" href="#powershell" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.ps1 | iex
+&amp; ([scriptblock]::Create((irm https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.ps1))) <span class="word">-Components</span> csharp,js <span class="word">-WithDashboard</span></code></pre></div>
+<p>One script for Windows (Windows PowerShell 5.1 or PowerShell 7), Linux and macOS. On Windows it downloads, checks and silently runs the .exe installer;
+elsewhere it does the same with <code>install.sh</code>. <code>-Components</code> follows the rules of <code>/COMPONENTS</code>; <code>-WithDashboard</code>, <code>-NoPath</code>, <code>-From</code> and
+<code>-Uninstall</code> are the options of <code>install.sh</code>. <code>install-dashboard.ps1</code> installs only the dashboard.</p>
+<h2 id="debian-and-ubuntu">Debian and Ubuntu<a class="anchor" href="#debian-and-ubuntu" aria-label="Link to this section">#</a></h2>
+<p>apt installs for the whole machine, so it needs <code>sudo</code>; without it, use the <a href="#linux-and-macos-without-root">install script</a>.</p>
+<div class="code"><pre tabindex="0"><code>sudo install <span class="word">-d</span> /etc/apt/keyrings
+curl <span class="word">-fsSL</span> https://rafsanulhasan.github.io/mutate-apt/mutate-net.gpg | sudo tee /etc/apt/keyrings/mutate-net.gpg &gt; /dev/null
+echo <span class="text">&quot;deb [signed-by=/etc/apt/keyrings/mutate-net.gpg] https://rafsanulhasan.github.io/mutate-apt stable main&quot;</span> |
+  sudo tee /etc/apt/sources.list.d/mutate-net.list
+sudo apt update
+
+sudo apt install mutate-net                          <span class="comment"># everything</span>
+sudo apt install mutate-net-csharp mutate-net-js     <span class="comment"># or some languages, each with its runners and frameworks</span>
+sudo apt remove mutate-net-js-runner-karma           <span class="comment"># leave out a part you do not want</span>
+
+<span class="comment"># Only what you name:</span>
+sudo apt install <span class="word">--no-install-recommends</span> mutate-net-js mutate-net-js-runner-vitest mutate-net-reporter-html</code></pre></div>
+<p>apt has no tree to tick, so every part is a package: <code>mutate-net-</code> followed by its <a href="#choosing-the-parts">name</a>, with
+<code>mutate-net-core</code> below them and <code>mutate-net</code> for all of them. A language recommends its runners and frameworks, and the core
+recommends the reporters and tools, which is why apt installs them without being asked and lets you remove any of them.
+They need glibc 2.27 or later.</p>
+<h3 id="one-deb-with-everything">One .deb with everything<a class="anchor" href="#one-deb-with-everything" aria-label="Link to this section">#</a></h3>
+<p>Without the repository, <code>mutate-net-standalone_&lt;version&gt;_amd64.deb</code> (or <code>_arm64.deb</code>) has every part and the dashboard in one file:</p>
+<div class="code"><pre tabindex="0"><code>sudo apt install ./mutate-net-standalone_1.0.0-preview8_amd64.deb
+sudo dpkg-reconfigure mutate-net-standalone        <span class="comment"># changes your answer about the dashboard</span></code></pre></div>
+<p>It asks whether to run the <a href="#dashboard">dashboard</a> as a systemd service; without an answer it does not. It takes the place of the packages above:
+apt removes them.</p>
+<h2 id="macos-and-homebrew">macOS and Homebrew<a class="anchor" href="#macos-and-homebrew" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>brew install rafsanulhasan/mutate/mutate-net
+brew install rafsanulhasan/mutate/mutate-net <span class="word">--without-rust</span> <span class="word">--without-reporter-pdf</span>   <span class="comment"># leave parts out</span></code></pre></div>
+<p>The full name makes Homebrew 6 trust this one formula; <code>brew trust</code> has more on that. The options are <code>--without-</code> followed by
+a part's <a href="#choosing-the-parts">name</a>; <code>brew options rafsanulhasan/mutate/mutate-net</code> lists them. Leaving out a language leaves
+out its runners and frameworks. The formula works on Linux too.</p>
+<p>No Mac was available to run the macOS build on. The formula is tested with Homebrew on Linux.</p>
+<h2 id="npm">npm<a class="anchor" href="#npm" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>npm install <span class="word">--save-dev</span> mutate-net
+npx mutate-net</code></pre></div>
+<p>For JavaScript and TypeScript only, with every JavaScript runner and framework, reporter and tool of the
+<a href="#choosing-the-parts">list</a>: npm has no way to choose. It works on Windows, macOS 15+ and Linux with glibc (not Alpine). npm
+downloads the program for your platform as a second package, such as <code>@mutate-net/linux-x64</code>, so do not install with
+<code>--omit=optional</code>. Tests run on the Node.js that started <code>mutate-net</code>.</p>
+<h2 id="archives">Archives<a class="anchor" href="#archives" aria-label="Link to this section">#</a></h2>
+<p><code>mutate-net-&lt;version&gt;-&lt;platform&gt;.zip</code> (Windows) or <code>.tar.gz</code> (<code>linux-x64</code>, <code>linux-arm64</code>, <code>osx-x64</code>, <code>osx-arm64</code>): extract
+it anywhere and run <code>mutate</code> in it. Archives have every part; to turn one
+off, delete the file with its <a href="#choosing-the-parts">name</a> in the <code>components</code> folder. <code>SHA256SUMS</code> lists the checksums.</p>
+<p>On macOS, an archive downloaded with a browser is quarantined and Gatekeeper refuses to open it, because it is not
+notarized. Use Homebrew, or <code>curl</code> to download it.</p>
+<h2 id="dashboard">Dashboard<a class="anchor" href="#dashboard" aria-label="Link to this section">#</a></h2>
+<p>The dashboard is a web app that runs in the background, for you, for a team or on a build server. The CLI's installers leave it out unless
+you tick <strong>Dashboard</strong> or ask for it (<code>/DASHBOARD</code>, <code>ADDLOCAL=ALL</code>, <code>--with-dashboard</code>, <code>-WithDashboard</code>, or yes to the .deb's question).
+To install it alone:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td><code>winget install RafsanulHasan.MutateNet.Dashboard</code>, or <code>mutate-dashboard-&lt;version&gt;-win-x64-setup.exe</code>, which asks whom to install for. The <code>.msi</code> installs it for you only</td>
+</tr>
+<tr>
+<td>Linux, macOS</td>
+<td><code>curl -fsSL https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh \| sh -s -- --dashboard</code>. Installs in <code>~/.local/lib/mutate-dashboard</code>, runs in the background as you, and prints the upload key once</td>
+</tr>
+<tr>
+<td>Debian, Ubuntu</td>
+<td><code>sudo apt install mutate-dashboard</code>. Registers a systemd service and prints the upload key once. Without the repository: <code>sudo apt install ./mutate-dashboard_1.0.0-preview8_amd64.deb</code></td>
+</tr>
+<tr>
+<td>Any system</td>
+<td><code>install-dashboard.ps1</code>, with PowerShell</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td><code>mutate-dashboard-&lt;version&gt;-osx-arm64.pkg</code> or <code>-osx-x64.pkg</code>, with the limitation <a href="#macos-package">above</a></td>
+</tr>
+<tr>
+<td>macOS, Homebrew</td>
+<td><code>brew install rafsanulhasan/mutate/mutate-dashboard</code>, then <code>brew services start mutate-dashboard</code>. It runs as you and refuses uploads until you give it a key (see <a href="dashboard.html#configuration">Configuration</a>). For one with a key of its own, run <code>mutate-dashboard service install --user</code> instead, or with <code>sudo</code> and without <code>--user</code> a daemon for the whole machine</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The Windows installer has two ways, and the first needs no administrator:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Only for me (default)</th>
+<th>For everyone</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Switch</td>
+<td><code>/CURRENTUSER</code>; winget: <code>--scope user</code></td>
+<td><code>/ALLUSERS</code>; winget: <code>--scope machine</code></td>
+</tr>
+<tr>
+<td>Administrator</td>
+<td>Not needed</td>
+<td>Windows asks for one</td>
+</tr>
+<tr>
+<td>Runs</td>
+<td>While you are signed in</td>
+<td>As a Windows service, from the start of the computer</td>
+</tr>
+<tr>
+<td>Program</td>
+<td><code>%LocalAppData%\Programs\mutate-dashboard</code></td>
+<td><code>%ProgramFiles%\mutate-dashboard</code></td>
+</tr>
+<tr>
+<td>Reports and settings</td>
+<td><code>%LocalAppData%\mutate-dashboard</code></td>
+<td><code>%ProgramData%\mutate-dashboard</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>first-install.txt</code> in the reports folder holds the upload key of the first install; for everyone, only administrators can
+read it. Store the key and delete the file. <code>/S</code> installs silently. Both ways use port 5080, so remove one before you
+install the other.</p>
+<p>Removing the package keeps the reports; <code>sudo apt purge mutate-dashboard</code> deletes them. Settings, the container image and
+the service commands are in <a href="dashboard.html">dashboard.md</a>.</p>
+<h2 id="building-the-packages">Building the packages<a class="anchor" href="#building-the-packages" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>build/pack.sh            <span class="comment"># the .NET tool, and the native engines for every platform</span>
+build/installers/build.sh      <span class="comment"># everything else, in artifacts/installers</span>
+build/installers/build.sh artifacts/installers linux-x64     <span class="comment"># one platform</span></code></pre></div>
+<p>They run on Linux and cross-build for every platform; the scripts list what they need, and
+<a href="https://github.com/rafsanulhasan/mutate.net/tree/main/build/installers">build/installers</a> has everything that makes the installers. How each package gets to its
+registry is in <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/docs/publishing-installers.md">publishing-installers.md</a>.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/installation.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="migrating-from-stryker.html"><span>Previous</span>Migrating from Stryker.NET</a><a rel="next" href="installer-commands.html"><span>Next</span>Installer commands</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#choosing-the-parts">Choosing the parts</a></li>
+<li class="level-2"><a href="#net-tool">.NET tool</a></li>
+<li class="level-2"><a href="#windows">Windows</a></li>
+<li class="level-2"><a href="#linux-and-macos-without-root">Linux and macOS without root</a></li>
+<li class="level-2"><a href="#macos-package">macOS package</a></li>
+<li class="level-2"><a href="#powershell">PowerShell</a></li>
+<li class="level-2"><a href="#debian-and-ubuntu">Debian and Ubuntu</a></li>
+<li class="level-3"><a href="#one-deb-with-everything">One .deb with everything</a></li>
+<li class="level-2"><a href="#macos-and-homebrew">macOS and Homebrew</a></li>
+<li class="level-2"><a href="#npm">npm</a></li>
+<li class="level-2"><a href="#archives">Archives</a></li>
+<li class="level-2"><a href="#dashboard">Dashboard</a></li>
+<li class="level-2"><a href="#building-the-packages">Building the packages</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

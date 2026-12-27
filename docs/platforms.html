@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MAUI and target frameworks · mutate.net</title>
+<meta name="description" content="mutate.net mutates C# and F# projects for any target framework that the .NET 10 or .NET 11 SDK builds. What limits a run is where the tests can run: mutate.net …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/platforms.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MAUI and target frameworks · mutate.net">
+<meta property="og:description" content="mutate.net mutates C# and F# projects for any target framework that the .NET 10 or .NET 11 SDK builds. What limits a run is where the tests can run: mutate.net …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/platforms.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html" aria-current="page">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="maui-browser-webassembly-and-target-frameworks">MAUI, browser WebAssembly and target frameworks</h1>
+<p>mutate.net mutates C# and F# projects for any target framework that the .NET 10 or .NET 11 SDK builds. What limits a run is
+where the <em>tests</em> can run: mutate.net starts them again and again, so they must run as a program on your machine, or inside
+WebAssembly under Node.js.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Your tests target</th>
+<th>Runs on</th>
+<th>How</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>net10.0</code>, <code>net11.0</code></td>
+<td>Windows, Linux, macOS</td>
+<td>Warm test processes, as for any project</td>
+</tr>
+<tr>
+<td><code>net11.0-windows10.0.19041.0</code> and other Windows frameworks</td>
+<td>Windows</td>
+<td>The same</td>
+</tr>
+<tr>
+<td><code>net11.0-browser</code> (<code>browser-wasm</code>)</td>
+<td>Where Node.js 22 or newer is</td>
+<td>Inside WebAssembly, a process for each mutant (<a href="#tests-that-run-inside-webassembly">below</a>)</td>
+</tr>
+<tr>
+<td><code>net11.0-android</code>, <code>net11.0-ios</code>, <code>net11.0-maccatalyst</code>, <code>net11.0-tvos</code></td>
+<td>Not possible yet</td>
+<td>These need a device or an emulator</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The <em>app</em> may target all of them. It only needs one framework that the tests can use too.</p>
+<h2 id="which-framework-is-mutated">Which framework is mutated<a class="anchor" href="#which-framework-is-mutated" aria-label="Link to this section">#</a></h2>
+<p>A project with several target frameworks is compiled once for each of them, and <code>#if ANDROID</code> or a file in
+<code>Platforms/iOS</code> is in only one of the results. mutate.net mutates the one your tests load: it builds the test project, looks
+at the copy of the assembly beside the tests, and compiles the mutants for that framework. The run says so:</p>
+<div class="code"><pre tabindex="0"><code>&lt;your app&gt;: mutated for net11.0; code that only net11.0-android, net11.0-ios compiles has no mutants</code></pre></div>
+<p>A test project with several frameworks is built for the first of these that your machine can run: the newest without a platform, a Windows
+one on Windows, the browser. To choose others:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--framework</span> net10.0                       <span class="comment"># one</span>
+dotnet mutate <span class="word">--framework</span> net10.0 <span class="word">--framework</span> net11.0   <span class="comment"># both, in one report</span>
+dotnet mutate <span class="word">--framework</span> all                           <span class="comment"># every one that has a runtime here</span></code></pre></div>
+<p>In <a href="configuration.html">mutate.json</a> it is <code>&quot;targetFrameworks&quot;: [&quot;net10.0&quot;, &quot;net11.0&quot;]</code>.</p>
+<h3 id="several-frameworks-in-one-report">Several frameworks in one report<a class="anchor" href="#several-frameworks-in-one-report" aria-label="Link to this section">#</a></h3>
+<p>Each framework gets its own mutants and its own test runs, so two frameworks take about twice as long as one. In the report, the same change in the same
+place counts once:</p>
+<ul>
+<li>It is killed when the tests of any framework kill it.</li>
+<li>Where the frameworks disagree, its reason says how: <code>net11.0: Killed; net10.0: Survived</code>.</li>
+<li>Code that only one framework compiles is there too.</li>
+</ul>
+<p>The same happens without the option when two test projects load different builds of a library, such as one for .NET 10 and one
+for .NET 11. A test project that has none of the frameworks asked for runs for its own, and the run says so. A framework
+that no test project has stops the run.</p>
+<h2 id="maui">MAUI<a class="anchor" href="#maui" aria-label="Link to this section">#</a></h2>
+<p>Neither the Bank, the Calculator nor mutate.net itself has a MAUI app, so this part has no example from them.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Shared code (view models, services, XAML pages)</th>
+<th>Code only for the platform</th>
+<th>Tried</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Windows</td>
+<td>Yes</td>
+<td>Yes, with tests for the Windows framework</td>
+<td>Windows 11</td>
+</tr>
+<tr>
+<td>Android, iOS, Mac Catalyst</td>
+<td>Yes, through <code>net11.0</code></td>
+<td>No</td>
+<td>The shared code, on Windows and Linux; no device</td>
+</tr>
+<tr>
+<td>Linux</td>
+<td>Yes, through <code>net11.0</code></td>
+<td>MAUI has no Linux platform of its own</td>
+<td>Linux x64</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A new MAUI project targets devices only, and no test project can reference it. Give it <code>net11.0</code> as well, as Microsoft's
+<a href="https://learn.microsoft.com/dotnet/maui/deployment/unit-testing">unit testing guide</a> does, and make it a program only for the others:</p>
+<div class="code"><pre tabindex="0"><code>&lt;TargetFrameworks&gt;net11.0-android;net11.0&lt;/TargetFrameworks&gt;
+&lt;TargetFrameworks Condition=&quot;!$([MSBuild]::IsOSPlatform(&#39;linux&#39;))&quot;&gt;$(TargetFrameworks);net11.0-ios;net11.0-maccatalyst&lt;/TargetFrameworks&gt;
+&lt;TargetFrameworks Condition=&quot;$([MSBuild]::IsOSPlatform(&#39;windows&#39;))&quot;&gt;$(TargetFrameworks);net11.0-windows10.0.19041.0&lt;/TargetFrameworks&gt;
+&lt;OutputType Condition=&quot;&#39;$(TargetFramework)&#39; != &#39;net11.0&#39;&quot;&gt;Exe&lt;/OutputType&gt;</code></pre></div>
+<p>The test project is a normal one for <code>net11.0</code>, with <code>&lt;UseMaui&gt;true&lt;/UseMaui&gt;</code> if the tests use MAUI's own types. Then run
+mutate.net as for any project:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> &lt;your app&gt; <span class="word">--test-project</span> &lt;its test project&gt;</code></pre></div>
+<ul>
+<li>XAML pages can be created in such a test, once the app is: <code>new App()</code> first, for its resources. There is no window, so nothing is
+drawn, and what needs a platform (<code>Preferences</code>, <code>SecureStorage</code>, a handler) throws. Put it behind an interface, as for
+unit tests.</li>
+<li>XAML itself has no mutants; the C# of the pages has.</li>
+<li>The MAUI workloads must be installed, since the SDK reads all frameworks of the app: <code>dotnet workload install maui</code>, or
+<code>maui-android</code> on Linux.</li>
+</ul>
+<h3 id="code-for-windows">Code for Windows<a class="anchor" href="#code-for-windows" aria-label="Link to this section">#</a></h3>
+<p>Let the test project target the app's Windows framework, on its own or beside <code>net11.0</code> (then add <code>--framework all</code> for both). It needs one more setting, or its build
+stops at duplicate images:</p>
+<div class="code"><pre tabindex="0"><code>&lt;TargetFramework&gt;net11.0-windows10.0.19041.0&lt;/TargetFramework&gt;
+&lt;EnableMauiImageProcessing&gt;false&lt;/EnableMauiImageProcessing&gt;</code></pre></div>
+<p>Leave <code>UseMaui</code> out of it: MAUI then makes the test project a <code>WinExe</code>, which xUnit v3 refuses.</p>
+<h3 id="code-for-android-ios-and-mac-catalyst">Code for Android, iOS and Mac Catalyst<a class="anchor" href="#code-for-android-ios-and-mac-catalyst" aria-label="Link to this section">#</a></h3>
+<p>Code under <code>#if ANDROID</code> or in <code>Platforms/</code> has no mutants. Its tests need an emulator or a device (iOS and Mac Catalyst
+a Mac as well), and a run needs hundreds of test runs. Keep that code thin and the logic in shared code.</p>
+<h2 id="apps-for-the-browser">Apps for the browser<a class="anchor" href="#apps-for-the-browser" aria-label="Link to this section">#</a></h2>
+<p>An app for the browser (<code>Microsoft.NET.Sdk.WebAssembly</code>, or Blazor WebAssembly) with tests for <code>net11.0</code> needs nothing special when
+its framework is <code>net11.0</code>: the tests load the app's assembly as any other. For Blazor components, see <a href="blazor.html">blazor.md</a>.</p>
+<p>If a library targets <code>net11.0-browser</code> besides <code>net11.0</code>, tests for <code>net11.0</code> cover all but the browser's own code. For that:</p>
+<h3 id="tests-that-run-inside-webassembly">Tests that run inside WebAssembly<a class="anchor" href="#tests-that-run-inside-webassembly" aria-label="Link to this section">#</a></h3>
+<p>A test project for <code>net11.0-browser</code> is published for WebAssembly, and its tests run there, under Node.js. This covers
+<code>#if BROWSER</code>, 32-bit pointers and one thread. It needs MSTest 4.4 or newer, whose platform runs in a browser:</p>
+<div class="code"><pre tabindex="0"><code>&lt;Project Sdk=&quot;Microsoft.NET.Sdk.WebAssembly&quot;&gt;
+  &lt;PropertyGroup&gt;
+    &lt;TargetFramework&gt;net11.0-browser&lt;/TargetFramework&gt;
+    &lt;RuntimeIdentifier&gt;browser-wasm&lt;/RuntimeIdentifier&gt;
+    &lt;OutputType&gt;Exe&lt;/OutputType&gt;
+    &lt;AllowUnsafeBlocks&gt;true&lt;/AllowUnsafeBlocks&gt;
+    &lt;EnableMSTestRunner&gt;true&lt;/EnableMSTestRunner&gt;
+    &lt;GenerateTestingPlatformEntryPoint&gt;false&lt;/GenerateTestingPlatformEntryPoint&gt;
+  &lt;/PropertyGroup&gt;
+  &lt;ItemGroup&gt;
+    &lt;PackageReference Include=&quot;MSTest.TestFramework&quot; Version=&quot;4.5.3&quot; /&gt;
+    &lt;PackageReference Include=&quot;MSTest.TestAdapter&quot; Version=&quot;4.5.3&quot; /&gt;
+  &lt;/ItemGroup&gt;
+&lt;/Project&gt;</code></pre></div>
+<p><a href="https://github.com/rafsanulhasan/mutate.net/tree/main/tests/fixtures/Wasm">tests/fixtures/Wasm</a> is a whole example, with the <code>Program.cs</code> that starts the tests, a C# and an F# library.</p>
+<ul>
+<li><strong>Speed.</strong> Each mutant starts the runtime anew, about half a second. Several run at once.</li>
+<li><strong>Coverage.</strong> mutate.net knows which mutants the suite reaches, not which test reaches them, so each mutant gets the whole
+suite, up to the first failure. <code>--test-filter</code> works.</li>
+<li><strong>Hit limit and timeout</strong> work as elsewhere.</li>
+<li><strong>No page.</strong> Node.js has no <code>document</code>. Tests that touch the page need a real browser, for example with <a href="playwright.html">Playwright</a>.</li>
+<li><strong>Node.js</strong> is <code>node</code> on the path, or the file that <code>MUTATE_NODE</code> names. Tried with 22.24, 24.11 and 26.15; .NET 11 does not start on 20.</li>
+<li>xUnit v3, NUnit and TUnit inside WebAssembly are untested.</li>
+</ul>
+<p>This is not <a href="wasm.html"><code>--wasm</code></a>, which changes the compiled WebAssembly of Rust, C and C++. Here the C# or F# is mutated, and
+WebAssembly is where it runs.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/platforms.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="native.html"><span>Previous</span>Machine code</a><a rel="next" href="blazor.html"><span>Next</span>Blazor and bUnit</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#which-framework-is-mutated">Which framework is mutated</a></li>
+<li class="level-3"><a href="#several-frameworks-in-one-report">Several frameworks in one report</a></li>
+<li class="level-2"><a href="#maui">MAUI</a></li>
+<li class="level-3"><a href="#code-for-windows">Code for Windows</a></li>
+<li class="level-3"><a href="#code-for-android-ios-and-mac-catalyst">Code for Android, iOS and Mac Catalyst</a></li>
+<li class="level-2"><a href="#apps-for-the-browser">Apps for the browser</a></li>
+<li class="level-3"><a href="#tests-that-run-inside-webassembly">Tests that run inside WebAssembly</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

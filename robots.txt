@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://rafsanulhasan.github.io/mutate.net/sitemap.xml

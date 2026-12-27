@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>F# support · mutate.net</title>
+<meta name="description" content="mutate.net mutates F# projects (.fsproj) with the same command, reports and warm Microsoft.Testing.Platform (MTP) test hosts as C#:">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/fsharp.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="F# support · mutate.net">
+<meta property="og:description" content="mutate.net mutates F# projects (.fsproj) with the same command, reports and warm Microsoft.Testing.Platform (MTP) test hosts as C#:">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/fsharp.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html" aria-current="page">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="f-support">F# support</h1>
+<p>mutate.net mutates F# projects (<code>.fsproj</code>) with the same command, reports and warm Microsoft.Testing.Platform (MTP)
+test hosts as C#:</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/fsharp
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> Calculator</code></pre></div>
+<p>Point <code>--project</code> at the <code>.fsproj</code> (or its folder). Test projects are found as for C# (the test projects, <code>.csproj</code> or
+<code>.fsproj</code>, that reference it) or given with <code>--test-project</code>; they run on MTP (xUnit v3, MSTest, NUnit or TUnit
+with their MTP runner) or on VSTest. A C# test project over an F# library works too. Starting from the test project's folder
+mutates the one project it references, as for C#.</p>
+<p>In <code>mutate.json</code>, <code>&quot;project&quot;</code> names the <code>.fsproj</code> and <code>&quot;mutate&quot;</code> takes <code>.fs</code> globs (<code>dotnet mutate init</code> writes
+<code>[&quot;**/*.fs&quot;]</code> for an F# project); every other key works as for C#:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;project&quot;</span>: <span class="text">&quot;src/Bank.Application/Bank.Application.fsproj&quot;</span>,
+  <span class="text">&quot;mutate&quot;</span>: [<span class="text">&quot;**/*.fs&quot;</span>, <span class="text">&quot;!Statements/**&quot;</span>],
+  <span class="text">&quot;testProjects&quot;</span>: [<span class="text">&quot;tests/Bank.Application.UnitTests/Bank.Application.UnitTests.fsproj&quot;</span>],
+  <span class="text">&quot;excludeMutators&quot;</span>: [<span class="text">&quot;string.*&quot;</span>]
+}</code></pre></div>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><p><strong>Command line.</strong> mutate.net asks MSBuild for the project's <code>fsc</code> command line with a design-time build
+(<code>ProvideCommandLineArgs</code>, <code>SkipCompilerExecution</code>), as IDEs do: options, references, defines and the source
+files in compile order. The project must build; when its output is missing it is built first.</p>
+</li>
+<li><p><strong>Mutants.</strong> Each <code>.fs</code> file that the <code>--mutate</code> globs select is parsed with FSharp.Compiler.Service, with the
+project's defines and language version, and the project is type-checked once at the same time. The types say which
+function a name is and what it works on, so <code>List.length</code> becomes <code>List.sum</code> only on numbers and <code>+</code> on strings is
+left alone. Every mutant becomes a switch, which works anywhere because <code>if</code> is an expression in F#:</p>
+<div class="code"><pre tabindex="0"><code><span class="word">let</span> add a b = (<span class="word">if</span> MutantControl.Is 1 then (a) - (b) <span class="word">else</span> a + b)</code></pre></div>
+<p>Mutants inside the original part nest, and several mutants of one expression chain with <code>elif</code>. Operands are
+parenthesized in the mutated branch, so precedence cannot change.</p>
+</li>
+<li><p><strong>Layout.</strong> F# is indentation sensitive. A switch around one line is written on that line, and the start of every
+line keeps its column. A switch around several lines puts each branch on lines of its own and moves the original as
+a block, so its lines keep their places relative to each other. In a computation expression, statements such as
+<code>do!</code> and <code>yield</code> are switched without parentheses, as F# requires. A match arm is removed by a guard that is false
+while its mutant is active: <code>| 0 when not (MutantControl.Is 7) -&gt; ...</code>. Each file is parsed again with its
+switches in place, and one that breaks the layout is left out.</p>
+</li>
+<li><p><strong>Runtime.</strong> A small F# module, <code>MutateNet.Runtime.MutantControl</code>, is compiled first into the assembly. It reads
+the same control page as the C# runtime (<code>MUTATE_CONTROL_FILE</code>), so the MTP runner switches mutants in warm hosts,
+records per-test coverage and hit counts, and stops endless loops by the hit limit, exactly as for C#.</p>
+</li>
+<li><p><strong>Compile.</strong> The copies are compiled with the project's own <code>fsc</code> and options into <code>&lt;output&gt;/fsharp/bin</code>
+(warnings are not errors there). A change that still does not type-check (units of measure that no longer match,
+for example) is found from the compiler's error positions, left out as a compile error, and the compile runs again.</p>
+</li>
+<li><p><strong>Tests.</strong> The mutated assembly replaces the original in a copy of each test project's output, and the run goes
+on as for C#: a coverage pass, then each mutant against the tests that reach it.</p>
+</li>
+</ol>
+<p>Module values (<code>let limit = 10</code> at module level), <code>static let</code> and <code>static member val</code> run once per process; their
+mutants run in a fresh test host, as C# static initializers do.</p>
+<h2 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h2>
+<p>F# has 284 mutators: every C# mutator whose syntax exists in F#, seven for Fluxor and Elmish (<a href="stores.html">stores.md</a>) and 49 for reactive libraries (<a href="reactive.html">reactive.md</a>) included, under the same id (but for numbers, <code>number.*</code>, and list and array literals, <code>collection.*</code>), so <code>--exclude-mutator</code> and
+<code>mutate.json</code> entries work for both. <a href="mutators.html#f">mutators.md</a> lists them all, with the C# ones F# has no use for
+and why. <code>dotnet mutate list-mutators --language fsharp</code> prints them too.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operators</td>
+<td><code>+</code> ↔ <code>-</code>, <code>*</code> ↔ <code>/</code>, <code>%</code> → <code>*</code>, <code>&lt;</code> <code>&lt;=</code> <code>&gt;</code> <code>&gt;=</code> <code>=</code> <code>&lt;&gt;</code>, <code>&amp;&amp;</code> ↔ <code>\|\|</code>, <code>not x</code> → <code>x</code>, <code>&amp;&amp;&amp;</code> <code>\|\|\|</code> <code>^^^</code> <code>&lt;&lt;&lt;</code> <code>&gt;&gt;&gt;</code> <code>~~~</code>, <code>-x</code> → <code>x</code>, <code>Checked.(+)</code> → <code>(+)</code></td>
+</tr>
+<tr>
+<td>Conditions</td>
+<td>an <code>if</code>, <code>elif</code> or <code>while</code> condition → <code>true</code>, <code>false</code> or its opposite (a <code>when</code> guard gets only the changes inside it); <code>x :? T</code> → <code>not (x :? T)</code>; <code>P \| Q</code> ↔ <code>P &amp; Q</code></td>
+</tr>
+<tr>
+<td>Statements and blocks</td>
+<td>removes an assignment (<code>&lt;-</code>), a call that returns unit, a call piped to <code>ignore</code>, <code>do!</code>, <code>yield</code>, a <code>raise</code>, <code>failwith</code> or <code>invalidArg</code> in statement position, and whole bodies of functions, <code>if</code>, loops and computation expressions</td>
+</tr>
+<tr>
+<td>Collections and LINQ</td>
+<td>the <code>List</code>, <code>Seq</code>, <code>Array</code> and <code>Set</code> functions and the LINQ methods with the same meaning: <code>List.head</code> ↔ <code>List.last</code>, <code>Seq.exists</code> ↔ <code>Seq.forall</code>, <code>Array.sortBy</code> ↔ <code>Array.sortByDescending</code>, <code>List.sum</code> → <code>List.max</code>, <code>xs.First()</code> ↔ <code>xs.Last()</code>, ...; <code>[ a; b ]</code> → <code>[]</code> and <code>[\| a \|]</code> → <code>[\|\|]</code> and back</td>
+</tr>
+<tr>
+<td>Options</td>
+<td><code>defaultArg a b</code> and <code>Option.defaultValue b a</code> → the value or the default alone</td>
+</tr>
+<tr>
+<td>Literals and strings</td>
+<td><code>true</code> ↔ <code>false</code>, <code>&quot;text&quot;</code> ↔ <code>&quot;&quot;</code>, <code>$&quot;...&quot;</code> → <code>&quot;&quot;</code>, a number → <code>0</code> and <code>0</code> → <code>1</code> in its own type, <code>ToUpper</code> ↔ <code>ToLower</code>, <code>Trim()</code> → <code>&quot;&quot;</code>, <code>String.IsNullOrEmpty</code> checks, ...</td>
+</tr>
+<tr>
+<td>Math and regex</td>
+<td><code>floor</code> ↔ <code>ceil</code>, <code>min</code> ↔ <code>max</code>, <code>sin</code> → <code>cos</code>, ... and their <code>Math</code> and <code>MathF</code> methods; the patterns of <code>Regex</code> calls (the same engine as C#)</td>
+</tr>
+<tr>
+<td>Async</td>
+<td><code>ConfigureAwait(false)</code> and <code>ConfigureAwait(true)</code> on tasks and value tasks, on by default, as for C# (<a href="configure-await.html">how to kill them</a>)</td>
+</tr>
+<tr>
+<td>Parallel tasks</td>
+<td><code>Task.WhenAll</code> ↔ <code>Task.WhenAny</code>; <code>Parallel.ForEach</code> and <code>Parallel.ForEachAsync</code> over the first item only, with their exceptions lost (<code>ForEachAsync</code>), or one item at a time (strong profile); <a href="parallel-tasks.html">how to kill them</a></td>
+</tr>
+<tr>
+<td>Strong profile</td>
+<td>the rest of the relational matrix, match arms removed, <code>{ x with A = 1 }</code> → <code>x</code>, returned values → a default, dates, cultures, <code>StringComparison</code>, optional arguments, exception types</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Profiles and levels (<code>--mutator-profile</code>, <code>--mutation-level</code>) work as for C#; see
+<a href="mutator-profiles.html">mutator-profiles.md</a>.</p>
+<p>Pipelines and composition (<code>|&gt;</code>, <code>&gt;&gt;</code>, <code>@</code>) are never changed; the functions and expressions inside them are.</p>
+<p>Left alone: <code>inline</code> functions (their code is copied into the callers, test assemblies included, so their mutants
+could never be seen by the tests), <code>[&lt;Literal&gt;]</code> values, format strings of <code>printf</code>, <code>sprintf</code>, <code>failwithf</code> and the
+rest, quotations (<code>&lt;@ ... @&gt;</code>), <code>query { ... }</code> and lambdas that become expression trees, statements and whole bodies in computation expressions
+other than <code>task</code>, <code>async</code>, <code>backgroundTask</code>, <code>seq</code>, lists and arrays (the expressions inside them are mutated), named arguments
+(<code>f(name = value)</code>), index expressions (<code>xs[0]</code>), units-of-measure literals, and expressions that hold a string over
+several lines where moving them would change the string.</p>
+<h2 id="known-gaps">Known gaps<a class="anchor" href="#known-gaps" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Release builds.</strong> With optimizations on, the F# compiler can inline small functions of the library into the
+test assembly, so mutants there are never seen. mutate.net warns when the project compiles with <code>--optimize+</code>;
+mutate a Debug build (the default).</li>
+<li><strong>Projects that do not type-check</strong> in FSharp.Compiler.Service (a type provider that cannot load, for example)
+get a warning and only the changes that need no types.</li>
+<li><strong>Equivalent-mutant filters</strong> (<a href="equivalent-mutants.html">equivalent-mutants.md</a>) are C# only, and
+<code>// mutate-disable-next-line</code> comments are not read in F# files.</li>
+<li><strong>Signature files</strong> (<code>.fsi</code>) are compiled as they are; their implementation files are mutated.</li>
+<li><strong>Test fingerprints</strong> for the result cache and the incremental file: an F# test file is fingerprinted as a
+whole, so any edit to it re-tests every mutant its tests cover (C# tests are fingerprinted per class). C# test
+projects over an F# library are fingerprinted as usual.</li>
+<li><strong>FsCheck tests</strong> get the same generated inputs in every run, but the <code>property.*</code> mutators are C# only
+(<a href="property-testing.html">property-testing.md</a>).</li>
+<li><code>--il</code> (IL mutation) is C# only. <code>--test-filter</code> works, since F# tests run on the same runners as C# tests.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/fsharp.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="mutators.html"><span>Previous</span>Every mutator</a><a rel="next" href="javascript-test-runners.html"><span>Next</span>JavaScript test runners</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#mutators">Mutators</a></li>
+<li class="level-2"><a href="#known-gaps">Known gaps</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

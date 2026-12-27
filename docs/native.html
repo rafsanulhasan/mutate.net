@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine code · mutate.net</title>
+<meta name="description" content="--native mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes of its code in memory …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/native.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Machine code · mutate.net">
+<meta property="og:description" content="--native mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes of its code in memory …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/native.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html" aria-current="page">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutating-machine-code">Mutating machine code</h1>
+<blockquote>
+<p>Experimental, and for Linux, macOS (both x64 and Arm64) and Windows (x64). <strong>It has not been tested on a Mac.</strong> The Linux Arm64 part ran in an
+emulated machine only. On Windows 11 it ran on the Rust, C and C++ Calculator and the C++ Bank samples, C and C++ with
+Microsoft's compiler. If you try it, please <a href="https://github.com/rafsanulhasan/mutate.net/issues/new?template=test_report.yml">say how it went</a>.</p>
+</blockquote>
+<p><code>--native</code> mutates a test program that is already compiled, instead of its source code. mutate.net starts the program, changes a few bytes
+of its code in memory, and lets it run. Nothing is compiled, and no file is changed or copied (macOS needs <a href="#on-macos">copies</a>). Each mutant is shown at its line in the
+source. In the <a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Calculator/rust">Rust Calculator</a>, whose unit tests are the program <code>unit</code>:</p>
+<div class="code"><pre tabindex="0"><code>CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false cargo test <span class="word">--no-run</span>
+dotnet mutate <span class="word">--native</span> <span class="text">&quot;target/debug/build/calculator/**/unit-*&quot;</span></code></pre></div>
+<p>Use it when you want to test what the compiler made, or when a project's build is too special for mutate.net to run. Mutating the source of
+Rust, Go, <a href="c-and-cpp.html">C and C++</a> finds more kinds of mutants: see <a href="#what-it-cannot-do">what it cannot do</a>.</p>
+<h2 id="what-a-program-needs">What a program needs<a class="anchor" href="#what-a-program-needs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Debug information.</strong> It says which line an instruction comes from. <code>cargo test</code> and <code>go test -c</code> have it by default; give clang and gcc
+<code>-g</code>, and do not strip the program. Without it the run stops and says so. See also <a href="#on-windows">Windows</a> and <a href="#on-macos">macOS</a>.</li>
+<li><strong>Its tests</strong>, run in one of these ways:</li>
+</ul>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Tests</th>
+<th>Counted as</th>
+<th>How to build</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust</td>
+<td>one test for each <code>#[test]</code></td>
+<td><code>cargo test --no-run</code>. Set <code>CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false</code>: otherwise a mutated sum can panic where a release build would go on</td>
+</tr>
+<tr>
+<td>Go</td>
+<td>one test for each <code>Test...</code>, <code>Example...</code> and <code>Fuzz...</code> function (a fuzz test runs its seed inputs)</td>
+<td><code>go test -c -o calculator.test .</code></td>
+</tr>
+<tr>
+<td>C++ with GoogleTest</td>
+<td>one test for each case</td>
+<td>with <code>-g</code></td>
+</tr>
+<tr>
+<td>Any other program</td>
+<td>one test, which passes when it exits with 0</td>
+<td>with <code>-g</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Every test runs in a process of its own, in the folder of <code>--project</code> or in the current folder. The sources are looked up there too. Tests run
+at the same time: when yours write to the same file or port, use <code>--concurrency 1 --max-concurrency 1</code>.</p>
+<p>A glob takes the newest build of each program, since cargo keeps older ones beside it, and skips files that are no programs. In
+<code>mutate.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;project&quot;</span>: <span class="text">&quot;.&quot;</span>,
+  <span class="text">&quot;native&quot;</span>: [<span class="text">&quot;target/debug/build/calculator/**/unit-*&quot;</span>]
+}</code></pre></div>
+<p>A program that was built in another folder, for example in a container, needs relative paths in its debug information: add
+<code>-ffile-prefix-map=$PWD=.</code> to the compiler's options.</p>
+<h3 id="on-windows">On Windows<a class="anchor" href="#on-windows" aria-label="Link to this section">#</a></h3>
+<p>Rust (its <code>msvc</code> targets), MSVC and clang-cl write the debug information into a program database, a <code>.pdb</code> file. It has to be where the
+linker wrote it, or beside the program. <code>cargo test --no-run</code> makes one by default; give <code>cl</code> and <code>clang-cl</code> <code>/Zi</code> and <code>/Od</code>, or use CMake's
+<code>Debug</code> configuration. gcc and clang of MinGW with <code>-g</code>, and Go, write it into the program as on Linux.</p>
+<div class="code"><pre tabindex="0"><code>$env:CARGO_PROFILE_TEST_OVERFLOW_CHECKS = <span class="text">&quot;false&quot;</span>
+cargo test <span class="word">--no-run</span>
+dotnet mutate <span class="word">--native</span> <span class="text">&quot;target/debug/**/unit-*&quot;</span></code></pre></div>
+<p>A glob takes <code>.exe</code> files only.</p>
+<p>The debug runtime of Microsoft's C and C++ compiler (<code>/MDd</code>, <code>/MTd</code>) opens an error window for a failed assertion, <code>abort()</code>, a broken heap and
+the checks of <code>/RTC1</code>, and then waits for an answer. mutate.net ends such a program within moments and the mutant counts as killed, but the window may
+flash on your screen. Programs built with <code>/MD</code> or <code>/MT</code> and without <code>/RTC1</code> open none.</p>
+<h3 id="on-macos">On macOS<a class="anchor" href="#on-macos" aria-label="Link to this section">#</a></h3>
+<p>Not tested on a Mac. The parts that do not need one were: programs built for macOS are read and changed on Linux, the signatures of the
+changed programs were checked there, and Linux programs ran as copies with the same verdicts as without.</p>
+<ul>
+<li><strong>Debug information</strong> is in the object files. mutate.net reads <code>&lt;program&gt;.dSYM</code> when it is there, and otherwise runs <code>dsymutil</code>, which comes
+with Xcode's command line tools. Go writes it into the program.</li>
+<li><strong>Copies.</strong> macOS lets only signed debuggers into the memory of a program, so each mutant runs as a changed copy, beside the program and with
+a hidden name (<code>.calculator.mutate-...</code>). The copies are deleted as the run goes on.</li>
+<li><strong>Signatures.</strong> Arm64 programs need one, and the copies get theirs corrected. That works for the signature a linker makes, not for one with a
+certificate: <code>codesign --force --sign - &lt;program&gt;</code> replaces it.</li>
+<li><strong>Which tests reach a mutant</strong> is known only roughly, for groups of functions. So a run starts more tests than elsewhere, and some mutants
+that no test reaches count as survived instead of not covered. The score is the same.</li>
+<li>macOS checks each new program at its first start, which takes time. Allowing your terminal under <em>System Settings &gt; Privacy &amp; Security &gt;
+Developer Tools</em> <a href="https://nexte.st/docs/installation/macos/">avoids that</a>.</li>
+</ul>
+<h2 id="build-without-optimization">Build without optimization<a class="anchor" href="#build-without-optimization" aria-label="Link to this section">#</a></h2>
+<p>An optimizer merges comparisons, unrolls loops and removes code, so fewer mutants are left, and one of them can stand for more, or for
+something else, than the operator it is shown at. Unoptimized builds (<code>-O0</code>, cargo's test profile) are the ones to use. Go always optimizes, and a
+small function that it builds into its callers can have no mutants: <code>go test -c -gcflags='all=-N -l'</code> switches that off. Release builds work,
+but read their survivors with care: each has the instruction before and after in its description.</p>
+<h2 id="the-mutants">The mutants<a class="anchor" href="#the-mutants" aria-label="Link to this section">#</a></h2>
+<p>There are 26 mutators, all with ids that start with <code>native.</code>; <code>dotnet mutate list-mutators --language native</code> and
+<a href="mutators.html#machine-code">mutators.md</a> list them. As with <a href="wasm.html#the-mutants">WebAssembly</a>, an instruction becomes a mutant only when it
+comes from a file of the project that is not a test, and the source has a matching operator at that place. In the Rust Bank sample that
+leaves about 1,000 of 19,585 instructions.</p>
+<h3 id="what-it-cannot-do">What it cannot do<a class="anchor" href="#what-it-cannot-do" aria-label="Link to this section">#</a></h3>
+<p>Every change has to fit into the bytes of the instruction it replaces:</p>
+<ul>
+<li><code>*</code> on whole numbers becomes <code>+</code>, not <code>/</code>, and <code>%</code> has no mutant.</li>
+<li>A number grows only where the instruction has room for it. Floating-point numbers do not change.</li>
+<li>On Arm64 a 0 that is only stored or compared often has no mutant, since no instruction holds it.</li>
+<li><code>a + b</code> can become <code>b - a</code>: a compiler may swap the two sides of a sum, and the machine code does not say which was first.</li>
+<li>On x64 the opposite of a floating-point comparison is also true for NaN: <code>a &lt; b</code> becomes <code>!(a &lt; b)</code>. On Arm64 it is <code>a &gt;= b</code>.</li>
+<li>Of <code>a &gt; 1 &amp;&amp; b &lt; 2</code> each comparison has its own mutants only when the compiler kept all of them. Otherwise it has none there.</li>
+<li>Lines of assembly files (<code>.s</code>, <code>.S</code>, <code>.asm</code>) have no mutants here, only the C, C++, Rust or Go around them.
+Their source can be mutated: see <a href="assembly.html">assembly.md</a>.</li>
+<li>Calls are removed only when the function returns nothing.</li>
+<li>Go everywhere, and Rust and MSVC on Windows, say which line an instruction comes from, but not which column. The operators of a line are then
+told apart by their order. Where that is not certain, they have no mutants.</li>
+<li>When an operator was compiled to several instructions and one of them cannot change, there is no mutant.</li>
+</ul>
+<p>There is no <a href="loop-detection.html">hit limit</a>: counting would need more code in the program. An endless loop ends at the time limit, which takes
+longer. <code>--loop-detection</code> changes nothing here.</p>
+<h2 id="speed">Speed<a class="anchor" href="#speed" aria-label="Link to this section">#</a></h2>
+<p>Measured on 4 cores (Linux) with the <a href="samples.html">samples</a>, without the time to build the tests. Medians of 3 runs
+on 2026-12-26 (<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/bench/results/2026-12-26-native.jsonl">raw</a>):</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th style="text-align: right;">Mutants tested</th>
+<th style="text-align: right;">Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust Calculator, debug build</td>
+<td style="text-align: right;">147</td>
+<td style="text-align: right;">6.7 s</td>
+</tr>
+<tr>
+<td>Rust Bank, debug build</td>
+<td style="text-align: right;">558</td>
+<td style="text-align: right;">16.5 s</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Most of the Calculator's time is three endless loops that wait for the time limit. The <a href="wasm.html#speed">WebAssembly run</a> of the same Calculator
+has 145 mutants in common with this one. 142 of them get the same verdict; the other three are endless loops, which the hit limit
+stops there.</p>
+<h2 id="security-settings">Security settings<a class="anchor" href="#security-settings" aria-label="Link to this section">#</a></h2>
+<p>On Linux mutate.net starts the program under <code>ptrace</code>, as a debugger does. Docker allows that by default since Linux 4.8. Where it is forbidden, the
+run stops with an error. On Windows it writes into the memory of the programs it starts, and finds out what each test reaches as a debugger;
+neither needs administrator rights, but security software may object. Mutated code can do anything the program could do to your files, so run it where you
+would run the tests.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/native.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="llvm.html"><span>Previous</span>LLVM IR</a><a rel="next" href="platforms.html"><span>Next</span>MAUI and target frameworks</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-a-program-needs">What a program needs</a></li>
+<li class="level-3"><a href="#on-windows">On Windows</a></li>
+<li class="level-3"><a href="#on-macos">On macOS</a></li>
+<li class="level-2"><a href="#build-without-optimization">Build without optimization</a></li>
+<li class="level-2"><a href="#the-mutants">The mutants</a></li>
+<li class="level-3"><a href="#what-it-cannot-do">What it cannot do</a></li>
+<li class="level-2"><a href="#speed">Speed</a></li>
+<li class="level-2"><a href="#security-settings">Security settings</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotnet-mutate 1.0.0-preview4 · mutate.net</title>
+<meta name="description" content="Released 2026-12-21.">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview4.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dotnet-mutate 1.0.0-preview4 · mutate.net">
+<meta property="og:description" content="Released 2026-12-21.">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview4.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/theme.js"></script>
+<script type="module" src="../../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../../index.html"><img src="../../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../../features.html">Features</a>
+<a class="docs" href="../../docs/quick-start.html">Docs</a>
+<a href="../../docs/installation-guide.html">Install</a>
+<a href="../../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="../installation-guide.html">Installation guide</a></li>
+<li><a href="../quick-start.html">Quick start</a></li>
+<li><a href="../how-it-works.html">How it works</a></li>
+<li><a href="../migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="../installation.html">Every way to install</a></li>
+<li><a href="../installer-commands.html">Installer commands</a></li>
+<li><a href="../samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="../mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="../mutators.html">Every mutator</a></li>
+<li><a href="../fsharp.html">F# support</a></li>
+<li><a href="../javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="../typescript-checker.html">TypeScript checker</a></li>
+<li><a href="../python.html">Python</a></li>
+<li><a href="../java.html">Java</a></li>
+<li><a href="../c-and-cpp.html">C and C++</a></li>
+<li><a href="../php.html">PHP</a></li>
+<li><a href="../assembly.html">Assembly</a></li>
+<li><a href="../wasm.html">WebAssembly</a></li>
+<li><a href="../llvm.html">LLVM IR</a></li>
+<li><a href="../native.html">Machine code</a></li>
+<li><a href="../platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="../blazor.html">Blazor and bUnit</a></li>
+<li><a href="../razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="../playwright.html">Playwright tests (C#)</a></li>
+<li><a href="../property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="../architecture-tests.html">Architecture tests</a></li>
+<li><a href="../stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="../reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="../parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="../configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="../configuration.html">Settings files</a></li>
+<li><a href="../several-projects.html">Several projects in one run</a></li>
+<li><a href="../incremental.html">Incremental file</a></li>
+<li><a href="../budgets.html">Mutant and time budgets</a></li>
+<li><a href="../mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="../runsettings.html">.runsettings files</a></li>
+<li><a href="../static-mutants.html">Static mutants</a></li>
+<li><a href="../equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="../loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="../kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="../reports.html">Report formats</a></li>
+<li><a href="../code-coverage.html">Code coverage</a></li>
+<li><a href="../suggested-tests.html">Suggested tests</a></li>
+<li><a href="../agent-output.html">Agents and CI</a></li>
+<li><a href="../dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="../comparison.html">Next to other tools</a></li>
+<li><a href="../benchmarks.html">Benchmarks</a></li>
+<li><a href="../performance.html">Performance notes</a></li>
+<li><a href="../self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details open><summary>Releases</summary><ul>
+<li><a href="../milestones/index.html">Roadmap</a></li>
+<li><a href="../changelog.html">Changelog</a></li>
+<li><a href="1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="1.0.0-preview4.html" aria-current="page">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="dotnet-mutate-100-preview4">dotnet-mutate 1.0.0-preview4</h1>
+<p>Released 2026-12-21.</p>
+<h2 id="added">Added<a class="anchor" href="#added" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>More C# mutators, closing the gaps with Stryker.NET:</strong> relational patterns (<code>is &gt; 0</code>, switch arms, <code>case &gt;= 10:</code>),
+<code>or</code> to <code>and</code> inside patterns, collection expressions and array initializers, <code>string.IsNullOrEmpty</code> /
+<code>IsNullOrWhiteSpace</code> reduced to one check, <code>Trim()</code> / <code>Substring()</code> to <code>&quot;&quot;</code>, <code>yield return</code>, <code>yield break</code> and
+<code>goto</code> removal, more compound-assignment, shift, <code>&gt;&gt;&gt;</code>, <code>^</code>, <code>~</code>, unary <code>+</code>/<code>-</code> and <code>checked(x)</code> mutants, emptying a
+body that is a single <code>return value;</code>, and Stryker's full math table.</li>
+<li><strong>Regex mutations</strong> (<code>regex.*</code>) on the pattern of <code>new Regex(...)</code> and the static <code>Regex</code> methods: anchors,
+quantifiers, character classes, shorthands, <code>\p{}</code>, groups and lookarounds. Each mutated pattern is checked to be a
+valid regex. Stryker's <code>ignore-mutations: [&quot;Regex&quot;]</code> now maps to <code>regex.*</code>.</li>
+<li><strong>Conditions that declare out variables</strong> (<code>!d.TryGetValue(k, out var v)</code>, <code>int.TryParse(s, out n) &amp;&amp; n &gt; 0</code>) now
+get condition, negation, equality and logical mutants.</li>
+</ul>
+<h2 id="fixed">Fixed<a class="anchor" href="#fixed" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Two mutants that compiled alone but broke definite assignment together dropped every mutant of the method. They
+are now added one at a time, and only the one that breaks the build is dropped.</li>
+</ul>
+<h2 id="documentation">Documentation<a class="anchor" href="#documentation" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>A Stryker.NET migration guide in the package readme: running a Stryker config as it is, <code>migrate</code> with
+<code>--source</code> and <code>--target</code>, how each setting maps, and what is not carried over yet.</li>
+<li>The full guide, with every Stryker mutator name, is in <code>docs/migrating-from-stryker.md</code>.</li>
+</ul>
+<p>On Mutate.Core, mutate.net now places 657 mutants with no compile errors (611 before); Stryker.NET 5.2.0 creates
+612 there, of which 475 are valid.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/release-notes/1.0.0-preview4.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="1.0.0-preview5.html"><span>Previous</span>dotnet-mutate 1.0.0-preview5</a><a rel="next" href="1.0.0-preview3.html"><span>Next</span>dotnet-mutate 1.0.0-preview3</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#added">Added</a></li>
+<li class="level-2"><a href="#fixed">Fixed</a></li>
+<li class="level-2"><a href="#documentation">Documentation</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../../docs/changelog.html">Changelog</a>
+<a href="../../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

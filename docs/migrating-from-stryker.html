@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Migrating from Stryker.NET · mutate.net</title>
+<meta name="description" content="mutate.net can run your Stryker.NET setup as it is, and it can convert it to its own mutate.json files. This guide covers both, how each Stryker setting maps …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/migrating-from-stryker.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Migrating from Stryker.NET · mutate.net">
+<meta property="og:description" content="mutate.net can run your Stryker.NET setup as it is, and it can convert it to its own mutate.json files. This guide covers both, how each Stryker setting maps …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/migrating-from-stryker.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details open><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html" aria-current="page">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="migrating-from-strykernet">Migrating from Stryker.NET</h1>
+<p>mutate.net can run your Stryker.NET setup as it is, and it can convert it to its own <code>mutate.json</code> files. This guide
+covers both, how each Stryker setting maps, and what does not carry over yet.</p>
+<h2 id="1-install">1. Install<a class="anchor" href="#1-install" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>dotnet tool install <span class="word">--global</span> dotnet-mutate <span class="word">--prerelease</span></code></pre></div>
+<p>Test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2, NUnit,
+MSTest, with Microsoft.NET.Test.Sdk 17 or later). mutate.net detects which, so there is no <code>--test-runner</code> to set.
+A <code>.runsettings</code> file that the test project names (<code>RunSettingsFilePath</code>) is used; see <a href="runsettings.html">runsettings.md</a>.</p>
+<h2 id="2-run-with-your-stryker-config-as-it-is">2. Run with your Stryker config as it is<a class="anchor" href="#2-run-with-your-stryker-config-as-it-is" aria-label="Link to this section">#</a></h2>
+<p>Run <code>dotnet mutate</code> where you ran <code>dotnet stryker</code>, usually the test project's folder:</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp/tests/Bank.Application.UnitTests
+dotnet mutate</code></pre></div>
+<ul>
+<li>With no <code>mutate.json</code> there, <code>stryker-config.json</code> is read and converted in memory for that run. No file is
+written and the Stryker file is not changed. The run prints the conversion and every setting it dropped.</li>
+<li>In a folder whose only project is a test project, mutate.net mutates the project that test project references,
+as Stryker does.</li>
+<li>A focused config is passed with <code>-f</code> or <code>--config-file</code>, as with Stryker, or with <code>-c</code> / <code>--config</code>:</li>
+</ul>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">-f</span> stryker-config.payments.json</code></pre></div>
+<p>A file counts as a Stryker config when its name starts with <code>stryker</code> or it has a top-level <code>&quot;stryker-config&quot;</code>
+object, so focused configs with any name work.</p>
+<h3 id="where-the-configs-paths-are-read-from">Where the config's paths are read from<a class="anchor" href="#where-the-configs-paths-are-read-from" aria-label="Link to this section">#</a></h3>
+<p>Stryker.NET reads the relative paths in its config from its <em>base path</em>, the folder <code>dotnet stryker</code> runs in, not
+from the config file's folder. mutate.net reads a Stryker config the same way, so a config that runs with Stryker
+runs here unchanged, from the same folder:</p>
+<div class="code"><pre tabindex="0"><code><span class="comment"># build/stryker/stryker-config.json, with paths from the repository root:</span>
+<span class="comment">#   &quot;solution&quot;: &quot;Bank.slnx&quot;, &quot;project&quot;: &quot;Bank.Domain.csproj&quot;,</span>
+<span class="comment">#   &quot;test-projects&quot;: [&quot;tests/Bank.Domain.XunitV3.Tests/Bank.Domain.XunitV3.Tests.csproj&quot;]</span>
+cd samples/Bank/csharp
+dotnet mutate <span class="word">-f</span> build/stryker/stryker-config.json</code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>How Stryker.NET reads it, and so mutate.net</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-f</code>, <code>--config-file</code></td>
+<td>From the current folder.</td>
+</tr>
+<tr>
+<td><code>test-projects</code></td>
+<td>Each a <code>.csproj</code>, or a folder with exactly one, from the current folder. Without it, the one project in the current folder is the test project.</td>
+</tr>
+<tr>
+<td><code>project</code></td>
+<td>A name, not a path: the project whose path contains it (<code>Bank.Domain.csproj</code>, <code>Bank.Domain</code>, <code>src/Bank.Domain/Bank.Domain.csproj</code>), among the projects the test projects reference. mutate.net also looks in the solution's projects and under the current folder, and the exact file name wins when several match. Without it, and with <code>test-projects</code> set, the project in the current folder is mutated.</td>
+</tr>
+<tr>
+<td><code>solution</code></td>
+<td>From the current folder. Without it, the one <code>.sln</code>/<code>.slnx</code> in the current folder. mutate.net uses it only to find <code>project</code>. When there is no project to find and the current folder has one solution, a run mutates every C# and F# project of it.</td>
+</tr>
+<tr>
+<td><code>mutate</code></td>
+<td>Not a path from anywhere: each glob is matched against the file's path relative to the project (or its full path). A rooted glob is made relative to the project.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A <code>mutate.json</code> keeps its own rule: its paths are relative to the <code>mutate.json</code> file itself, wherever you run from.
+Run output goes to <code>.mutate</code> in the current folder, as Stryker's <code>StrykerOutput</code> does.</p>
+<h2 id="3-convert-for-good-with-migrate">3. Convert for good with <code>migrate</code><a class="anchor" href="#3-convert-for-good-with-migrate" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>dotnet mutate migrate                                        <span class="comment"># stryker-config.json -&gt; mutate.json, same folder</span>
+dotnet mutate migrate <span class="word">--source</span> stryker-config.payments.json    <span class="comment"># -&gt; mutate.payments.json, same folder</span>
+dotnet mutate migrate <span class="word">--source</span> stryker-config.payments.json <span class="word">--target</span> ../mutate/payments.json
+dotnet mutate migrate <span class="word">--source</span> <span class="text">&quot;stryker-config.*.json&quot;</span> <span class="word">--target</span> ../mutate   <span class="comment"># one file per focused config</span></code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-s</code>, <code>--source &lt;file&gt;</code></td>
+<td>A Stryker config. A folder means its <code>stryker-config.json</code>; <code>*</code> and <code>?</code> match several files (quote the pattern; it works in cmd and PowerShell too). Repeatable. Default: <code>stryker-config.json</code> in the current folder.</td>
+</tr>
+<tr>
+<td><code>--target &lt;file or folder&gt;</code></td>
+<td>A <code>.json</code> file for one source, or a folder (created if needed) for any number. Default: beside each source.</td>
+</tr>
+<tr>
+<td><code>--base-path &lt;dir&gt;</code></td>
+<td>The folder <code>dotnet stryker</code> ran in, which the Stryker config's paths are read from. Default: each source's own folder.</td>
+</tr>
+<tr>
+<td><code>--force</code></td>
+<td>Overwrite existing files. Without it, an existing file stops the migration.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>File names: <code>stryker-config.json</code> becomes <code>mutate.json</code>; <code>stryker-config.payments.json</code>, <code>stryker-payments.json</code> and
+<code>payments.json</code> become <code>mutate.payments.json</code>. Paths inside are rewritten relative to the target's folder, so the
+result works from there. The Stryker files are left as they are.</p>
+<p>The Stryker file does not say which folder Stryker ran in, and its paths are relative to that folder. <code>migrate</code>
+assumes it is the config's own folder, the usual setup (<code>stryker-config.json</code> beside the test project). If you ran
+<code>dotnet stryker -f &lt;path&gt;</code> from somewhere else, say from the repository root, pass that folder with <code>--base-path</code>:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate migrate <span class="word">--source</span> build/stryker/stryker-config.json <span class="word">--base-path</span> .   <span class="comment"># paths read from here</span></code></pre></div>
+<p>Without it, paths that cannot be found from the config's folder get a note that suggests <code>--base-path</code>. A run with
+the Stryker config itself needs no option: it reads the paths from the current folder, as Stryker does, and prints
+the <code>migrate</code> command that gives the same result.</p>
+<p>Then run a converted config with <code>--config</code>:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--config</span> ../mutate/mutate.payments.json</code></pre></div>
+<h2 id="4-how-settings-map">4. How settings map<a class="anchor" href="#4-how-settings-map" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Stryker.NET (<code>stryker-config</code>)</th>
+<th>mutate.json</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>project</code> (or <code>project-file</code>)</td>
+<td><code>project</code></td>
+<td>A name, looked up as Stryker does (see &quot;Where the config's paths are read from&quot;), then written as a path.</td>
+</tr>
+<tr>
+<td><code>test-projects</code>, <code>test-project</code></td>
+<td><code>testProjects</code></td>
+<td>From the base path. Without it, the one test project in the base path, as in Stryker. Always written as paths.</td>
+</tr>
+<tr>
+<td><code>solution</code></td>
+<td>(none)</td>
+<td>Read from the base path to find <code>project</code>, then dropped.</td>
+</tr>
+<tr>
+<td><code>mutate</code></td>
+<td><code>mutate</code></td>
+<td>Same glob syntax, relative to the project; <code>!</code> excludes. <code>{10..20}</code> line spans are dropped (the whole file is mutated).</td>
+</tr>
+<tr>
+<td><code>ignore-mutations</code></td>
+<td><code>excludeMutators</code></td>
+<td>Stryker mutator names map to mutate.net ids; see below.</td>
+</tr>
+<tr>
+<td><code>mutation-level</code></td>
+<td><code>mutationLevel</code></td>
+<td>Kept as is (<code>Basic</code>, <code>Standard</code>, <code>Advanced</code>, <code>Complete</code>), with the same meaning. See <a href="mutator-profiles.html#mutation-levels-strykernet-style">mutator-profiles.md</a>.</td>
+</tr>
+<tr>
+<td><code>reporters</code></td>
+<td><code>reporters</code></td>
+<td><code>html</code>, <code>markdown</code> kept; <code>json</code> becomes <code>json</code> and <code>stryker</code> (Stryker's <code>json</code> reporter writes the mutation-testing-report-schema file, which mutate.net's <code>stryker</code> reporter writes as <code>mutation-report.json</code>); <code>all</code> is all four; <code>progress</code>, <code>dots</code>, <code>cleartext</code>, <code>cleartexttree</code> dropped (mutate.net always prints a summary); any other, such as <code>dashboard</code>, dropped with a note.</td>
+</tr>
+<tr>
+<td><code>thresholds</code> (<code>high</code>, <code>low</code>, <code>break</code>)</td>
+<td><code>thresholds</code></td>
+<td>Same numbers and defaults (80, 60, 0). A score below <code>break</code> exits with code 3 (Stryker uses 1). <code>break</code> may be above <code>low</code>.</td>
+</tr>
+<tr>
+<td><code>break-at</code></td>
+<td><code>thresholds.break</code></td>
+<td>Also <code>--break-at</code>/<code>-b</code> on the command line.</td>
+</tr>
+<tr>
+<td><code>concurrency</code></td>
+<td><code>concurrency</code></td>
+<td>Test hosts at once.</td>
+</tr>
+<tr>
+<td><code>additional-timeout</code></td>
+<td><code>timeoutMs</code></td>
+<td>Milliseconds added to every mutant's time limit.</td>
+</tr>
+<tr>
+<td><code>configuration</code></td>
+<td><code>msBuildProperties.Configuration</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>target-framework</code></td>
+<td><code>msBuildProperties.TargetFramework</code></td>
+<td></td>
+</tr>
+<tr>
+<td><code>since.target</code> (or <code>since: true</code>)</td>
+<td><code>since</code></td>
+<td><code>since: true</code> means <code>master</code>, as in Stryker. <code>since.ignore-changes-in</code> is dropped.</td>
+</tr>
+<tr>
+<td><code>baseline</code></td>
+<td><code>incremental</code></td>
+<td><code>true</code>; see &quot;What does not carry over yet&quot;.</td>
+</tr>
+<tr>
+<td><code>test-case-filter</code></td>
+<td><code>testFilter</code></td>
+<td>The same <code>dotnet test --filter</code> syntax, also <code>--test-filter</code>/<code>--test-case-filter</code> on the command line. See below.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>ignore-mutations</code> names, by enum or display name, any case:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Stryker</th>
+<th>mutate.net</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Arithmetic</code></td>
+<td><code>arith.*</code></td>
+</tr>
+<tr>
+<td><code>Equality</code></td>
+<td><code>eq.*</code>, <code>rel.*</code>, <code>pattern.negate</code>, <code>pattern.remove-not</code> and the relational pattern swaps (<code>pattern.gt-to-ge</code>, ...)</td>
+</tr>
+<tr>
+<td><code>Boolean</code></td>
+<td><code>bool.*</code></td>
+</tr>
+<tr>
+<td><code>Logical</code></td>
+<td><code>logic.*</code>, <code>pattern.or-to-and</code>, <code>pattern.and-to-or</code></td>
+</tr>
+<tr>
+<td><code>Assignment</code></td>
+<td><code>assign.*</code></td>
+</tr>
+<tr>
+<td><code>Unary</code></td>
+<td><code>unary.remove-negate</code>, <code>unary.plus-to-minus</code>, <code>unary.remove-bitwise-not</code></td>
+</tr>
+<tr>
+<td><code>Update</code></td>
+<td><code>unary.pre*</code>, <code>unary.post*</code></td>
+</tr>
+<tr>
+<td><code>String</code></td>
+<td>the string literal mutators (<code>string.to-empty</code>, ...) and the <code>string.IsNullOrEmpty</code>/<code>IsNullOrWhiteSpace</code> ones</td>
+</tr>
+<tr>
+<td><code>StringMethod</code></td>
+<td>the string method swaps (<code>string.startswith-to-endswith</code>, ...) and <code>string.trim-to-empty</code>, <code>string.substring-to-empty</code>, <code>string.elementat-to-nul</code></td>
+</tr>
+<tr>
+<td><code>Linq</code>, <code>linq.FirstOrDefault</code></td>
+<td><code>linq.*</code>, or that method's mutators</td>
+</tr>
+<tr>
+<td><code>Bitwise</code></td>
+<td><code>bit.*</code></td>
+</tr>
+<tr>
+<td><code>Initializer</code></td>
+<td><code>initializer.*</code></td>
+</tr>
+<tr>
+<td><code>ArrayCreation</code></td>
+<td><code>initializer.array-to-empty</code></td>
+</tr>
+<tr>
+<td><code>CollectionExpression</code></td>
+<td><code>initializer.collection-expression-to-empty</code>, <code>initializer.empty-collection-expression-to-default</code></td>
+</tr>
+<tr>
+<td><code>NullCoalescing</code></td>
+<td><code>null.*</code>, <code>assign.coalesce-to-plain</code></td>
+</tr>
+<tr>
+<td><code>Math</code></td>
+<td><code>math.*</code></td>
+</tr>
+<tr>
+<td><code>Statement</code></td>
+<td><code>statement.*</code></td>
+</tr>
+<tr>
+<td><code>Block</code></td>
+<td><code>block.*</code></td>
+</tr>
+<tr>
+<td><code>Conditional</code></td>
+<td><code>conditional.*</code></td>
+</tr>
+<tr>
+<td><code>NegateConditional</code></td>
+<td><code>conditional.negate</code></td>
+</tr>
+<tr>
+<td><code>Checked</code></td>
+<td><code>checked.remove</code></td>
+</tr>
+<tr>
+<td><code>Regex</code></td>
+<td><code>regex.*</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>dotnet mutate list-mutators</code> lists every id.</p>
+<h3 id="test-case-filter"><code>test-case-filter</code><a class="anchor" href="#test-case-filter" aria-label="Link to this section">#</a></h3>
+<p>Stryker hands the filter to VSTest; mutate.net evaluates it itself against the tests the test host
+discovers, so it works the same on both test platforms and for every framework, and the coverage pass and every mutant run
+only the selected tests. Supported: <code>FullyQualifiedName</code>, <code>Name</code>, <code>DisplayName</code>, <code>ClassName</code>, <code>Category</code> and
+<code>TestCategory</code>, any trait name; <code>=</code>, <code>!=</code>, <code>~</code>, <code>!~</code>; <code>&amp;</code>, <code>|</code>, parentheses; <code>\</code> escapes. Additions: <code>!( )</code>
+negates a group, a value after <code>=</code> may hold <code>*</code> and <code>?</code>, and a filter may be a plain comma-separated list of names
+or patterns (<code>&quot;Bank.Application.Tests.Savings.*,Bank.Application.Tests.Payments.*&quot;</code>). Comparisons ignore case, as in VSTest. A filter that
+does not parse is kept in mutate.json with a note from <code>migrate</code>, and a run stops on it with exit code 2, as it
+does when the filter matches no test.</p>
+<div class="code"><pre tabindex="0"><code>{ <span class="text">&quot;testFilter&quot;</span>: <span class="text">&quot;Category!=Integration&amp;FullyQualifiedName~Bank.Application.Tests.Savings&quot;</span> }</code></pre></div>
+<h2 id="5-what-does-not-carry-over-yet">5. What does not carry over yet<a class="anchor" href="#5-what-does-not-carry-over-yet" aria-label="Link to this section">#</a></h2>
+<p>These are dropped, each with a note:</p>
+<ul>
+<li><code>ignore-methods</code>: use <code>excludeMutators</code>, or a <code>// mutate-disable-next-line &lt;ids&gt; -- reason</code> comment.</li>
+<li><code>disable-bail</code>, <code>disable-mix-mutants</code>, <code>break-on-initial-test-failure</code>: mutate.net always
+stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.</li>
+<li><code>coverage-analysis</code>: per-test coverage is always on.</li>
+<li>The Stryker dashboard (<code>dashboard-url</code>, <code>project-info</code> and the <code>dashboard</code> reporter). mutate.net has its own, self-hosted
+dashboard: add the <code>dashboard</code> reporter to <code>mutate.json</code> and set <code>dashboard.baseUrl</code>, <code>dashboard.project</code> and
+<code>dashboard.version</code> (see <a href="dashboard.html">dashboard.md</a>).</li>
+<li><code>baseline</code> is mapped to <code>&quot;incremental&quot;: true</code>: one portable <code>mutate-incremental.json</code> replaces the per-branch
+baseline report; keep it per branch with a CI cache or commit it (see <a href="incremental.html">incremental.md</a>). Its
+<code>provider</code> settings are dropped.</li>
+<li><code>language-version</code>, <code>msbuild-path</code>, <code>verbosity</code>, <code>log-to-file</code>: not needed. Use <code>--verbose</code> to see each step
+with timings.</li>
+<li><code>solution</code>: not needed to mutate one project. To mutate every C# and F# project of a solution, as Stryker.NET does with
+<code>--solution</code> and no project, set <code>&quot;solution&quot;</code> in <code>mutate.json</code> or pass <code>--solution</code>.</li>
+</ul>
+<h2 id="6-differences-to-expect">6. Differences to expect<a class="anchor" href="#6-differences-to-expect" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Output goes to <code>.mutate</code> (<code>mutate-report.html</code>, <code>mutate-report.json</code>, and <code>mutation-report.json</code> with the
+<code>stryker</code> reporter) instead of <code>StrykerOutput</code>: in the folder you run from with a Stryker config, beside the file
+with a <code>mutate.json</code>.</li>
+<li>Mutant counts are counted differently. Stryker's &quot;N mutants created&quot; includes mutants it then drops: those that
+do not compile (<code>CompileError</code>) and block removals that repeat a statement removal (<code>Ignored</code>, &quot;Removed by block
+already covered filter&quot;). mutate.net does not create the duplicates, and compile errors, timeouts and hit limits
+do not count as mutants, so compare Stryker's Killed + Survived + NoCoverage with mutate.net's mutants.</li>
+<li><strong>The score leaves out timeouts.</strong> Stryker counts a timeout as detected, so it raises the score. mutate.net's score is
+killed ÷ (killed + survived + no coverage): timeouts and hit limits neither raise nor lower it, and have their own counts.
+Check your <code>break</code> threshold when you move. The <code>stryker</code> reporter's format has no hit limit, so there it is written as a
+<code>Timeout</code> with the reason, and a Stryker viewer of that file shows Stryker's score.</li>
+<li>Mutator sets differ a little: mutate.net also turns every <code>if</code> and loop condition into <code>true</code> and <code>false</code>,
+removes assignments, and mutates the patterns of static <code>Regex</code> calls (<code>Regex.IsMatch(s, &quot;...&quot;)</code>) as well as
+<code>new Regex(&quot;...&quot;)</code>. Conditions that declare a pattern variable (<code>x is Foo f &amp;&amp; f.Ok</code>) get no condition mutants in
+either tool, since <code>true</code> would read <code>f</code> unassigned.</li>
+<li>Results are cached in <code>.mutate/mutate-cache.json</code>; <code>--no-result-cache</code> runs every mutant again.</li>
+<li>A Stryker inline comment (<code>// Stryker disable ...</code>) is not read; use <code>// mutate-disable-next-line</code>.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/migrating-from-stryker.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="how-it-works.html"><span>Previous</span>How it works</a><a rel="next" href="installation.html"><span>Next</span>Every way to install</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#1-install">1. Install</a></li>
+<li class="level-2"><a href="#2-run-with-your-stryker-config-as-it-is">2. Run with your Stryker config as it is</a></li>
+<li class="level-3"><a href="#where-the-configs-paths-are-read-from">Where the config&#39;s paths are read from</a></li>
+<li class="level-2"><a href="#3-convert-for-good-with-migrate">3. Convert for good with migrate</a></li>
+<li class="level-2"><a href="#4-how-settings-map">4. How settings map</a></li>
+<li class="level-3"><a href="#test-case-filter">test-case-filter</a></li>
+<li class="level-2"><a href="#5-what-does-not-carry-over-yet">5. What does not carry over yet</a></li>
+<li class="level-2"><a href="#6-differences-to-expect">6. Differences to expect</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Settings files · mutate.net</title>
+<meta name="description" content="Everything a run needs can stand in a file instead of on the command line. There are three ways, and they go together:">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/configuration.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Settings files · mutate.net">
+<meta property="og:description" content="Everything a run needs can stand in a file instead of on the command line. There are three ways, and they go together:">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/configuration.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details open><summary>Running it</summary><ul>
+<li><a href="configuration.html" aria-current="page">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="settings-files">Settings files</h1>
+<p>Everything a run needs can stand in a file instead of on the command line. There are three ways, and they go together:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mutate.json</code></td>
+<td>The settings of every language, and under <code>&quot;languages&quot;</code> those of one language.</td>
+</tr>
+<tr>
+<td><code>mutate.&lt;language&gt;.json</code></td>
+<td>The settings of one language, beside <code>mutate.json</code> or alone.</td>
+</tr>
+<tr>
+<td><code>mutate.toon</code>, <code>mutate.&lt;language&gt;.toon</code></td>
+<td>The same as either, in <a href="#toon-for-ai-agents">TOON</a>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A <code>mutate.json</code> from an earlier version works as before.</p>
+<h2 id="one-file-for-all-languages">One file for all languages<a class="anchor" href="#one-file-for-all-languages" aria-label="Link to this section">#</a></h2>
+<p>The examples on this page are for the <a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/csharp">Bank sample</a>, which has C# projects in <code>src</code> and a React app in <code>web/payments</code>.</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;$schema&quot;</span>: <span class="text">&quot;https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.schema.json&quot;</span>,
+  <span class="text">&quot;reporters&quot;</span>: [<span class="text">&quot;json&quot;</span>, <span class="text">&quot;html&quot;</span>],
+  <span class="text">&quot;thresholds&quot;</span>: { <span class="text">&quot;high&quot;</span>: 80, <span class="text">&quot;low&quot;</span>: 60, <span class="text">&quot;break&quot;</span>: 50 },
+  <span class="text">&quot;languages&quot;</span>: {
+    <span class="text">&quot;csharp&quot;</span>: {
+      <span class="text">&quot;projects&quot;</span>: [<span class="text">&quot;src/Bank.Domain&quot;</span>, <span class="text">&quot;src/Bank.Application&quot;</span>],
+      <span class="text">&quot;testProjects&quot;</span>: [<span class="text">&quot;tests/**/*.csproj&quot;</span>],
+      <span class="text">&quot;mutatorProfile&quot;</span>: <span class="text">&quot;strong&quot;</span>
+    },
+    <span class="text">&quot;javascript&quot;</span>: {
+      <span class="text">&quot;project&quot;</span>: <span class="text">&quot;web/payments/package.json&quot;</span>,
+      <span class="text">&quot;testRunner&quot;</span>: <span class="text">&quot;vitest&quot;</span>,
+      <span class="text">&quot;thresholds&quot;</span>: { <span class="text">&quot;break&quot;</span>: 70 }
+    }
+  }
+}</code></pre></div>
+<p>The languages are <code>csharp</code>, <code>fsharp</code>, <code>javascript</code> (TypeScript too), <code>python</code>, <code>go</code>, <code>rust</code>, <code>java</code>, <code>cpp</code> (C, C++ and assembly) and <code>php</code>.</p>
+<h2 id="one-file-for-each-language">One file for each language<a class="anchor" href="#one-file-for-each-language" aria-label="Link to this section">#</a></h2>
+<p><code>mutate.csharp.json</code> holds what would stand under <code>&quot;csharp&quot;</code> above:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;$schema&quot;</span>: <span class="text">&quot;https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/schema/mutate.csharp.schema.json&quot;</span>,
+  <span class="text">&quot;project&quot;</span>: <span class="text">&quot;src/Bank.Application/Bank.Application.csproj&quot;</span>,
+  <span class="text">&quot;mutatorProfile&quot;</span>: <span class="text">&quot;strong&quot;</span>
+}</code></pre></div>
+<p><code>dotnet mutate init</code> writes a <code>mutate.json</code>, and <code>dotnet mutate init --language csharp</code> a <code>mutate.csharp.json</code>. The <code>$schema</code> line lets editors
+complete and check the file.</p>
+<h2 id="which-setting-wins">Which setting wins<a class="anchor" href="#which-setting-wins" aria-label="Link to this section">#</a></h2>
+<p>From strongest to weakest:</p>
+<ol>
+<li>the command line,</li>
+<li><code>mutate.&lt;language&gt;.json</code>,</li>
+<li>the language's part of <code>mutate.json</code>,</li>
+<li>the top level of <code>mutate.json</code>,</li>
+<li>the default.</li>
+</ol>
+<ul>
+<li>An object (<code>thresholds</code>, <code>dashboard</code>, <code>msBuildProperties</code>) is merged: in the example above, JavaScript has <code>break</code> 70 and keeps <code>high</code> 80.</li>
+<li>A list or any other value replaces the weaker one. Lists do not add up.</li>
+<li><code>null</code> brings the default back.</li>
+<li>A setting unsets the ones it takes the place of: <code>project</code>, <code>projects</code> and <code>solution</code>; <code>mutatorProfile</code> and <code>mutationLevel</code>; <code>wasm</code>, <code>native</code> and <code>llvm</code>.</li>
+<li>On the command line, <code>--exclude-mutator</code>, <code>--include-mutator</code>, <code>--disable-equivalent-filter</code> and <code>--property</code> add to the files, as before.</li>
+</ul>
+<p>Paths are relative to the folder of the file. A setting that does not exist, or that is not for that language, has no effect, and the run
+says so.</p>
+<p>The path in <code>runSettings</code> names a <a href="runsettings.html"><code>.runsettings</code> file</a> for the C# and F# tests, or is <code>none</code>.</p>
+<h2 id="which-language-a-run-uses">Which language a run uses<a class="anchor" href="#which-language-a-run-uses" aria-label="Link to this section">#</a></h2>
+<p>The language of the project that you name with <code>--project</code> or <code>--solution</code>; otherwise of the project that the settings name; otherwise of
+the project in the current folder.</p>
+<p>When the settings name projects in more than one language, one run mutates them all and writes one report
+(<a href="several-projects.html">several projects in one run</a>). <code>--language</code> keeps it to one:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate                        <span class="comment"># every language the settings name</span>
+dotnet mutate <span class="word">--language</span> javascript  <span class="comment"># only that one</span></code></pre></div>
+<p>In a run of several languages:</p>
+<ul>
+<li>Each project uses the settings of its language. C# and F# projects are tested together, so they share those of C#, except <code>mutate</code>,
+the mutator settings and <code>testProjects</code>, which F# can have for itself.</li>
+<li>The top level says what the whole run does: <code>output</code>, <code>reporters</code>, <code>thresholds</code>, <code>failOnSurvivors</code>, <code>maxMutants</code>, <code>timeBudget</code>,
+<code>dashboard</code>. A run of only C# and F# takes these from C#'s settings.</li>
+<li>A language with a <code>break</code> of its own, or with <code>failOnSurvivors</code>, is judged by it as well. The run fails when the whole or one language fails.</li>
+<li><code>project</code>, <code>projects</code> or <code>solution</code> in a language's part takes the place of that language's projects at the top level. The other languages keep theirs.</li>
+<li><code>wasm</code>, <code>native</code> and <code>llvm</code> are runs of their own, so settings that name them together with projects of other languages need <code>--language</code>.</li>
+</ul>
+<h2 id="which-files-are-read">Which files are read<a class="anchor" href="#which-files-are-read" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Without <code>--config</code>: <code>mutate.json</code> or <code>mutate.toon</code> in the current folder, and the language files beside it. A <code>stryker-config.json</code> is
+read only when there are none of these.</li>
+<li><code>--config ci/mutate.json</code>: that file and the language files in its folder.</li>
+<li><code>--config mutate.csharp.json</code>: only that file, for that language.</li>
+<li><code>--config</code> with any other name, such as <code>mutate.payments.json</code>: only that file.</li>
+</ul>
+<p><code>--verbose</code> prints the files that a run used.</p>
+<h2 id="toon-for-ai-agents">TOON, for AI agents<a class="anchor" href="#toon-for-ai-agents" aria-label="Link to this section">#</a></h2>
+<p><a href="https://github.com/toon-format/spec">TOON</a> is a shorter form of JSON for language models. A file that ends in <code>.toon</code> takes the same settings
+with the same names:</p>
+<div class="code"><pre tabindex="0"><code>reporters[2]: json,html
+thresholds:
+  break: 50
+languages:
+  csharp:
+    project: src/Bank.Application/Bank.Application.csproj
+    mutate[2]: **/*.cs,!Statements/**
+    mutatorProfile: strong
+  javascript:
+    project: web/payments/package.json
+    testRunner: vitest</code></pre></div>
+<ul>
+<li>The number in brackets is the number of items; a wrong one is an error that names the line.</li>
+<li>A list with one item is a list too: <code>mutate[1]: **/*.cs</code>.</li>
+<li>Indent with two spaces. A line that starts with <code>#</code> is a comment.</li>
+<li>Put a value that holds a colon, a comma, a quote, a bracket or a backslash in quotes, and write <code>\\</code> for a backslash in them.</li>
+<li><code>dotnet mutate init --config mutate.toon</code> writes a first one.</li>
+</ul>
+<p>A folder can hold <code>mutate.json</code> and <code>mutate.go.toon</code> together, but not <code>mutate.json</code> and <code>mutate.toon</code>: the run stops and asks you to
+keep one. mutate.net follows version 4.4 of the TOON specification in its strict mode.</p>
+<h2 id="all-settings">All settings<a class="anchor" href="#all-settings" aria-label="Link to this section">#</a></h2>
+<p>The <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/schema/mutate.schema.json">schema</a> describes every setting, and the <a href="quick-start.html#settings-files">README</a> shows an example with most of them.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/configuration.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="configure-await.html"><span>Previous</span>ConfigureAwait</a><a rel="next" href="several-projects.html"><span>Next</span>Several projects in one run</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#one-file-for-all-languages">One file for all languages</a></li>
+<li class="level-2"><a href="#one-file-for-each-language">One file for each language</a></li>
+<li class="level-2"><a href="#which-setting-wins">Which setting wins</a></li>
+<li class="level-2"><a href="#which-language-a-run-uses">Which language a run uses</a></li>
+<li class="level-2"><a href="#which-files-are-read">Which files are read</a></li>
+<li class="level-2"><a href="#toon-for-ai-agents">TOON, for AI agents</a></li>
+<li class="level-2"><a href="#all-settings">All settings</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

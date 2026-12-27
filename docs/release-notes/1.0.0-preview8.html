@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotnet-mutate 1.0.0-preview8 · mutate.net</title>
+<meta name="description" content="Released on 2026-12-27. What went in, item by item, is in the milestones.">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview8.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dotnet-mutate 1.0.0-preview8 · mutate.net">
+<meta property="og:description" content="Released on 2026-12-27. What went in, item by item, is in the milestones.">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview8.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/theme.js"></script>
+<script type="module" src="../../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../../index.html"><img src="../../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../../features.html">Features</a>
+<a class="docs" href="../../docs/quick-start.html">Docs</a>
+<a href="../../docs/installation-guide.html">Install</a>
+<a href="../../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="../installation-guide.html">Installation guide</a></li>
+<li><a href="../quick-start.html">Quick start</a></li>
+<li><a href="../how-it-works.html">How it works</a></li>
+<li><a href="../migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="../installation.html">Every way to install</a></li>
+<li><a href="../installer-commands.html">Installer commands</a></li>
+<li><a href="../samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="../mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="../mutators.html">Every mutator</a></li>
+<li><a href="../fsharp.html">F# support</a></li>
+<li><a href="../javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="../typescript-checker.html">TypeScript checker</a></li>
+<li><a href="../python.html">Python</a></li>
+<li><a href="../java.html">Java</a></li>
+<li><a href="../c-and-cpp.html">C and C++</a></li>
+<li><a href="../php.html">PHP</a></li>
+<li><a href="../assembly.html">Assembly</a></li>
+<li><a href="../wasm.html">WebAssembly</a></li>
+<li><a href="../llvm.html">LLVM IR</a></li>
+<li><a href="../native.html">Machine code</a></li>
+<li><a href="../platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="../blazor.html">Blazor and bUnit</a></li>
+<li><a href="../razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="../playwright.html">Playwright tests (C#)</a></li>
+<li><a href="../property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="../architecture-tests.html">Architecture tests</a></li>
+<li><a href="../stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="../reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="../parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="../configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="../configuration.html">Settings files</a></li>
+<li><a href="../several-projects.html">Several projects in one run</a></li>
+<li><a href="../incremental.html">Incremental file</a></li>
+<li><a href="../budgets.html">Mutant and time budgets</a></li>
+<li><a href="../mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="../runsettings.html">.runsettings files</a></li>
+<li><a href="../static-mutants.html">Static mutants</a></li>
+<li><a href="../equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="../loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="../kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="../reports.html">Report formats</a></li>
+<li><a href="../code-coverage.html">Code coverage</a></li>
+<li><a href="../suggested-tests.html">Suggested tests</a></li>
+<li><a href="../agent-output.html">Agents and CI</a></li>
+<li><a href="../dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="../comparison.html">Next to other tools</a></li>
+<li><a href="../benchmarks.html">Benchmarks</a></li>
+<li><a href="../performance.html">Performance notes</a></li>
+<li><a href="../self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details open><summary>Releases</summary><ul>
+<li><a href="../milestones/index.html">Roadmap</a></li>
+<li><a href="../changelog.html">Changelog</a></li>
+<li><a href="1.0.0-preview8.html" aria-current="page">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="dotnet-mutate-100-preview8">dotnet-mutate 1.0.0-preview8</h1>
+<p>Released on 2026-12-27. What went in, item by item, is in <a href="../milestones/index.html#preview-8">the milestones</a>.</p>
+<p>preview8 adds Java, C, C++, PHP and assembly, mutation of compiled programs, mutators for Playwright, Razor Pages, stores and reactive
+libraries, runs over several projects, code coverage in the reports, and a dashboard that shows runs live. C# and F# runs are faster. The new
+languages and everything that mutates compiled code are <strong>experimental</strong>.</p>
+<p><strong>Scores of C# and F# projects can change</strong> with this version. Read <a href="#changed">Changed</a> first if a build fails below a score (<code>--break-at</code>).</p>
+<h2 id="new-features">New features<a class="anchor" href="#new-features" aria-label="Link to this section">#</a></h2>
+<h3 id="languages">Languages<a class="anchor" href="#languages" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Java, C, C++ and PHP</strong> (experimental). Point <code>--project</code> at a <code>pom.xml</code>, <code>build.gradle</code>, <code>CMakeLists.txt</code> or <code>composer.json</code>. Java runs
+on Maven or Gradle with JUnit 4, 5, 6 or TestNG, C and C++ on CMake with CTest and GoogleTest, PHP on PHPUnit 9 or later. Per-test
+coverage, the hit limit, the result cache, <code>--test-filter</code> and all reports work as in the other languages. On the two samples mutate.net is
+about twice as fast as PIT and Infection. Mull is faster on the small C and C++ sample and slower on the large one. See
+<a href="../java.html">java.md</a>, <a href="../c-and-cpp.html">c-and-cpp.md</a> and <a href="../php.html">php.md</a>.</li>
+<li><strong>Assembly</strong> (experimental). Hand-written <code>.s</code>, <code>.S</code> and <code>.asm</code> files in CMake projects are mutated along with the C and C++: GNU
+assembler on x64 and Arm64, NASM on x64. See <a href="../assembly.html">assembly.md</a>.</li>
+</ul>
+<h3 id="mutation-of-compiled-programs">Mutation of compiled programs<a class="anchor" href="#mutation-of-compiled-programs" aria-label="Link to this section">#</a></h3>
+<p>All of these are experimental and off until you ask for them.</p>
+<ul>
+<li><code>--wasm &lt;file&gt;</code> mutates compiled WebAssembly modules from Rust, C and C++ and runs their tests in a built-in runtime. See
+<a href="../wasm.html">wasm.md</a>.</li>
+<li><code>--native &lt;file&gt;</code> mutates test programs in machine code, on Linux and macOS (x64, Arm64) and Windows (x64), without compiling them again. See
+<a href="../native.html">native.md</a>.</li>
+<li><code>--llvm &quot;&lt;build command&gt;&quot;</code> mutates the LLVM IR of a C, C++ or Rust project, which reaches C++ templates and headers. Linux and macOS. See
+<a href="../llvm.html">llvm.md</a>.</li>
+<li><code>--bytecode generated|all</code> mutates the compiled classes of Java projects: the code of Lombok and other annotation processors, and Kotlin,
+Scala and Groovy. See <a href="../java.html#mutating-the-compiled-classes">java.md</a>.</li>
+</ul>
+<h3 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h3>
+<p>These turn on by themselves for projects that use the library.</p>
+<ul>
+<li><strong>Playwright for .NET</strong> (C#): 15 <code>playwright.*</code> mutators for what only a browser or an HTTP client notices, such as a hidden element, a
+disabled button, a broken link or an error that answers 200. Playwright waits 5 s by default instead of 30 for what a mutant took away
+(<code>--playwright-timeout-ms</code>). See <a href="../playwright.html">playwright.md</a>.</li>
+<li><strong>Razor Pages and MVC views</strong> (C#): <code>.cshtml</code> files are mutated, C# and markup, with 14 <code>razorpages.*</code> mutators. See
+<a href="../razor-pages.html">razor-pages.md</a>.</li>
+<li><strong>Stores</strong>: Fluxor, Elmish, Redux, Redux Toolkit, Reselect, <code>useReducer</code>, NgRx, redux-observable, redux-saga, Yew, Yewdux and Bubble Tea.
+See <a href="../stores.html">stores.md</a>.</li>
+<li><strong>Reactive libraries</strong>: Rx.NET, R3, FSharp.Control.Reactive, RxJS, RxPY, RxJava, Reactor, RxPHP, RxGo, samber/ro, rxrust and Rust's futures,
+and view models and bindings of ReactiveUI. See <a href="../reactive.html">reactive.md</a>.</li>
+<li><strong>Parallel tasks</strong> (C# and F#): <code>Task.WhenAll</code> ↔ <code>Task.WhenAny</code>, and <code>Parallel.ForEach</code> and <code>Parallel.ForEachAsync</code> with only the first
+item, one item at a time or with lost exceptions. See <a href="../parallel-tasks.html">parallel-tasks.md</a>.</li>
+</ul>
+<h3 id="projects-and-settings">Projects and settings<a class="anchor" href="#projects-and-settings" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Several projects and test projects in one run</strong>, with one report and one score. <code>--project</code> and <code>--test-project</code> can be repeated and take
+globs, and the projects can be of different languages. <code>--solution</code> now mutates F# projects too. See
+<a href="../several-projects.html">several-projects.md</a>.</li>
+<li><strong>MAUI, browser WebAssembly and several target frameworks</strong> (C# and F#). mutate.net finds the target framework that the tests load and
+mutates that one; <code>--framework</code> picks others, or <code>all</code>. Tests for <code>net11.0-browser</code> run inside WebAssembly under Node.js. See
+<a href="../platforms.html">platforms.md</a>.</li>
+<li><strong>Settings for each language</strong>, in one <code>mutate.json</code> or a file for each such as <code>mutate.csharp.json</code>, in JSON or in TOON. Existing files
+work as before. A run now names settings that have no effect. See <a href="../configuration.html">configuration.md</a>.</li>
+<li><strong><code>.runsettings</code> files</strong> for C# and F# tests, on VSTest and on Microsoft.Testing.Platform. See <a href="../runsettings.html">runsettings.md</a>.</li>
+</ul>
+<h3 id="reports-and-dashboard">Reports and dashboard<a class="anchor" href="#reports-and-dashboard" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong>Line, branch and method coverage</strong> next to the mutation score, in every report and language; Go and Rust have no branches.
+<code>--no-code-coverage</code> turns it off. See <a href="../code-coverage.html">code-coverage.md</a>.</li>
+<li><strong>Live runs.</strong> <code>--dashboard-live</code> shows a run on the dashboard while it goes on. See <a href="../dashboard.html#watch-a-run-live">dashboard.md</a>.</li>
+<li><strong>Projects in the dashboard.</strong> Add a folder or a git address, and the dashboard finds the reports. It can run the mutation tests as well,
+which is off until you set <code>Runs:Enabled</code>, because a run executes the project's code. See <a href="../dashboard.html#add-projects">dashboard.md</a>.</li>
+<li><strong>A sign-in to read the dashboard.</strong> Set <code>Dashboard:ReadKeys</code>, and nothing is shown without a key. Without one, reading stays open to anyone
+who can reach the dashboard, as before. See <a href="../dashboard.html#ask-for-a-sign-in">dashboard.md</a>.</li>
+</ul>
+<h3 id="for-tests-of-configureawait">For tests of <code>ConfigureAwait</code><a class="anchor" href="#for-tests-of-configureawait" aria-label="Link to this section">#</a></h3>
+<ul>
+<li><strong><a href="https://www.nuget.org/packages/MutateNet.Testing"><code>MutateNet.Testing</code></a></strong>, a small package for test projects. Its <code>CountingContext</code> shows
+whether an await goes back to its caller, which is what kills a <code>ConfigureAwait</code> mutant. No dependencies, for any test framework. See
+<a href="../configure-await.html">configure-await.md</a>.</li>
+</ul>
+<h2 id="changed">Changed<a class="anchor" href="#changed" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>The <code>ConfigureAwait</code> mutant is stricter</strong> (C# and F#). Only a test that checks the caller's context kills it. Before, any test that awaited
+the call did. On the sample <code>Bank.Application</code> the score goes from 86.4% to 80.8%. <code>--exclude-mutator async.configure-await-capture</code> leaves it out.</li>
+<li><strong>Projects that use the libraries above get more mutants</strong> than with preview7, and so do projects with <code>.cshtml</code> files. A <code>mutate.json</code> that
+lists only <code>**/*.cs</code> keeps leaving those files out.</li>
+<li><strong>C# and F# runs use more memory</strong>, because they start up to three test processes per core (at most 24) instead of two while cores are idle: 6 GB
+on the Bank sample. <code>--concurrency</code> fixes the number.</li>
+<li><strong>The first C# or F# run fetches a compiler from NuGet</strong> (26 MB) to compile the tests to machine code ahead of time. <code>--no-precompile</code> turns
+that off.</li>
+<li>Endless loops that a mutant outside the loop causes, and endless recursion, are now hit limits in C# and F# instead of timeouts or a lost
+test process.</li>
+<li>The dashboard's pages are Blazor components now, with a dark theme, and update by themselves. The HTML report on its own moved to
+<code>/report-html/...</code>.</li>
+</ul>
+<h2 id="improvements">Improvements<a class="anchor" href="#improvements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Faster C# and F# runs.</strong> Test requests no longer lose 38 ms on Linux, xUnit v3 hosts look only at the classes they need, and mutants in static
+fields run only the tests that read the field. The sample <code>Bank.Application</code> takes 88 s, 11.7× as fast as Stryker.NET
+5.2.0. mutate.net now finishes before Mutato 0.9.10 on five of six runs, where preview7 did on one. See
+<a href="../benchmarks.html#next-to-mutato">benchmarks.md</a>.</li>
+<li><strong>The tests that are likely to kill a mutant run first</strong> (C# and F#), also for mutants that need a process of their own. How much that saves
+depends on the project: most where many mutants need one, nothing on some. See
+<a href="../performance.html#the-tests-that-matter-first">performance.md</a>.</li>
+<li><strong>Documentation.</strong> Every page takes its examples from the Bank and Calculator samples and from mutate.net itself, and Python has
+<a href="../python.html">a page of its own</a>. All languages were timed again with preview8 on one machine. Gremlins finishes the Bank sample when it gets a memory limit, and
+mutate.net is 4.6× as fast there (<a href="../benchmarks.html#the-two-samples-in-every-language">benchmarks.md</a>).</li>
+<li><strong>Tested on itself.</strong> On its own 20 projects, mutate.net's tests kill 40,509 of 40,726 mutants (99.5%). Of the other 217, 90 are
+killed since and 4 are no longer in the code. The last 123 are listed with the reason in <a href="../self-mutation.html">self-mutation.md</a>.</li>
+</ul>
+<h2 id="fixes">Fixes<a class="anchor" href="#fixes" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>C# projects with several target frameworks</strong>: the first in the list was mutated, whatever the tests used, so a new MAUI app did not compile and
+other runs failed before the first mutant.</li>
+<li><strong>C# projects with interceptors from a source generator</strong>, such as ReactiveUI 28, no longer fail to build when mutated (CS9234).</li>
+<li><strong>Blazor projects whose <code>.razor</code> files all lie in folders</strong>, as in the .NET templates, lost their components in every run after the first.</li>
+<li><strong>Verdicts that depended on what ran before</strong> (C# and F#): a mutant that keeps a static field or a static cache from being filled now gets a
+process of its own.</li>
+<li><strong>Go modules with a <code>replace</code> to a folder next to them</strong>, and Rust crates with a <code>path</code> dependency outside their workspace, now build in a run.</li>
+<li><strong>FsCheck and CsCheck tests</strong> are found when <code>-t</code> names the folder of a test project.</li>
+<li>The JavaScript engine says that it needs Node.js 22.12 or later. It said 20 before, but did not run there.</li>
+<li><code>init</code> names every <code>--project</code> it is given, and <code>init</code> and <code>migrate</code> leave empty lists out of the files they write.</li>
+</ul>
+<p>The whole list is in the <a href="../changelog.html">changelog</a>.</p>
+<h2 id="known-limitations">Known limitations<a class="anchor" href="#known-limitations" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Experimental</strong>: Java, C, C++, PHP, assembly, <code>--wasm</code>, <code>--native</code>, <code>--llvm</code> and <code>--bytecode</code>.</li>
+<li>Nothing has been tested on a Mac. Apple has not signed the macOS <code>.pkg</code> installers, so macOS blocks them until you allow them under System Settings &gt;
+Privacy &amp; Security &gt; Open Anyway. The Windows installers are not code-signed, so SmartScreen can warn.</li>
+<li>MAUI tests that need an Android, iOS or Mac Catalyst device do not run.</li>
+<li>C++ projects take longer on a first run than without code coverage, because it compiles them once more. <code>--no-code-coverage</code> leaves it out.</li>
+<li>Small C# projects can take a little longer on Windows than before the tests were put in a new order: 5.1 s instead of 4.3 s on the Calculator sample.</li>
+<li>StrykerJS is still faster on the TypeScript Calculator and the React module of the Bank (mutate.net runs at 0.7× and 0.8× its speed), and Mutato on fast
+C# unit tests and on mutate.net's own code.</li>
+<li>A cached verdict is reused although a helper that the mutated code calls, in another member or file, has changed. <code>--force</code> tests everything again. See
+<a href="../incremental.html">incremental.md</a>.</li>
+<li><code>.runsettings</code>: loggers and data collectors do not run.</li>
+<li>Playwright, Razor Pages, Blazor, architecture and <code>property.*</code> mutators are for C# only.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/release-notes/1.0.0-preview8.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="../changelog.html"><span>Previous</span>Changelog</a><a rel="next" href="1.0.0-preview7.html"><span>Next</span>dotnet-mutate 1.0.0-preview7</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#new-features">New features</a></li>
+<li class="level-3"><a href="#languages">Languages</a></li>
+<li class="level-3"><a href="#mutation-of-compiled-programs">Mutation of compiled programs</a></li>
+<li class="level-3"><a href="#mutators">Mutators</a></li>
+<li class="level-3"><a href="#projects-and-settings">Projects and settings</a></li>
+<li class="level-3"><a href="#reports-and-dashboard">Reports and dashboard</a></li>
+<li class="level-3"><a href="#for-tests-of-configureawait">For tests of ConfigureAwait</a></li>
+<li class="level-2"><a href="#changed">Changed</a></li>
+<li class="level-2"><a href="#improvements">Improvements</a></li>
+<li class="level-2"><a href="#fixes">Fixes</a></li>
+<li class="level-2"><a href="#known-limitations">Known limitations</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../../docs/changelog.html">Changelog</a>
+<a href="../../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

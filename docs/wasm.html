@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebAssembly · mutate.net</title>
+<meta name="description" content="--wasm mutates a compiled WebAssembly module instead of its source code. mutate.net changes the instructions, runs the tests that are in the module in a runtime …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/wasm.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="WebAssembly · mutate.net">
+<meta property="og:description" content="--wasm mutates a compiled WebAssembly module instead of its source code. mutate.net changes the instructions, runs the tests that are in the module in a runtime …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/wasm.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html" aria-current="page">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutating-webassembly">Mutating WebAssembly</h1>
+<blockquote>
+<p>Experimental. Check surprising results, and please
+<a href="https://github.com/rafsanulhasan/mutate.net/issues">report them</a>.</p>
+</blockquote>
+<p><code>--wasm</code> mutates a compiled WebAssembly module instead of its source code. mutate.net changes the instructions, runs the tests
+that are in the module in a runtime of its own, and shows each mutant at its line in the source:</p>
+<div class="code"><pre tabindex="0"><code>CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false cargo test <span class="word">--no-run</span> <span class="word">--target</span> wasm32-wasip1   <span class="comment"># build the tests as WebAssembly</span>
+dotnet mutate <span class="word">--wasm</span> <span class="text">&quot;target/wasm32-wasip1/**/*.wasm&quot;</span></code></pre></div>
+<p>Use it for Rust, C and C++ code that ships as WebAssembly, when you want to test what the compiler made for that target. Nothing is
+compiled again: every mutant is in one copy of the module, behind a switch. No other tool is needed for the run, and no Node.js or
+browser.</p>
+<h2 id="what-a-module-needs">What a module needs<a class="anchor" href="#what-a-module-needs" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Debug information.</strong> It says which line an instruction comes from. <code>cargo test</code> has it by default; give clang and Emscripten <code>-g</code>, and
+do not strip the module. Without it the run stops and says so.</li>
+<li><strong>Its tests.</strong> The module has to be a WASI program (preview 1, with a <code>_start</code> function):
+<ul>
+<li>a Rust test binary, where every test counts on its own, or</li>
+<li>any other program, which is one test. It passes when it exits with 0.</li>
+</ul>
+</li>
+<li><strong>No other imports.</strong> A module that calls JavaScript functions, a browser or a host of its own cannot run here. Test the logic in a
+module without them.</li>
+</ul>
+<p>The sources are looked up in the folder of <code>--project</code>, or in the current folder. The tests can read the files in that folder, and
+cannot write them.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>How to build</th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust</td>
+<td><code>cargo test --no-run --target wasm32-wasip1</code></td>
+<td>Set <code>CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false</code>: otherwise a mutated sum can panic where the shipped module would go on. mutate.net warns about it</td>
+</tr>
+<tr>
+<td>C</td>
+<td><code>emcc -g -sSTANDALONE_WASM src/*.c tests/main.c -o tests.wasm</code></td>
+<td><code>-O1</code> or higher leaves fewer mutants, since the compiler merges or removes code</td>
+</tr>
+<tr>
+<td>C++</td>
+<td>the same with <code>em++</code></td>
+<td>With exceptions, add <code>-fwasm-exceptions -sWASM_LEGACY_EXCEPTIONS=0</code>. The older form of WebAssembly exceptions does not run</td>
+</tr>
+<tr>
+<td>Go</td>
+<td>Not possible</td>
+<td>Go's compiler writes no line information into a <code>.wasm</code> file. <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/README.md">Mutate the source</a> instead. TinyGo is untested</td>
+</tr>
+<tr>
+<td>C# (Blazor)</td>
+<td>Not useful</td>
+<td>See <a href="#blazor-webassembly">below</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A glob takes the newest build of each module, since cargo keeps older ones beside it. In <code>mutate.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;project&quot;</span>: <span class="text">&quot;.&quot;</span>,
+  <span class="text">&quot;wasm&quot;</span>: [<span class="text">&quot;target/wasm32-wasip1/**/*.wasm&quot;</span>]
+}</code></pre></div>
+<p>A module that was built in another folder, for example in a container, needs relative paths in its debug information: add
+<code>-ffile-prefix-map=$PWD=.</code> to the compiler's options.</p>
+<h2 id="the-mutants">The mutants<a class="anchor" href="#the-mutants" aria-label="Link to this section">#</a></h2>
+<p>There are 26 mutators, all with ids that start with <code>wasm.</code>; <code>dotnet mutate list-mutators --language wasm</code> and
+<a href="mutators.html#webassembly">mutators.md</a> list them. They change arithmetic, bitwise operators, comparisons, <code>!</code>, <code>-</code>, booleans and numbers, and
+remove calls of functions that return nothing.</p>
+<p>A compiler adds many instructions that nobody wrote: address arithmetic, bounds checks, code of the standard library. Mutants there would
+only be noise. So an instruction becomes a mutant only when</p>
+<ul>
+<li>it comes from a file of the project, and not from a test, and</li>
+<li>the source has a matching operator at that place, such as a <code>&lt;</code> for a &quot;less than&quot; instruction.</li>
+</ul>
+<p>In the Rust Bank sample that leaves 1,414 of 33,561 instructions. Copies of the same code (generics, inlined functions, a second test
+module) are one mutant, which changes all of them.</p>
+<p>What the compiler removed cannot be mutated, and what it rewrote may be missing. The <a href="mutators.html#rust">Rust mutators</a> find more in the same
+source: they also replace function bodies and match arms.</p>
+<h2 id="verdicts">Verdicts<a class="anchor" href="#verdicts" aria-label="Link to this section">#</a></h2>
+<p>Every test runs in an instance of its own, so nothing a mutant does can reach another test. An endless loop stops at the
+<a href="loop-detection.html">hit limit</a>, and a test that waits forever stops at the time limit. When a mutant makes one test endless and another one
+fail, it is killed, whatever the order.</p>
+<p>A verdict is kept for the next run while the module is the same file. After any change to it, all mutants run again.</p>
+<h2 id="speed">Speed<a class="anchor" href="#speed" aria-label="Link to this section">#</a></h2>
+<p>Measured on 4 cores (Linux) with the <a href="samples.html">samples</a>, without the time to build the module:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th style="text-align: right;">Mutants tested</th>
+<th style="text-align: right;">Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rust Calculator, debug build</td>
+<td style="text-align: right;">174</td>
+<td style="text-align: right;">2.5 s</td>
+</tr>
+<tr>
+<td>Rust Bank, debug build</td>
+<td style="text-align: right;">698</td>
+<td style="text-align: right;">29 s</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The sample's module builds in 1.7 s for the Calculator. The Rust Bank takes <a href="benchmarks.html#the-two-samples-in-every-language">77 s</a> when mutated in its source, but that is not the same set
+of mutants, so the two times do not compare one to one.</p>
+<h2 id="blazor-webassembly">Blazor WebAssembly<a class="anchor" href="#blazor-webassembly" aria-label="Link to this section">#</a></h2>
+<p>C# in a Blazor WebAssembly app is not WebAssembly code:</p>
+<ul>
+<li>In a normal publish, the <code>.wasm</code> file of an assembly is a wrapper around its IL, which an interpreter runs. It has almost no code to
+mutate.</li>
+<li>With AOT, all C# is compiled into <code>dotnet.native.wasm</code>, but without information that leads back to a C# line, and one publish of a small
+app takes minutes.</li>
+</ul>
+<p>Mutate the C# instead: the <a href="blazor.html">Blazor mutators</a> with bUnit tests cover the components, and <code>--il</code> covers the IL. Tests can also run inside WebAssembly: see <a href="platforms.html#tests-that-run-inside-webassembly">platforms.md</a>.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/wasm.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="assembly.html"><span>Previous</span>Assembly</a><a rel="next" href="llvm.html"><span>Next</span>LLVM IR</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-a-module-needs">What a module needs</a></li>
+<li class="level-2"><a href="#the-mutants">The mutants</a></li>
+<li class="level-2"><a href="#verdicts">Verdicts</a></li>
+<li class="level-2"><a href="#speed">Speed</a></li>
+<li class="level-2"><a href="#blazor-webassembly">Blazor WebAssembly</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

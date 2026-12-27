@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>C and C++ · mutate.net</title>
+<meta name="description" content="Experimental. C and C++ support is new in preview 8. It was tried on the samples and small projects, mostly with GCC, on Linux only. Check surprising results …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/c-and-cpp.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="C and C++ · mutate.net">
+<meta property="og:description" content="Experimental. C and C++ support is new in preview 8. It was tried on the samples and small projects, mostly with GCC, on Linux only. Check surprising results …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/c-and-cpp.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html" aria-current="page">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="c-and-c">C and C++</h1>
+<p><strong>Experimental.</strong> C and C++ support is new in preview 8. It was tried on the <a href="samples.html">samples</a> and small projects, mostly with GCC,
+on Linux only. Check surprising results, and please <a href="https://github.com/rafsanulhasan/mutate.net/issues">report them</a>.</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> CMakeLists.txt     <span class="comment"># or the folder</span></code></pre></div>
+<h2 id="what-it-needs">What it needs<a class="anchor" href="#what-it-needs" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CMake</td>
+<td>3.15 or later: <code>MUTATE_CMAKE</code>, else <code>cmake</code> on the PATH. The <code>ctest</code> beside it lists the tests</td>
+</tr>
+<tr>
+<td>Compiler</td>
+<td>The one CMake finds for the project. C++14 or later needs GCC 9 or Clang 9 or later</td>
+</tr>
+<tr>
+<td>Tests</td>
+<td>Any test program that CTest knows (<code>enable_testing()</code> and <code>add_test</code>, or <code>gtest_discover_tests</code>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>--property Name=Value</code> sets a CMake variable, like <code>-DName=Value</code>. It can be repeated:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> . <span class="word">--property</span> CMAKE_CXX_COMPILER=clang++ <span class="word">--property</span> BUILD_TESTING=ON</code></pre></div>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>The folder with the <code>CMakeLists.txt</code> is copied, and the engine writes every mutant into the copy, behind a switch.</li>
+<li>The project's own compiler builds the copy once, as a <code>Debug</code> build (change it with <code>--property CMAKE_BUILD_TYPE=...</code>), with Ninja when it is on the PATH. A mutant that does not compile is left out and shown as a compile error. The build folder
+stays in the output folder, so the next run builds only what changed.</li>
+<li>Every test runs once to record which mutants it reaches.</li>
+<li>Each mutant runs in new processes, with only the tests that reach it, until one fails. So no mutant can harm the run of another one, and
+a crash counts as a kill.</li>
+</ol>
+<p>A GoogleTest program is split into its tests, and those that reach a mutant share one process when they also pass together without a mutant.
+Any other program is one test, and passes as CTest decides: by its exit code, <code>WILL_FAIL</code>, <code>PASS_REGULAR_EXPRESSION</code>,
+<code>FAIL_REGULAR_EXPRESSION</code> or <code>SKIP_RETURN_CODE</code>.</p>
+<p>Endless loops stop at the <a href="loop-detection.html">hit limit</a>.</p>
+<h2 id="choosing-tests">Choosing tests<a class="anchor" href="#choosing-tests" aria-label="Link to this section">#</a></h2>
+<p>A test's CTest labels are its <code>Category</code>:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> . <span class="word">--test-filter</span> <span class="text">&quot;Category!=integration&quot;</span></code></pre></div>
+<h2 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h2>
+<p>51, listed in <a href="mutators.html#c-and-c">mutators.md</a> and by <code>dotnet mutate list-mutators --language cpp</code> (or <code>c</code>).</p>
+<h2 id="speed">Speed<a class="anchor" href="#speed" aria-label="Link to this section">#</a></h2>
+<p>On the <a href="benchmarks.html#the-two-samples-in-every-language">samples</a>, 4 vCPUs, next to Mull 0.40.0, which makes about half as many mutants or fewer:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th style="text-align: right;">mutate.net</th>
+<th style="text-align: right;">Mull</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calculator, C</td>
+<td style="text-align: right;">2.2 s</td>
+<td style="text-align: right;">1.4 s</td>
+</tr>
+<tr>
+<td>Calculator, C++</td>
+<td style="text-align: right;">30.4 s</td>
+<td style="text-align: right;">16.7 s</td>
+</tr>
+<tr>
+<td>Bank, C</td>
+<td style="text-align: right;">54.7 s</td>
+<td style="text-align: right;">13 min 39 s</td>
+</tr>
+<tr>
+<td>Bank, C++</td>
+<td style="text-align: right;">4 min 53 s</td>
+<td style="text-align: right;">8 min 38 s</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Measured on 2026-12-27 with preview8, code coverage included. That compiles the project a second time: on another container it added 7 s to a first run
+of the C++ Calculator (18.3 s without it) and 0.1 s in C. <code>--no-code-coverage</code> leaves it out. Only mutate.net's Calculator times are medians of 3 runs; the
+others are single runs.</p>
+<h2 id="known-limits">Known limits<a class="anchor" href="#known-limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Only CMake with CTest. Make, Meson, Bazel and Visual Studio projects are not supported here. For those, <a href="llvm.html"><code>--llvm</code></a> (with clang)
+and <a href="native.html"><code>--native</code></a> mutate what their own build makes.</li>
+<li>Files outside the folder of the <code>CMakeLists.txt</code> (<code>../shared</code>) are not copied, so a project that needs them does not build.</li>
+<li>Not mutated: tests, examples and benchmarks, by the names of their folders and files, code of others (<code>third_party</code>, <code>external</code>, <code>extern</code>, <code>vendor</code>, <code>_deps</code>),
+and files that end in <code>.inl</code>, <code>.ipp</code> or <code>.tpp</code>. <code>--mutate</code> does not bring them back.</li>
+<li>The initial values of global variables are not mutated, nor <code>static</code> ones inside functions in C.</li>
+<li><code>mutate-disable-next-line</code> comments are not read in C and C++ files. Use <code>--exclude-mutator</code> or <code>--mutate</code>.</li>
+<li>The body of a macro is not mutated. A <code>constexpr</code> function that the compiler evaluates gets no active mutant there, so such mutants can survive
+although a <code>static_assert</code> would notice the change.</li>
+<li>CTest fixtures (<code>FIXTURES_SETUP</code>), <code>DEPENDS</code>, <code>RUN_SERIAL</code>, <code>RESOURCE_LOCK</code>, <code>TIMEOUT</code> and <code>SKIP_REGULAR_EXPRESSION</code> are ignored: every test has to
+work on its own, and next to others.</li>
+<li>The errors of MSVC are read, but that was never tried. Not tried on Windows or macOS.</li>
+<li>The <a href="code-coverage.html">code coverage</a> in the report needs GCC or Clang, and a second build of the project the first time.</li>
+<li>Assembly files in the project are mutated too: see <a href="assembly.html">assembly.md</a>.</li>
+<li>To test compiled C or C++ for the web, see <a href="wasm.html">wasm.md</a>.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/c-and-cpp.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="java.html"><span>Previous</span>Java</a><a rel="next" href="php.html"><span>Next</span>PHP</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-it-needs">What it needs</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#choosing-tests">Choosing tests</a></li>
+<li class="level-2"><a href="#mutators">Mutators</a></li>
+<li class="level-2"><a href="#speed">Speed</a></li>
+<li class="level-2"><a href="#known-limits">Known limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

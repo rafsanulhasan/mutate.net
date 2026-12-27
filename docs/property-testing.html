@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FsCheck and CsCheck · mutate.net</title>
+<meta name="description" content="Property-based tests state a law (a deposit&#39;s rate never passes its cap, a reader gets back what the writer wrote) and check it against many generated inputs …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/property-testing.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FsCheck and CsCheck · mutate.net">
+<meta property="og:description" content="Property-based tests state a law (a deposit&#39;s rate never passes its cap, a reader gets back what the writer wrote) and check it against many generated inputs …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/property-testing.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html" aria-current="page">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="fscheck-and-cscheck-tests-c">FsCheck and CsCheck tests (C#)</h1>
+<p>Property-based tests state a law (a deposit's rate never passes its cap, a reader gets back what the writer wrote) and check it against many
+generated inputs. They need two things from a mutation testing tool that ordinary tests don't: inputs that are the
+same in every run, or a mutant is killed today and survives tomorrow, and mutants that break the kind of law each test
+states. mutate.net does both, with nothing to configure:</p>
+<div class="code"><pre tabindex="0"><code>CsCheck tests found: added the property.* mutators for algebra, equality, metamorphic, parallel, performance,
+regression, specification, stateful (--exclude-mutator property.* turns them off).</code></pre></div>
+<p>mutate.net's own tests use CsCheck, for example
+<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/tests/Mutate.Core.Tests/Properties/SchedulingProperties.cs">SchedulingProperties.cs</a>, and the F# versions of the two samples use FsCheck
+(<a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Calculator/fsharp/Calculator.PropertyTests">Calculator</a>, <a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/fsharp/tests/Bank.PropertyTests">Bank</a>). The kinds of tests
+that none of them has are checked on <code>tests/fixtures/PropertyBased</code>, a small library in mutate.net's test suite.</p>
+<h2 id="the-same-inputs-in-every-run">The same inputs in every run<a class="anchor" href="#the-same-inputs-in-every-run" aria-label="Link to this section">#</a></h2>
+<p>FsCheck and CsCheck seed themselves from the clock, and neither has a setting that fixes this from outside (CsCheck's
+<code>CsCheck_Seed</code> fixes only the first iteration). mutate.net rewrites the copy of <code>FsCheck.dll</code> or <code>CsCheck.dll</code> in its
+sandbox so that every test starts from a fixed seed. Your build output and the NuGet cache are not touched.</p>
+<ul>
+<li><code>--property-seed &lt;n&gt;</code> (<code>&quot;propertySeed&quot;: 7</code>) picks another seed (default 0). A mutant that survives with one seed may
+be killed with another: that says the test needs more iterations, or a generator that reaches the case more often.</li>
+<li><code>--property-seed random</code> (<code>&quot;propertySeed&quot;: &quot;random&quot;</code>) leaves the inputs random, as in <code>dotnet test</code>.</li>
+<li>A seed that a test sets itself (FsCheck's <code>Replay</code>, CsCheck's <code>seed:</code>) still applies.</li>
+<li>CsCheck's samplers and <code>Faster</code> run on one thread, because which thread takes an iteration decides its input. The
+threads that <code>SampleParallel</code> runs operations on stay.</li>
+<li>The seed is part of each test's fingerprint, so changing it does not reuse cached verdicts of another seed.</li>
+<li>Checked with CsCheck 2.14, 3.2, 4.0 and 5.0 and FsCheck 2.16, 3.3 and 3.6, on xUnit v2 and v3, NUnit and MSTest. A
+version whose code mutate.net does not recognize keeps its random inputs, and the run says so.</li>
+</ul>
+<h2 id="mutators-for-each-kind-of-test">Mutators for each kind of test<a class="anchor" href="#mutators-for-each-kind-of-test" aria-label="Link to this section">#</a></h2>
+<p>The 17 <code>property.*</code> mutators change the code under test, never the tests or generators. No profile or mutation level
+turns them on. The kinds of tests found in the test projects' sources do:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind of test</th>
+<th>Found by</th>
+<th>Turns on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Any FsCheck or CsCheck test</td>
+<td>the library's name in the test project</td>
+<td><code>property.algebra.*</code></td>
+</tr>
+<tr>
+<td>Model-based, stateful</td>
+<td><code>SampleModelBased</code>, <code>SampleParallel</code>; FsCheck's <code>Machine</code>, <code>ICommandGenerator</code></td>
+<td><code>property.stateful.*</code></td>
+</tr>
+<tr>
+<td>Metamorphic</td>
+<td><code>SampleMetamorphic</code>, or &quot;metamorphic&quot; in a test's name</td>
+<td><code>property.metamorphic.*</code></td>
+</tr>
+<tr>
+<td>Specification, state machine</td>
+<td><code>Spec.From</code>, <code>SampleModelBased</code>; FsCheck's <code>Machine</code>, <code>ICommandGenerator</code></td>
+<td><code>property.specification.*</code></td>
+</tr>
+<tr>
+<td>Parallel, linearizability</td>
+<td><code>SampleParallel</code>, <code>SampleConcurrent</code>; <code>Parallel.For</code>, <code>Task.Run</code>, <code>new Thread</code> in an FsCheck or CsCheck project</td>
+<td><code>property.parallel.*</code></td>
+</tr>
+<tr>
+<td>Equality</td>
+<td><code>Equality</code>, <code>Equals(...)</code>, <code>GetHashCode</code>, <code>IEqualityComparer</code></td>
+<td><code>property.equality.*</code></td>
+</tr>
+<tr>
+<td>Regression</td>
+<td><code>Check.Hash</code></td>
+<td><code>property.regression.*</code></td>
+</tr>
+<tr>
+<td>Performance</td>
+<td><code>Faster</code>, <code>FasterAsync</code></td>
+<td><code>property.performance.*</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>property.algebra.swap-arguments</code></td>
+<td><code>f(a, b)</code> → <code>f(b, a)</code>, for two arguments of one type</td>
+</tr>
+<tr>
+<td><code>property.algebra.swap-operands</code></td>
+<td><code>a - b</code> → <code>b - a</code> (also <code>/</code>, <code>%</code> and string <code>+</code>)</td>
+</tr>
+<tr>
+<td><code>property.algebra.reverse-compare</code></td>
+<td><code>a.CompareTo(b)</code> → <code>b.CompareTo(a)</code></td>
+</tr>
+<tr>
+<td><code>property.stateful.other-end</code></td>
+<td>add or remove at the other end of a list: <code>Add(x)</code> ↔ <code>Insert(0, x)</code>, <code>RemoveAt(0)</code> → <code>RemoveAt(Count - 1)</code>, <code>AddFirst</code> ↔ <code>AddLast</code></td>
+</tr>
+<tr>
+<td><code>property.stateful.keep-first-value</code></td>
+<td><code>d[key] = value</code> → <code>d.TryAdd(key, value)</code>: a second write to a key is lost</td>
+</tr>
+<tr>
+<td><code>property.metamorphic.swap-statements</code></td>
+<td>swaps two neighbouring statements that use the same state</td>
+</tr>
+<tr>
+<td><code>property.specification.wrong-state</code></td>
+<td><code>State.A</code> → <code>State.B</code> where a state is assigned, returned or passed on (enums of the project, not <code>[Flags]</code>)</td>
+</tr>
+<tr>
+<td><code>property.parallel.remove-lock</code></td>
+<td><code>lock (x) { ... }</code> → <code>{ ... }</code>, for a section that changes something</td>
+</tr>
+<tr>
+<td><code>property.parallel.interlocked-to-plain</code></td>
+<td><code>Interlocked.Increment(ref x)</code>, <code>Add</code>, <code>Exchange</code>, ... → a plain read, then a write</td>
+</tr>
+<tr>
+<td><code>property.parallel.check-then-act</code></td>
+<td><code>ConcurrentDictionary</code>'s <code>GetOrAdd</code>, <code>AddOrUpdate</code> and <code>TryAdd</code> → a lookup, then a write</td>
+</tr>
+<tr>
+<td><code>property.equality.identity-hash</code></td>
+<td><code>GetHashCode</code> returns the object's identity hash, so equal values get different hash codes</td>
+</tr>
+<tr>
+<td><code>property.equality.reference-equals</code></td>
+<td><code>Equals</code> compares references instead of values</td>
+</tr>
+<tr>
+<td><code>property.equality.ignore-member</code></td>
+<td><code>Equals</code> ignores one of the members it compares</td>
+</tr>
+<tr>
+<td><code>property.regression.remove-rounding</code></td>
+<td><code>Math.Round(x, n)</code> → <code>x</code></td>
+</tr>
+<tr>
+<td><code>property.regression.midpoint-rounding</code></td>
+<td><code>MidpointRounding.ToEven</code> ↔ <code>AwayFromZero</code></td>
+</tr>
+<tr>
+<td><code>property.regression.single-precision</code></td>
+<td>a returned <code>double</code> is rounded to a <code>float</code></td>
+</tr>
+<tr>
+<td><code>property.performance.slow-down</code></td>
+<td>a method with a loop takes ten times as long and does the same work</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><code>--exclude-mutator property.*</code> (or <code>property.parallel.*</code>, ...) turns them off; <code>--include-mutator property.*</code> turns
+them on for any project. <code>--mutation-level Basic</code> does not get them unless they are included by name.</li>
+<li><code>list-mutators</code> shows <code>tests</code> where other mutators show a profile and level.</li>
+<li>F# projects get fixed inputs too, but not these mutators.</li>
+</ul>
+<h3 id="parallel-mutants-do-not-depend-on-luck">Parallel mutants do not depend on luck<a class="anchor" href="#parallel-mutants-do-not-depend-on-luck" aria-label="Link to this section">#</a></h3>
+<p>Taking a lock away gives code that fails only when two threads meet within a few nanoseconds. The <code>property.parallel.*</code>
+mutants hold that moment open until a second thread arrives (20 ms at most for the first 20 passes of a run, 0.2 ms
+after that, and not at all after 2,000), and a section whose lock is gone fails as soon as two threads are in it. So a
+kill means that the tests do run the code on several threads at once, and a survivor that they don't.</p>
+<h2 id="reading-the-survivors">Reading the survivors<a class="anchor" href="#reading-the-survivors" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Metamorphic, parallel and algebraic tests compare the code with itself.</strong> A change that is wrong in the same way
+on both sides survives: an emptied method still gives the same result in parallel as one call after the other. Add a test against a model or an expected value.</li>
+<li><strong>A performance test kills <code>slow-down</code> only for the method it calls the faster one.</strong> The mutant of the slow side
+survives, as it should.</li>
+<li><strong>Most other mutants in timed code are not <code>Faster</code>'s business.</strong> It stops when it is sure of the time, not after a
+number of inputs, so it can miss a wrong result that few inputs show, and not in the same way every time. Check
+results in an ordinary property next to it.</li>
+</ul>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>A <code>Faster</code> test with a small margin can fail while coverage is recorded</strong>, since both sides then carry the cost of
+mutant switches and the one with more of them slows more. The run stops and names the test: leave it out with
+<code>--test-filter &quot;Name!~Performance&quot;</code>, or widen its margin.</li>
+<li><strong>The time limit of a mutant</strong> is 30 s plus 1.5 times its tests' time, instead of 5 s, when the tests use threads of
+their own or measure time: with a test host on every core they take several times as long as alone. <code>--timeout-ms</code>
+sets it. Endless loops still stop at the hit limit.</li>
+<li><strong>A mutant that loops forever in one test and fails another</strong> can be <code>Killed</code> in one run and <code>HitLimit</code> or <code>Timeout</code> in the next,
+depending on which test came first. Only the kill counts in the score, so the score can move a little.</li>
+<li><strong>Detection reads text</strong>, not the compiled tests: names in strings and comments (F# <code>(* *)</code> ones
+aside) don't count, and neither does a helper library that wraps FsCheck without naming it in the test project (use
+<code>--include-mutator</code>).</li>
+<li>CsCheck's causal profiling is a measuring tool, not a test, and gets no mutators.</li>
+</ul>
+<h2 id="cost">Cost<a class="anchor" href="#cost" aria-label="Link to this section">#</a></h2>
+<p>On <code>tests/fixtures/PropertyBased</code> (4 cores, medians of 5 runs), the 17 mutators add 28 mutants and 4 s to the CsCheck project (15.3 s
+to 19.3 s), and 22 mutants and about 1 s to the FsCheck project (9.1 s to 9.9 s). Finding the tests reads the test
+projects' sources once; rewriting a library happens once per test project. The numbers, next to Stryker.NET's, are in
+<a href="benchmarks.html#fscheck-and-cscheck-tests">benchmarks.md</a>, and what fixed inputs change in
+<a href="performance.html#fscheck-and-cscheck-tests">performance.md</a>.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/property-testing.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="playwright.html"><span>Previous</span>Playwright tests (C#)</a><a rel="next" href="architecture-tests.html"><span>Next</span>Architecture tests</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#the-same-inputs-in-every-run">The same inputs in every run</a></li>
+<li class="level-2"><a href="#mutators-for-each-kind-of-test">Mutators for each kind of test</a></li>
+<li class="level-3"><a href="#parallel-mutants-do-not-depend-on-luck">Parallel mutants do not depend on luck</a></li>
+<li class="level-2"><a href="#reading-the-survivors">Reading the survivors</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+<li class="level-2"><a href="#cost">Cost</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Code coverage · mutate.net</title>
+<meta name="description" content="Every report shows the line, branch and method coverage of the project next to its mutation score, new in 1.0.0-preview8. It works for all languages that …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/code-coverage.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Code coverage · mutate.net">
+<meta property="og:description" content="Every report shows the line, branch and method coverage of the project next to its mutation score, new in 1.0.0-preview8. It works for all languages that …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/code-coverage.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details open><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html" aria-current="page">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="code-coverage-next-to-the-mutation-score">Code coverage next to the mutation score</h1>
+<p>Every report shows the line, branch and method coverage of the project next to its mutation score, new in 1.0.0-preview8. It
+works for all languages that mutate.net mutates in their source code. The figures are those the language's usual coverage tool gives for the
+same tests, such as <a href="https://github.com/coverlet-coverage/coverlet">Coverlet</a> for C#. Where a language's tools cannot tell a figure, the report says so.</p>
+<div class="code"><pre tabindex="0"><code>Mutants   556: Killed 86.7% (482) &#183; Survived 4.0% (22) &#183; No coverage 9.4% (52)
+...
+Code coverage: lines 91.3% (390/427) &#183; branches 92.9% (234/252) &#183; methods 76.8% (43/56)</code></pre></div>
+<p>Coverage says which code the tests run. The mutation score says which code they check. High coverage with a low score means tests
+that run the code without looking at the result.</p>
+<h2 id="what-each-language-has">What each language has<a class="anchor" href="#what-each-language-has" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Lines</th>
+<th>Branches</th>
+<th>Methods</th>
+<th>Measured with</th>
+<th>What you need</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C#, F#</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Counters in a copy of the assembly, counted as Coverlet does</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>JavaScript, TypeScript</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Counters in the code while it loads, placed as Istanbul does</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td><code>sys.monitoring</code>, counted as coverage.py does</td>
+<td>Python 3.12 or later</td>
+</tr>
+<tr>
+<td>Java</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>JaCoCo 0.8.16</td>
+<td>Nothing: Maven or Gradle fetches it once, as it does the project's packages</td>
+</tr>
+<tr>
+<td>C, C++ with GCC</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>GCC's own counters and <code>gcov</code></td>
+<td><code>gcov</code>, which comes with GCC</td>
+</tr>
+<tr>
+<td>C, C++ with Clang</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Clang's own counters and <code>llvm-cov</code></td>
+<td><code>llvm-cov</code> and Clang's profile library (<code>libclang-rt-dev</code> on Debian and Ubuntu)</td>
+</tr>
+<tr>
+<td>PHP with Xdebug</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>PHPUnit's own coverage</td>
+<td>Xdebug 3 or later</td>
+</tr>
+<tr>
+<td>PHP with PCOV</td>
+<td>Yes</td>
+<td>No</td>
+<td>Yes</td>
+<td>PHPUnit's own coverage</td>
+<td>PCOV</td>
+</tr>
+<tr>
+<td>Go</td>
+<td>Yes</td>
+<td>No: Go counts statements only</td>
+<td>Yes</td>
+<td><code>go test -cover</code></td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>Rust</td>
+<td>Yes</td>
+<td>No: stable Rust does not count them</td>
+<td>Yes</td>
+<td>The compiler's own counters, as cargo-llvm-cov does</td>
+<td><code>rustup component add llvm-tools</code></td>
+</tr>
+<tr>
+<td>C, C++ with Visual C++</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>The compiler has no such counters</td>
+<td></td>
+</tr>
+<tr>
+<td>Assembly, and compiled code (<code>--wasm</code>, <code>--native</code>, <code>--llvm</code>)</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A report never guesses: without what it needs, a run ends as usual, and the line <code>Code coverage</code> says <code>not measured</code> and why.</p>
+<h2 id="what-is-counted-in-c-and-f">What is counted in C# and F#<a class="anchor" href="#what-is-counted-in-c-and-f" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Figure</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lines</td>
+<td>Lines with code that ran at least once. Blank lines, comments and declarations do not count.</td>
+</tr>
+<tr>
+<td>Branches</td>
+<td>The ways each condition can go: two for an <code>if</code>, <code>?:</code>, <code>??</code> or <code>&amp;&amp;</code>, one for each <code>case</code>. A branch is covered when the code it leads to ran.</td>
+</tr>
+<tr>
+<td>Methods</td>
+<td>Methods, property accessors, constructors, lambdas and local functions with a line of their own, of which some line ran.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Left out, as in Coverlet:</p>
+<ul>
+<li>code marked <code>[ExcludeFromCodeCoverage]</code>: an assembly, a class, a method, a property or an event, with the lambdas and local functions in it;</li>
+<li>generated files under <code>obj</code>, sources that come out of a NuGet package, and files that are not on the disk;</li>
+<li>jumps the compiler adds on its own, for <code>await</code>, <code>yield</code>, <code>using</code> and lambdas.</li>
+</ul>
+<h2 id="what-is-counted-in-the-other-languages">What is counted in the other languages<a class="anchor" href="#what-is-counted-in-the-other-languages" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Files.</strong> The files that mutate.net can mutate, so tests are not among them. <code>--mutate</code> narrows them. C# and F# report every file of the project.</li>
+<li><strong>Lines</strong> are lines on which a statement begins (JavaScript, TypeScript, Python, Go) or that have machine code or bytecode (Java, C, C++, Rust, PHP).</li>
+<li><strong>Branches</strong> are the ways a condition can go. In JavaScript and TypeScript each operand of <code>&amp;&amp;</code>, <code>||</code> and <code>??</code> is a branch and so is a default value, as
+in Istanbul. In Python a branch is one of the two ways of an <code>if</code>, <code>elif</code>, <code>while</code>, <code>for</code> or <code>case</code>, as in coverage.py. In PHP it is a stretch of code without a jump in it, as in
+Xdebug and PHPUnit.</li>
+<li><strong>Methods</strong> are functions and methods of which some line ran. PHPUnit counts a method only when all its lines ran, so its own figure can be lower.</li>
+<li><strong>C++:</strong> GCC sees two ways on after each call that can throw an exception. mutate.net leaves them out. Templates count once, whatever number of types
+they are used with. With Clang, a function in a header that is never called counts as not covered; GCC does not see it.</li>
+<li><strong>PHP with Xdebug:</strong> branches are known only for files that some test loads. The report says how many files that leaves out.</li>
+<li><strong>Rust:</strong> code under <code>#[cfg(test)]</code> is not counted.</li>
+<li><strong>Comments that leave code out</strong> work in JavaScript and TypeScript (<code>istanbul ignore</code>, <code>c8 ignore</code>, <code>v8 ignore</code>), Python
+(<code># pragma: no cover</code>) and PHP (<code>@codeCoverageIgnore</code>). <code>GCOV_EXCL_LINE</code>, which lcov and gcovr read in C and C++, has no effect.</li>
+</ul>
+<h2 id="how-it-is-measured">How it is measured<a class="anchor" href="#how-it-is-measured" aria-label="Link to this section">#</a></h2>
+<p>In every language the tests run once more, over the original code. The next paragraph is about C# and F#; the others are <a href="#the-other-languages">below</a>.</p>
+<p>The tests run once more over the original code, with counters placed in a copy of the built assembly. This happens in a test process
+and a folder of its own, while mutate.net places the mutants, so it takes little time: see
+<a href="performance.html#code-coverage-in-the-reports">performance.md</a>. Your build output is not changed and no package is needed.</p>
+<p>The same tests run as for the mutants: <code>--test-filter</code>, <code>--runsettings</code> and the test projects of the run apply. With a filter, code that only
+other tests reach is not covered. In a run with several test projects, a line is covered when any of them runs it. A failing
+test does not matter here; what it ran still counts.</p>
+<p>Turn it off with <code>--no-code-coverage</code> or <code>&quot;codeCoverage&quot;: false</code> in <code>mutate.json</code>, for all languages or for
+<a href="configuration.html">one of them</a>.</p>
+<h3 id="the-other-languages">The other languages<a class="anchor" href="#the-other-languages" aria-label="Link to this section">#</a></h3>
+<p>The measurement works on a copy of the project (JavaScript and TypeScript: with counters added in memory or in a copy, as the test runner needs it) and
+runs next to the rest of the run:</p>
+<ul>
+<li>JavaScript, TypeScript, Python, Go, Rust and PHP start right away, while the mutants are placed. Rust compiles the project a second time, with
+counters.</li>
+<li>Java starts when the project is built. It uses the project's own classes, so nothing is compiled again.</li>
+<li>C and C++ start when CMake has configured the project. The project is compiled a second time, with counters, on half of the processor cores.</li>
+<li>Rust, C and C++ keep that second build in the output folder, so the next run compiles only what changed.</li>
+</ul>
+<p><code>--test-filter</code> applies in Java, C, C++ and PHP, the languages that have it. With a filter, PHP runs the tests twice: first to learn their names.</p>
+<h2 id="where-it-shows">Where it shows<a class="anchor" href="#where-it-shows" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Report</th>
+<th>What it has</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Console</td>
+<td>The line <code>Code coverage</code> under the score</td>
+</tr>
+<tr>
+<td><code>html</code>, dashboard</td>
+<td>The three figures at the top; a table of every file with its figures and the lines not covered; in the source, a red bar at lines no test runs and an amber one at lines with a branch that did not run</td>
+</tr>
+<tr>
+<td><code>json</code></td>
+<td><code>coverage</code> on the report and on each project, with <code>files</code>, <code>uncoveredLines</code> and <code>partlyCoveredLines</code></td>
+</tr>
+<tr>
+<td><code>markdown</code>, <code>github</code></td>
+<td>A table of the three figures</td>
+</tr>
+<tr>
+<td><code>toon</code></td>
+<td><code>codeCoverage</code> on the report and each project, and <code>coverageGaps</code> with the lines to cover</td>
+</tr>
+<tr>
+<td><code>pdf</code></td>
+<td>The figures in the summary and for each project</td>
+</tr>
+<tr>
+<td><code>--format json</code></td>
+<td><code>codeCoverage</code> with the three percentages</td>
+</tr>
+<tr>
+<td><code>stryker</code></td>
+<td>Nothing: Stryker's report schema has no place for it</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The thresholds and the exit code look at the mutation score only.</p>
+<h2 id="where-there-are-no-figures">Where there are no figures<a class="anchor" href="#where-there-are-no-figures" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>What a language's tools cannot tell</strong>, or a tool that is missing: see <a href="#what-each-language-has">the table</a>.</li>
+<li><strong>Browser tests in JavaScript</strong> that run through something else than Karma: not measured.</li>
+<li><strong>.NET tests that run in WebAssembly</strong> (browser test projects): not measured.</li>
+<li><strong>An assembly without debug symbols</strong>, or with code that is not .NET code (C++/CLI): not measured.</li>
+<li><strong>A test process that crashes or hangs</strong> during the extra run: not measured. The mutants are tested all the same.</li>
+</ul>
+<p>The report says <code>not measured</code> and why.</p>
+<h2 id="next-to-coverlet">Next to Coverlet<a class="anchor" href="#next-to-coverlet" aria-label="Link to this section">#</a></h2>
+<p>Checked with coverlet.console 10.1.1 on the samples, the same build and tests, on Linux, on 25 Dec 2026. Covered / total:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th style="text-align: right;">Lines, both</th>
+<th style="text-align: right;">Branches, mutate.net</th>
+<th style="text-align: right;">Branches, Coverlet</th>
+<th style="text-align: right;">Methods, mutate.net</th>
+<th style="text-align: right;">Methods, Coverlet</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calculator (C#)</td>
+<td style="text-align: right;">390/427</td>
+<td style="text-align: right;">234/252</td>
+<td style="text-align: right;">233/252</td>
+<td style="text-align: right;">43/56</td>
+<td style="text-align: right;">43/56</td>
+</tr>
+<tr>
+<td>Calculator (F#)</td>
+<td style="text-align: right;">204/236</td>
+<td style="text-align: right;">214/237</td>
+<td style="text-align: right;">214/237</td>
+<td style="text-align: right;">54/67</td>
+<td style="text-align: right;">54/71</td>
+</tr>
+<tr>
+<td>Bank.Application</td>
+<td style="text-align: right;">858/2592</td>
+<td style="text-align: right;">344/934</td>
+<td style="text-align: right;">344/958</td>
+<td style="text-align: right;">120/363</td>
+<td style="text-align: right;">120/363</td>
+</tr>
+<tr>
+<td>Bank.Domain (VSTest)</td>
+<td style="text-align: right;">361/464</td>
+<td style="text-align: right;">210/338</td>
+<td style="text-align: right;">209/338</td>
+<td style="text-align: right;">97/124</td>
+<td style="text-align: right;">97/124</td>
+</tr>
+<tr>
+<td>Bank.Api</td>
+<td style="text-align: right;">80/97</td>
+<td style="text-align: right;">14/20</td>
+<td style="text-align: right;">14/20</td>
+<td style="text-align: right;">9/10</td>
+<td style="text-align: right;">9/13</td>
+</tr>
+<tr>
+<td>Bank.Infrastructure</td>
+<td style="text-align: right;">70/86</td>
+<td style="text-align: right;">17/22</td>
+<td style="text-align: right;">17/22</td>
+<td style="text-align: right;">25/33</td>
+<td style="text-align: right;">25/33</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The lines are the same. The differences in the rest:</p>
+<ul>
+<li>Coverlet counts two jumps that the compiler makes for each <code>await foreach</code>. mutate.net leaves them out.</li>
+<li>Coverlet counts lambdas and closures without a line of their own as methods. mutate.net does not.</li>
+<li>One branch in the Calculator and one in Bank.Domain are covered here and not in Coverlet. Why was not found out.</li>
+</ul>
+<h2 id="next-to-the-tools-of-the-other-languages">Next to the tools of the other languages<a class="anchor" href="#next-to-the-tools-of-the-other-languages" aria-label="Link to this section">#</a></h2>
+<p>Checked on the Calculator and Bank samples and on the test projects of mutate.net, on Linux, on 25 Dec 2026:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Compared with</th>
+<th>Lines</th>
+<th>Branches</th>
+<th>Methods</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python</td>
+<td>coverage.py, on Python 3.12, 3.13 and 3.14</td>
+<td>Same (377/379; Bank 3444/3538)</td>
+<td>Same (148/148; Bank 741/814)</td>
+<td>Not compared</td>
+</tr>
+<tr>
+<td>JavaScript, TypeScript</td>
+<td>istanbul-lib-instrument, over 828 files</td>
+<td>802 files the same in all three; 26 differ by a few, most of them in functions that are values of class fields and in default values without a name</td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>C</td>
+<td>gcovr</td>
+<td>Same (490/495)</td>
+<td>Same (323/336)</td>
+<td>Same (69/69)</td>
+</tr>
+<tr>
+<td>C++ (GCC)</td>
+<td>gcovr</td>
+<td>Same (360/360)</td>
+<td>311/336; gcovr, which keeps one half of each exception branch, 407/432</td>
+<td>Same (61/61)</td>
+</tr>
+<tr>
+<td>PHP (Xdebug)</td>
+<td>PHPUnit's own report</td>
+<td>Same (251/251)</td>
+<td>Same (299/301)</td>
+<td>53/53; PHPUnit 51/53, since it wants all lines of a method</td>
+</tr>
+<tr>
+<td>Java</td>
+<td>The figures are JaCoCo's</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+<tr>
+<td>Go, Rust</td>
+<td>The figures are those of <code>go test -cover</code> and <code>llvm-cov</code>, by line</td>
+<td></td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/code-coverage.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="reports.html"><span>Previous</span>Report formats</a><a rel="next" href="suggested-tests.html"><span>Next</span>Suggested tests</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-each-language-has">What each language has</a></li>
+<li class="level-2"><a href="#what-is-counted-in-c-and-f">What is counted in C# and F#</a></li>
+<li class="level-2"><a href="#what-is-counted-in-the-other-languages">What is counted in the other languages</a></li>
+<li class="level-2"><a href="#how-it-is-measured">How it is measured</a></li>
+<li class="level-3"><a href="#the-other-languages">The other languages</a></li>
+<li class="level-2"><a href="#where-it-shows">Where it shows</a></li>
+<li class="level-2"><a href="#where-there-are-no-figures">Where there are no figures</a></li>
+<li class="level-2"><a href="#next-to-coverlet">Next to Coverlet</a></li>
+<li class="level-2"><a href="#next-to-the-tools-of-the-other-languages">Next to the tools of the other languages</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

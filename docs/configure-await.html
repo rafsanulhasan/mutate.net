@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConfigureAwait · mutate.net</title>
+<meta name="description" content="A test can kill a ConfigureAwait change, on every run. This page shows how, with tests that were checked by changing the code by hand as well as with …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/configure-await.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ConfigureAwait · mutate.net">
+<meta property="og:description" content="A test can kill a ConfigureAwait change, on every run. This page shows how, with tests that were checked by changing the code by hand as well as with …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/configure-await.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html" aria-current="page">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="killing-configureawait-mutants">Killing ConfigureAwait mutants</h1>
+<p>A test can kill a <code>ConfigureAwait</code> change, on every run. This page shows how, with tests that were checked by changing the code
+by hand as well as with mutate.net. The mutants are on by default and count in the score.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Mutant</th>
+<th>Changes</th>
+<th>Killed by a test that</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>async.configure-await-capture</code></td>
+<td><code>ConfigureAwait(false)</code>: the code after the await needs the caller's context</td>
+<td>calls the method on a <code>SynchronizationContext</code> and checks that nothing is sent to it</td>
+</tr>
+<tr>
+<td><code>async.configure-await-release</code></td>
+<td><code>ConfigureAwait(true)</code>: the code after the await leaves the caller's context</td>
+<td>calls the method on a <code>SynchronizationContext</code> and checks that the code after the await runs there</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="what-the-test-needs">What the test needs<a class="anchor" href="#what-the-test-needs" aria-label="Link to this section">#</a></h2>
+<ol>
+<li><strong>A context.</strong> Without a <code>SynchronizationContext</code>, <code>true</code> and <code>false</code> do the same. The test sets one of its own for the call.</li>
+<li><strong>A task that is still running at the await.</strong> After a task that is already done, the code goes on at once and the flag does nothing. A
+<code>TaskCompletionSource</code> that the test completes after the call settles this without delays, so there is no race.</li>
+<li><strong>One waiting await at a time.</strong> After the first await with <code>ConfigureAwait(false)</code> that has to wait, the code is no longer on the
+context, so later awaits in the method have nothing to return to. Give each await a case in which the earlier ones are done.</li>
+</ol>
+<h2 id="countingcontext">CountingContext<a class="anchor" href="#countingcontext" aria-label="Link to this section">#</a></h2>
+<p>The tests below call the code on a <code>CountingContext</code>, a <code>SynchronizationContext</code> that counts the work sent back to it. It comes from the
+package <code>MutateNet.Testing</code>, which has no dependencies and works with any test framework:</p>
+<div class="code"><pre tabindex="0"><code>dotnet add package MutateNet.Testing <span class="word">--prerelease</span></code></pre></div>
+<p>If you would rather not add a package, copy the class into your tests:
+<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/src/Mutate.Testing/CountingContext.cs">CountingContext.cs</a> is one file. The Bank sample has a shorter version in its test.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Call(method)</code></td>
+<td>Runs a method on the context, puts the previous context back and returns what the method returns</td>
+</tr>
+<tr>
+<td><code>Posts</code></td>
+<td>How many times work was sent to the context</td>
+</tr>
+<tr>
+<td><code>IsCurrent</code></td>
+<td>Whether the running code is on the context</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>It runs the work on the thread pool, so a test cannot deadlock on it. Check <code>Posts</code> rather than blocking a single-threaded context: a mutant that
+deadlocks a test ends as a timeout, which is not a kill.</p>
+<h2 id="configureawaitfalse"><code>ConfigureAwait(false)</code><a class="anchor" href="#configureawaitfalse" aria-label="Link to this section">#</a></h2>
+<p><code>StatementService.BuildAsync</code> in the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/samples/Bank/csharp/src/Bank.Application/Statements/StatementService.cs">Bank sample</a> has two awaits:</p>
+<div class="code"><pre tabindex="0"><code>Account? account = <span class="word">await</span> accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(<span class="word">false</span>);
+...
+IReadOnlyList&lt;LedgerEntry&gt; entries = <span class="word">await</span> ledger.ForAccountAsync(accountId, cancellationToken).ConfigureAwait(<span class="word">false</span>);</code></pre></div>
+<p>This xUnit v3 test kills the change of either one. <code>WaitingStores</code> returns the tasks of two <code>TaskCompletionSource</code>s; the whole file is
+<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/samples/Bank/csharp/tests/Bank.Application.UnitTests/Statements/StatementServiceContextTests.cs">StatementServiceContextTests.cs</a>.</p>
+<div class="code"><pre tabindex="0"><code>[Theory]
+[InlineData(<span class="word">true</span>)]
+[InlineData(<span class="word">false</span>)]
+<span class="word">public</span> <span class="word">async</span> Task Building_a_statement_does_not_need_the_callers_context(bool waitsForTheAccount)
+{
+    <span class="word">var</span> account = <span class="word">new</span> Account(Guid.NewGuid(), Guid.NewGuid(), <span class="text">&quot;CUR&quot;</span>, <span class="text">&quot;EUR&quot;</span>, <span class="word">new</span> DateOnly(2026, 1, 1));
+    <span class="word">var</span> stores = <span class="word">new</span> WaitingStores();
+    <span class="word">var</span> context = <span class="word">new</span> CountingContext();
+    <span class="word">if</span> (!waitsForTheAccount)
+    {
+        stores.Account.SetResult(account);
+    }
+
+    Task&lt;Result&lt;Statement&gt;&gt; building = context.Call(() =&gt; <span class="word">new</span> StatementService(stores, stores).BuildAsync(account.Id, 2026, 6, TestContext.Current.CancellationToken));
+    Assert.False(building.IsCompleted);
+    stores.Account.TrySetResult(account);
+    stores.Entries.SetResult([]);
+
+    Assert.True((<span class="word">await</span> building).IsSuccess);
+    Assert.Equal(0, context.Posts);
+}</code></pre></div>
+<h2 id="configureawaittrue"><code>ConfigureAwait(true)</code><a class="anchor" href="#configureawaittrue" aria-label="Link to this section">#</a></h2>
+<p>Code that touches a user interface has to come back to its context. Neither the samples nor mutate.net itself has such a call, so there is no
+real example here. The test works the other way round: call the method with <code>ui.Call(...)</code>, let what it calls after the await store
+<code>ui.IsCurrent</code>, end the awaited task, and check that the stored value is <code>true</code>.</p>
+<h2 id="the-evidence">The evidence<a class="anchor" href="#the-evidence" aria-label="Link to this section">#</a></h2>
+<p>Measured on 2026-12-24 on the C# Bank, .NET 10, xUnit v3. First with edits made by hand, without mutate.net:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Test</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Original</td>
+<td>Both cases of the <code>StatementService</code> test</td>
+<td>pass, 20 of 20 runs</td>
+</tr>
+<tr>
+<td>Every <code>ConfigureAwait(false)</code> in <code>Bank.Application</code> changed to <code>true</code> (197), or removed</td>
+<td>The same</td>
+<td>both cases fail (<code>Expected: 0, Actual: 1</code>), 20 of 20 runs with <code>true</code>, and in the one run with them removed</td>
+</tr>
+<tr>
+<td>A class written for the check, with <code>ConfigureAwait(true)</code> changed to <code>false</code></td>
+<td>A test as described above</td>
+<td>fails, 20 of 20 runs; passes 20 of 20 on the original</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With mutate.net, after the <code>async.configure-await-capture</code> mutant became stricter (below):</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Tests</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>All unit and integration tests of <code>Bank.Application</code>, two runs</td>
+<td>Of the 197 <code>ConfigureAwait</code> mutants, 2 are killed and 195 survive, the same ones in both runs. The 2 are the calls in <code>StatementService</code>, which only the test above checks.</td>
+</tr>
+<tr>
+<td>The class written for the check and a service like the one above, with tests that only await them</td>
+<td>both mutants survive</td>
+</tr>
+<tr>
+<td>The same with the two <code>CountingContext</code> tests, from the packed <code>MutateNet.Testing</code></td>
+<td>both mutants are killed</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>This matches the change by hand: with all 197 calls changed to <code>true</code>, the 199 integration tests still pass, and so do the unit tests other than the
+<code>StatementService</code> one.</p>
+<h2 id="what-a-kill-tells-you">What a kill tells you<a class="anchor" href="#what-a-kill-tells-you" aria-label="Link to this section">#</a></h2>
+<p>A killed <code>ConfigureAwait</code> mutant means that a test notices where the code after the await runs. Reaching the await is not enough: without a
+context both mutants await as the original does and survive.</p>
+<p>Up to preview7, <code>async.configure-await-capture</code> failed at the await, so any test that awaited the call killed it. Expect more survivors, and a lower
+score, after an update: <code>Bank.Application</code> goes from 86.4% to 80.8%. Verdicts that an older version stored for this mutator are not
+reused.</p>
+<p>With a context, mutate.net's mutants send the task's outcome through it every time, also when the task is already done. That keeps the verdict the same
+on every run. A test by hand still needs a task that waits, as above.</p>
+<p>Is it worth a test for every call? For a library that desktop or classic ASP.NET apps call, a missing <code>ConfigureAwait(false)</code> can deadlock them, so
+yes for its public methods. ASP.NET Core and console apps have no <code>SynchronizationContext</code>; there, leaving the mutants out is reasonable.</p>
+<p>To leave the mutants out, use <code>--exclude-mutator async.configure-await-capture --exclude-mutator async.configure-await-release</code>, or <code>&quot;excludeMutators&quot;</code> in <code>mutate.json</code>.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/configure-await.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="parallel-tasks.html"><span>Previous</span>Parallel tasks</a><a rel="next" href="configuration.html"><span>Next</span>Settings files</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-the-test-needs">What the test needs</a></li>
+<li class="level-2"><a href="#countingcontext">CountingContext</a></li>
+<li class="level-2"><a href="#configureawaitfalse">ConfigureAwait(false)</a></li>
+<li class="level-2"><a href="#configureawaittrue">ConfigureAwait(true)</a></li>
+<li class="level-2"><a href="#the-evidence">The evidence</a></li>
+<li class="level-2"><a href="#what-a-kill-tells-you">What a kill tells you</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

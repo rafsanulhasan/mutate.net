@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Razor Pages and MVC views · mutate.net</title>
+<meta name="description" content="mutate.net mutates .cshtml files, both their C# and their markup, and the handlers of Razor Pages. There is nothing to configure: point it at the web project …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/razor-pages.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Razor Pages and MVC views · mutate.net">
+<meta property="og:description" content="mutate.net mutates .cshtml files, both their C# and their markup, and the handlers of Razor Pages. There is nothing to configure: point it at the web project …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/razor-pages.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html" aria-current="page">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="razor-pages-and-mvc-views">Razor Pages and MVC views</h1>
+<p>mutate.net mutates <code>.cshtml</code> files, both their C# and their markup, and the handlers of Razor Pages. There is nothing to
+configure: point it at the web project (or the Razor class library) that holds the pages.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet mutate <span class="word">--project</span> src/Bank.BackOffice <span class="word">-t</span> tests/Bank.BackOffice.Tests</code></pre></div>
+<p>The tests that see these mutants ask a page over HTTP and look at the answer, usually with <code>WebApplicationFactory&lt;Program&gt;</code>. Unit tests of a
+page model reach the mutants in its handlers. .NET 10 and .NET 11 give the same mutants and verdicts on the pages that were tried.</p>
+<h2 id="what-is-mutated">What is mutated<a class="anchor" href="#what-is-mutated" aria-label="Link to this section">#</a></h2>
+<p><strong>The C# in <code>.cshtml</code> files</strong> gets every C# mutator: <code>@{ }</code> and <code>@functions</code> blocks, the conditions and bodies of <code>@if</code>, <code>@foreach</code> and
+<code>@switch</code>, output expressions and attribute values. Page models (<code>.cshtml.cs</code>) were mutated before and still are.</p>
+<p><strong>The markup and the page handlers</strong> get the <code>razorpages.*</code> mutators below. They change what the page shows, where its links and forms go, and
+how a handler answers.</p>
+<p>Mutants are reported at their line and column in the <code>.cshtml</code> file. File globs match that file too:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--mutate</span> <span class="text">&#39;**/*.cshtml&#39;</span>
+dotnet mutate <span class="word">--mutate</span> <span class="text">&#39;!Pages/Shared/**/*.cshtml&#39;</span></code></pre></div>
+<p>A <code>mutate.json</code> with <code>&quot;mutate&quot;: [&quot;**/*.cs&quot;]</code> leaves the <code>.cshtml</code> files out; add <code>&quot;**/*.cshtml&quot;</code> to mutate them.
+<code>dotnet mutate init</code> writes both when the project has <code>.cshtml</code> files.</p>
+<h2 id="the-mutators">The mutators<a class="anchor" href="#the-mutators" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Profile</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>razorpages.remove-output</code></td>
+<td>default</td>
+<td>Does not render <code>@expression</code>.</td>
+</tr>
+<tr>
+<td><code>razorpages.encode-raw</code></td>
+<td>default</td>
+<td><code>@Html.Raw(x)</code> → <code>@x</code>, so the HTML in it shows as text.</td>
+</tr>
+<tr>
+<td><code>razorpages.remove-attribute</code></td>
+<td>default</td>
+<td>Removes an attribute whose value has C# in it (<code>class=&quot;@(account.Balance &lt; 0m ? &quot;overdrawn&quot; : null)&quot;</code>).</td>
+</tr>
+<tr>
+<td><code>razorpages.remove-partial</code></td>
+<td>default</td>
+<td>Does not render <code>&lt;partial&gt;</code>, a view component or <code>@await Html.PartialAsync(...)</code>.</td>
+</tr>
+<tr>
+<td><code>razorpages.remove-section</code></td>
+<td>default</td>
+<td>Does not define a <code>@section</code>.</td>
+</tr>
+<tr>
+<td><code>razorpages.skip-tag-helper</code></td>
+<td>default</td>
+<td>Renders the element without its tag helpers: a link without <code>href</code>, a form without its action and antiforgery token, an input without name and value.</td>
+</tr>
+<tr>
+<td><code>razorpages.remove-tag-helper-attribute</code></td>
+<td>default</td>
+<td>Does not set one attribute of a tag helper (<code>asp-route-id=&quot;@Model.Id&quot;</code>). An element with only one gets <code>skip-tag-helper</code> alone.</td>
+</tr>
+<tr>
+<td><code>razorpages.skip-redirect</code></td>
+<td>default</td>
+<td><code>RedirectToPage(&quot;Index&quot;)</code> → <code>Page()</code>: no redirect after a post. Also <code>Redirect</code>, <code>LocalRedirect</code> and the other <code>RedirectTo...</code> methods.</td>
+</tr>
+<tr>
+<td><code>razorpages.redirect-instead-of-page</code></td>
+<td>default</td>
+<td><code>Page()</code> → <code>RedirectToPage()</code>: what was typed, and the validation errors, are lost.</td>
+</tr>
+<tr>
+<td><code>razorpages.page-instead-of-error</code></td>
+<td>default</td>
+<td><code>NotFound()</code>, <code>Forbid()</code>, <code>BadRequest()</code>, <code>Challenge()</code>, <code>Unauthorized()</code> and <code>StatusCode(...)</code> → <code>Page()</code>.</td>
+</tr>
+<tr>
+<td><code>razorpages.remove-route-values</code></td>
+<td>default</td>
+<td><code>RedirectToPage(&quot;Edit&quot;, new { id })</code> → <code>RedirectToPage(&quot;Edit&quot;)</code>.</td>
+</tr>
+<tr>
+<td><code>razorpages.remove-text</code></td>
+<td>strong</td>
+<td>Removes static text.</td>
+</tr>
+<tr>
+<td><code>razorpages.remove-static-attribute</code></td>
+<td>strong</td>
+<td>Removes a plain HTML attribute (<code>role=&quot;status&quot;</code>).</td>
+</tr>
+<tr>
+<td><code>razorpages.skip-encoding</code></td>
+<td>strong</td>
+<td><code>@x</code> → <code>@Html.Raw(x)</code>. A test kills it when it shows a value with <code>&lt;</code> or <code>&amp;</code> in it, as a test against script injection does.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The strong ones are opt-in, because few tests check every label and class. <code>--mutator-profile strong</code> turns them on with the other strong
+mutators, <code>--include-mutator razorpages.skip-encoding</code> one at a time, and <code>--exclude-mutator razorpages.*</code> turns all of them off.</p>
+<p>The views of MVC controllers get the markup mutators too. The four handler mutators are for page models only.</p>
+<h2 id="leaving-code-out">Leaving code out<a class="anchor" href="#leaving-code-out" aria-label="Link to this section">#</a></h2>
+<p>In C#, use the usual comment. In markup, use a Razor comment on the line above:</p>
+<div class="code"><pre tabindex="0"><code>@* mutate-disable-next-line razorpages.remove-output -- shown <span class="word">for</span> debugging only *@
+&lt;small&gt;@Model.TraceId&lt;/small&gt;</code></pre></div>
+<h2 id="the-banks-back-office">The Bank's back office<a class="anchor" href="#the-banks-back-office" aria-label="Link to this section">#</a></h2>
+<p><code>samples/Bank/csharp/src/Bank.BackOffice</code> is a small Razor Pages module of the Bank: a customer list with a search, a page per customer and a form
+to register one, at <code>/backoffice/customers</code>. Its 7 tests ask the pages over HTTP. One run with the default profile (the code of preview8,
+.NET SDK 11.0.101, tests on .NET 10) gave 132 mutants: 89 killed, 40 survived, 3 not covered, and no timeouts or compile errors. 53 of
+them are <code>razorpages.*</code>: 32 killed, 20 survived, 1 not covered.</p>
+<p>The tests are few on purpose, so the survivors show what such a report tells you: nothing checks that a label belongs to its input, that an
+overdrawn account is marked, or that the menu's links work.</p>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<p>Razor compiles a <code>.cshtml</code> file to C# with a source generator, and marks the code it copied from the file with <code>#line</code>. mutate.net places its
+mutants in that generated C#, in the same single build as all others. Static text and attribute names have no <code>#line</code>, so they are looked up in the
+<code>.cshtml</code> file; markup that cannot be found is not mutated rather than reported at the wrong place.</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Pages have to be compiled in the build, which is the default. Pages compiled at run time
+(<code>AddRazorRuntimeCompilation</code>) are not supported.</li>
+<li><code>_ViewImports.cshtml</code> has nothing to mutate. <code>@RenderBody()</code> and <code>@RenderSection()</code> are left alone, because a layout without them throws on every page.</li>
+<li><code>asp-for</code> is not removed on its own: the tag helper throws without it. <code>skip-tag-helper</code> covers it.</li>
+<li>Attributes such as <code>[BindProperty]</code>, <code>[Authorize]</code> and <code>[ValidateAntiForgeryToken]</code> cannot be switched at run time, so they are not mutated.</li>
+<li>The mutators for what only a browser notices (<code>playwright.page.*</code>) are for <code>.razor</code> files. <code>playwright.server.*</code> works on the C# of a Razor Pages project.</li>
+<li>Some mutants change nothing: ASP.NET Core fills a missing route value from the current address, so on <code>/customers/{id}</code> a form or redirect
+back to the same page works without <code>asp-route-id</code> or <code>new { id }</code>.</li>
+<li>All the markup of a page is one method, so an edit to it tests all of that page's markup mutants again.</li>
+<li>Tested with Razor Pages and tests over HTTP. Views of MVC controllers compile to the same code, but no MVC sample was mutated.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/razor-pages.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="blazor.html"><span>Previous</span>Blazor and bUnit</a><a rel="next" href="playwright.html"><span>Next</span>Playwright tests (C#)</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-is-mutated">What is mutated</a></li>
+<li class="level-2"><a href="#the-mutators">The mutators</a></li>
+<li class="level-2"><a href="#leaving-code-out">Leaving code out</a></li>
+<li class="level-2"><a href="#the-banks-back-office">The Bank&#39;s back office</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

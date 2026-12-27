@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redux, Fluxor and stores · mutate.net</title>
+<meta name="description" content="A store keeps an application&#39;s state in one place. Actions go in, reducers make the next state from the last one, and effects do the work around it, such as …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/stores.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Redux, Fluxor and stores · mutate.net">
+<meta property="og:description" content="A store keeps an application&#39;s state in one place. Actions go in, reducers make the next state from the last one, and effects do the work around it, such as …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/stores.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html" aria-current="page">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="redux-fluxor-and-other-stores">Redux, Fluxor and other stores</h1>
+<p>A store keeps an application's state in one place. Actions go in, <em>reducers</em> make the next state from the last one, and <em>effects</em> do
+the work around it, such as calling a server. The <code>store.*</code> mutators (new in preview8) break those rules in ways
+the ordinary mutators do not: an action that does nothing, a member that keeps its old value, a state that is changed instead
+of copied, a selector that forgets what it worked out.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Libraries</th>
+<th style="text-align: right;">Mutators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#c-fluxor">C#</a></td>
+<td>Fluxor</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td><a href="#f-fluxor-and-elmish">F#</a></td>
+<td>Fluxor, Elmish</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td><a href="#javascript-and-typescript">JavaScript and TypeScript</a></td>
+<td>Redux, Redux Toolkit, Reselect, React's <code>useReducer</code>, NgRx, redux-observable, redux-saga</td>
+<td style="text-align: right;">13</td>
+</tr>
+<tr>
+<td><a href="#rust-yew-and-yewdux">Rust</a></td>
+<td>Yew's <code>Reducible</code>, Yewdux</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><a href="#go-bubble-tea">Go</a></td>
+<td>Bubble Tea, versions 1 and 2</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>There is nothing to configure. The mutators look at types and imports, and do nothing in code without such a library.
+The same change has the same id in every language. <code>--exclude-mutator store.*</code> turns them all off, and <code>--exclude-mutator store.reducer.*</code>
+one part. The samples have a store in each of these languages: see <a href="#try-it">Try it</a>.</p>
+<h2 id="what-a-survivor-means">What a survivor means<a class="anchor" href="#what-a-survivor-means" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>A survivor means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>store.reducer.ignore-action</code></td>
+<td>no test looks at the state after this action</td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-update</code></td>
+<td>no test looks at this member after the action</td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-state-spread</code></td>
+<td>no test checks that the rest of the state stays</td>
+</tr>
+<tr>
+<td><code>store.reducer.mutate-state</code></td>
+<td>no test checks that the old state is left alone. Components that compare the old and the new state would not draw again</td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-case</code>, <code>store.reducer.drop-slice</code></td>
+<td>no test sends the action, or reads that part of the store</td>
+</tr>
+<tr>
+<td><code>store.effect.*</code></td>
+<td>no test sees what the effect does</td>
+</tr>
+<tr>
+<td><code>store.dispatch.skip</code>, <code>store.dispatch.twice</code></td>
+<td>no test checks that the action is sent, or that it is sent one time only</td>
+</tr>
+<tr>
+<td><code>store.middleware.*</code></td>
+<td>no test sends an action that the middleware should stop, or one that it should let through</td>
+</tr>
+<tr>
+<td><code>store.selector.no-memo</code></td>
+<td>no test checks that the same state gives the same object</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="c-fluxor">C# (Fluxor)<a class="anchor" href="#c-fluxor" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>store.reducer.ignore-action</code></td>
+<td>what a reducer returns → the state it was given</td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-update</code></td>
+<td><code>state with { Count = 1, Name = n }</code> → the same without one of the members</td>
+</tr>
+<tr>
+<td><code>store.dispatch.skip</code></td>
+<td><code>() =&gt; dispatcher.Dispatch(action)</code> → <code>() =&gt; { }</code>. The statement <code>dispatcher.Dispatch(action);</code> is removed by <code>statement.remove-void-call</code></td>
+</tr>
+<tr>
+<td><code>store.dispatch.twice</code></td>
+<td><code>dispatcher.Dispatch(action);</code> two times. In the <a href="mutator-profiles.html"><code>strong</code> profile</a></td>
+</tr>
+<tr>
+<td><code>store.effect.ignore-action</code></td>
+<td>an effect that is one expression → <code>Task.CompletedTask</code>. A block is emptied by the ordinary mutators</td>
+</tr>
+<tr>
+<td><code>store.middleware.allow-action</code>, <code>store.middleware.block-action</code></td>
+<td>what <code>MayDispatchAction</code> returns → <code>true</code>, <code>false</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Reducers are methods with <code>[ReducerMethod]</code>, <code>Reducer&lt;TState, TAction&gt;.Reduce</code> and <code>On&lt;TAction&gt;</code> handlers; effects are methods with
+<code>[EffectMethod]</code> and <code>Effect&lt;TAction&gt;.HandleAsync</code>. In a reducer, <code>with.remove</code> leaves its place to <code>store.reducer.ignore-action</code>,
+which is the same change and runs by default.</p>
+<p>A reducer is a plain function, so a test without a store kills most of its mutants. Compare the whole state, not one member:</p>
+<div class="code"><pre tabindex="0"><code>[Fact]
+<span class="word">public</span> <span class="word">void</span> A_failure_is_shown() =&gt;
+    Assert.Equal(s_state <span class="word">with</span> { Error = <span class="text">&quot;no&quot;</span>, IsBusy = <span class="word">false</span> }, Reducers.Failed(s_state, <span class="word">new</span> FailedAction(<span class="text">&quot;no&quot;</span>)));</code></pre></div>
+<p><code>s_state</code> needs a value in every member that differs from the one the reducer sets. From a new state, <code>IsBusy = false</code> changes nothing,
+and its mutant survives.</p>
+<h2 id="f-fluxor-and-elmish">F# (Fluxor and Elmish)<a class="anchor" href="#f-fluxor-and-elmish" aria-label="Link to this section">#</a></h2>
+<p>The mutators of C# but <code>store.dispatch.skip</code>, and one for Elmish:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>store.effect.drop-command</code></td>
+<td><code>model, Cmd.ofMsg Load</code> → <code>model, Cmd.none</code>, for any command</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>In Elmish the reducer is the <code>update</code> function, <code>Msg -&gt; Model -&gt; Model * Cmd&lt;Msg&gt;</code> or, for <code>Program.mkSimple</code>, <code>Msg -&gt; Model -&gt; Model</code>: <code>store.reducer.ignore-action</code> and
+<code>store.reducer.drop-update</code> change the model it returns, and leave its command.</p>
+<h2 id="javascript-and-typescript">JavaScript and TypeScript<a class="anchor" href="#javascript-and-typescript" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>store.reducer.ignore-action</code></td>
+<td>what a reducer returns → <code>state</code></td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-update</code></td>
+<td><code>{ ...state, a: 1, b: 2 }</code> → <code>{ ...state, b: 2 }</code></td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-state-spread</code></td>
+<td><code>{ ...state, a: 1 }</code> → <code>{ a: 1 }</code>, <code>[...state.items, item]</code> → <code>[item]</code></td>
+</tr>
+<tr>
+<td><code>store.reducer.mutate-state</code></td>
+<td><code>{ ...state, a: 1 }</code> → <code>Object.assign(state, { a: 1 })</code>, <code>[...state, x]</code> → <code>(state.push(x), state)</code>. Not in files that use Redux Toolkit or Immer, where the state is a draft that may be changed</td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-case</code></td>
+<td>remove <code>addCase</code>, <code>addMatcher</code>, <code>addAsyncThunk</code> or <code>addDefaultCase</code>; <code>on(a, b, reducer)</code> → <code>on(b, reducer)</code> in NgRx</td>
+</tr>
+<tr>
+<td><code>store.reducer.drop-slice</code></td>
+<td>remove a reducer from <code>combineReducers</code>, <code>configureStore</code>, <code>provideStore</code> or <code>StoreModule.forRoot</code></td>
+</tr>
+<tr>
+<td><code>store.entity.other-operation</code></td>
+<td>entity adapters: <code>addOne</code> ↔ <code>upsertOne</code>, <code>addMany</code> ↔ <code>upsertMany</code>, <code>setOne</code> → <code>addOne</code>, <code>setMany</code> → <code>addMany</code>, <code>setAll</code> → <code>setMany</code></td>
+</tr>
+<tr>
+<td><code>store.effect.ignore-action</code></td>
+<td><code>ofType(a, b)</code> → <code>ofType(b)</code>, in NgRx and redux-observable</td>
+</tr>
+<tr>
+<td><code>store.effect.skip</code></td>
+<td>redux-saga: <code>yield put(action)</code>, <code>yield call(f)</code>, <code>yield takeEvery(...)</code>, ... → <code>yield undefined</code></td>
+</tr>
+<tr>
+<td><code>store.effect.reject-to-fulfill</code></td>
+<td>in a thunk, <code>rejectWithValue(error)</code> → <code>error</code>: the failure arrives as a success</td>
+</tr>
+<tr>
+<td><code>store.dispatch.drop-unwrap</code></td>
+<td><code>dispatch(thunk()).unwrap()</code> → <code>dispatch(thunk())</code>: a failure is no longer thrown</td>
+</tr>
+<tr>
+<td><code>store.middleware.block-action</code></td>
+<td><code>return next(action)</code> → <code>return undefined</code></td>
+</tr>
+<tr>
+<td><code>store.selector.no-memo</code></td>
+<td>a <code>createSelector</code> that builds an object or array builds a new one on every call</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A plain reducer is any function of two parameters whose second is named <code>action</code>, or takes <code>type</code> out of it: <code>(state, action) =&gt; ...</code>. Every
+other mutator needs an <code>import</code> from the library. Both engines (Rust and Babel) find the same mutants.</p>
+<p>A frozen state kills <code>store.reducer.mutate-state</code>, and so does a look at the old state after the action:</p>
+<div class="code"><pre tabindex="0"><code><span class="word">const</span> before = Object.freeze({ digits: 3, grouped: <span class="word">false</span> });
+expect(displayReducer(before, { <span class="word">type</span>: <span class="text">&#39;display/digits&#39;</span>, digits: 5 })).toEqual({ digits: 5, grouped: <span class="word">false</span> });</code></pre></div>
+<p>Ask a selector two times to kill <code>store.selector.no-memo</code>:</p>
+<div class="code"><pre tabindex="0"><code><span class="word">const</span> list = selectHistory(store.getState());
+expect(selectHistory({ ...store.getState() })).toBe(list);</code></pre></div>
+<p>Redux Toolkit runs <code>extraReducers: (builder) =&gt; ...</code> one time, when the reducer is first used, whichever test does that. The mutants in it are
+<a href="static-mutants.html">static</a>: every test runs against each of them, and the store's code is loaded again for that run.</p>
+<h2 id="rust-yew-and-yewdux">Rust (Yew and Yewdux)<a class="anchor" href="#rust-yew-and-yewdux" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>store.reducer.ignore-action</code></td>
+<td><code>Reducible::reduce(self: Rc&lt;Self&gt;, action)</code> returns <code>self</code>; Yewdux's <code>Reducer::apply(self, state)</code> returns <code>state</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="go-bubble-tea">Go (Bubble Tea)<a class="anchor" href="#go-bubble-tea" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>store.reducer.ignore-action</code></td>
+<td>a <code>case</code> of a switch over the message returns <code>m, nil</code> at once</td>
+</tr>
+<tr>
+<td><code>store.effect.drop-command</code></td>
+<td>a returned <code>tea.Cmd</code> → <code>nil</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>They work in <code>Update</code> methods and in functions such as <code>func updateList(msg tea.Msg, m model) (tea.Model, tea.Cmd)</code>.</p>
+<h2 id="try-it">Try it<a class="anchor" href="#try-it" aria-label="Link to this section">#</a></h2>
+<p>The Calculator sample has its state in a store in five languages, next to the calculator itself:</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/csharp           <span class="comment"># or fsharp</span>
+dotnet mutate <span class="word">--project</span> Calculator.Store <span class="word">-t</span> Calculator.Store.Tests <span class="word">--mutator-profile</span> all
+cd samples/Calculator/typescript-store &amp;&amp; npm ci &amp;&amp; dotnet mutate
+cd samples/Calculator/go-terminal &amp;&amp; dotnet mutate
+cd samples/Calculator/rust-store &amp;&amp; dotnet mutate</code></pre></div>
+<p>One run of each on December 25, 2026, on Linux with 4 cores:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th>Library</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;"><code>store.*</code></th>
+<th style="text-align: right;">Of them killed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>csharp/Calculator.Store</code></td>
+<td>Fluxor 6.11.0</td>
+<td style="text-align: right;">52</td>
+<td style="text-align: right;">49</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">17</td>
+</tr>
+<tr>
+<td><code>fsharp/Calculator.Store</code></td>
+<td>Elmish 5.0.2</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">48</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">15</td>
+</tr>
+<tr>
+<td><code>typescript-store</code></td>
+<td>Redux Toolkit 2.17.0</td>
+<td style="text-align: right;">104</td>
+<td style="text-align: right;">99</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">27</td>
+</tr>
+<tr>
+<td><code>go-terminal</code></td>
+<td>Bubble Tea 1.3.11</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td><code>rust-store</code></td>
+<td>Yew 0.23, Yewdux 0.13</td>
+<td style="text-align: right;">11</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The two that survive show real gaps. No C# test counts the actions, so <code>store.dispatch.twice</code> survives on the error an effect
+reports. No Go test needs the space that a user types, because <code>2*3</code> is as good as <code>2 * 3</code>.</p>
+<p>Small projects outside the repository were run in the same way with Fluxor in F#, Redux with redux-saga, redux-observable and Reselect, and Bubble Tea 2.0.
+NgRx was tried only on source text: its mutants are found and placed, and no NgRx application was run.</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Removing <code>[ReducerMethod]</code>, <code>[EffectMethod]</code> or <code>[FeatureState]</code> is not a mutant. Fluxor reads attributes from the compiled assembly, so each such
+mutant would need an assembly of its own.</li>
+<li>JavaScript: libraries are recognized by <code>import</code>, not by <code>require</code>. Plain reducers are found in either.</li>
+<li>JavaScript: <code>{ ...state, n: 1 }</code> → <code>{ n: 1 }</code> changes nothing when <code>n</code> is the only member of the state. No test kills that mutant.</li>
+<li>TypeScript: some mutants have a type error, such as a state without its other members. Tests run them all the same; with
+<code>--ts-checker</code> they become compile errors, which do not count (<a href="typescript-checker.html">typescript-checker.md</a>).</li>
+<li>Zustand, Pinia, Vuex, MobX, TimeWarp.State and ReduxSimple have no mutators of their own. The ordinary mutators work in their code.</li>
+<li>Python, Java, PHP, C and C++ have none: no store library there has enough users.</li>
+<li>Stream operators around effects (<code>switchMap</code>, <code>mergeMap</code>, ...) are in a group of their own: <a href="reactive.html">reactive.md</a>.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/stores.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="architecture-tests.html"><span>Previous</span>Architecture tests</a><a rel="next" href="reactive.html"><span>Next</span>Rx and ReactiveUI</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-a-survivor-means">What a survivor means</a></li>
+<li class="level-2"><a href="#c-fluxor">C# (Fluxor)</a></li>
+<li class="level-2"><a href="#f-fluxor-and-elmish">F# (Fluxor and Elmish)</a></li>
+<li class="level-2"><a href="#javascript-and-typescript">JavaScript and TypeScript</a></li>
+<li class="level-2"><a href="#rust-yew-and-yewdux">Rust (Yew and Yewdux)</a></li>
+<li class="level-2"><a href="#go-bubble-tea">Go (Bubble Tea)</a></li>
+<li class="level-2"><a href="#try-it">Try it</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

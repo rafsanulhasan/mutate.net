@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parallel tasks · mutate.net</title>
+<meta name="description" content="C# and F# code that runs several tasks at once gets mutants that change how many of them run, how many are waited for, and what happens when one fails. This …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/parallel-tasks.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Parallel tasks · mutate.net">
+<meta property="og:description" content="C# and F# code that runs several tasks at once gets mutants that change how many of them run, how many are waited for, and what happens when one fails. This …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/parallel-tasks.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html" aria-current="page">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutants-of-parallel-tasks">Mutants of parallel tasks</h1>
+<p>C# and F# code that runs several tasks at once gets mutants that change how many of them run, how many are waited for, and what happens when
+one fails. This page says what each mutant does and which test kills it.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Mutant</th>
+<th>Changes</th>
+<th>Killed by a test that</th>
+<th>Profile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>async.whenall-to-whenany</code></td>
+<td><code>Task.WhenAll(tasks)</code>: goes on once one task is done</td>
+<td>checks the results or the effects of all tasks, or that a failure of one gets through</td>
+<td>default</td>
+</tr>
+<tr>
+<td><code>async.whenany-to-whenall</code></td>
+<td><code>Task.WhenAny(tasks)</code>: waits for all tasks, and gives the one that ended last</td>
+<td>has one task that does not end, or fails, or gives another result</td>
+<td>default</td>
+</tr>
+<tr>
+<td><code>parallel.first-item-only</code></td>
+<td><code>Parallel.ForEach</code> and <code>Parallel.ForEachAsync</code>: handle only the first item</td>
+<td>runs the loop over two items or more and checks all of them</td>
+<td>default</td>
+</tr>
+<tr>
+<td><code>parallel.ignore-failures</code></td>
+<td><code>Parallel.ForEachAsync</code>: its exceptions are lost, as when nobody awaits it</td>
+<td>has an item that fails and expects the exception</td>
+<td>default</td>
+</tr>
+<tr>
+<td><code>parallel.one-at-a-time</code></td>
+<td><code>Parallel.ForEach</code> and <code>Parallel.ForEachAsync</code>: <code>MaxDegreeOfParallelism = 1</code></td>
+<td>has two items that wait for each other</td>
+<td>strong</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>parallel.one-at-a-time</code> is in the strong profile, since most code gives the same result one item at a time, only later. Turn it on with
+<code>--mutator-profile strong</code> or <code>--include-mutator parallel.one-at-a-time</code>. <code>--exclude-mutator &quot;parallel.*&quot;</code> turns the loops' mutants off.</p>
+<h2 id="why-it-is-not-a-plain-swap">Why it is not a plain swap<a class="anchor" href="#why-it-is-not-a-plain-swap" aria-label="Link to this section">#</a></h2>
+<p><code>Task.WhenAll</code> and <code>Task.WhenAny</code> return different types, so swapping the names compiles only where the result is not used. And what the
+swapped call does depends on which tasks happen to be done, so the same mutant could be killed in one run and survive the next. The
+mutants call small helpers instead, which keep the type of the original:</p>
+<ul>
+<li><strong><code>WhenAll</code> → <code>WhenAny</code></strong> gives an array as long as the original's, with only the result of the task that ended first; the others have the
+default value (<code>0</code>, <code>null</code>), even when their tasks are done too. A failed task does not throw. With fewer than two tasks it does what the original does.</li>
+<li><strong><code>WhenAny</code> → <code>WhenAll</code></strong> throws when one of the tasks fails, as <code>WhenAll</code> does.</li>
+<li><strong><code>parallel.ignore-failures</code></strong> still waits for the loop, and a canceled loop still ends as canceled.</li>
+</ul>
+<p>After <code>WhenAll</code> → <code>WhenAny</code> the other tasks can still be running when the test ends. Such a mutant gets a test process of its own, so they cannot disturb
+the mutants after it.</p>
+<p>One thing is left to timing: tasks without a result that are running at the call and end moments after the first. Whether the test sees their
+effects is then a race, as it is in the changed code itself. A test that holds one task back, as below, settles it.</p>
+<h2 id="tests-that-kill-them">Tests that kill them<a class="anchor" href="#tests-that-kill-them" aria-label="Link to this section">#</a></h2>
+<p>The examples are from mutate.net's own code and tests. When several test projects run together, their coverage passes start side by side
+(shortened from <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/src/Mutate.Core/CompositeTestRunner.cs">CompositeTestRunner.cs</a>):</p>
+<div class="code"><pre tabindex="0"><code>CoverageResult[] results = <span class="word">await</span> Task.WhenAll(runners.Select(r =&gt; r.RunCoveragePassAsync(cancellationToken)));</code></pre></div>
+<p>A test that asks for the results of all of them kills <code>WhenAll</code> → <code>WhenAny</code>, which gives only one
+(<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/tests/Mutate.Core.Tests/CompositeTestRunnerTests.cs">CompositeTestRunnerTests.cs</a>):</p>
+<div class="code"><pre tabindex="0"><code><span class="word">await</span> <span class="word">using</span> ITestRunner composite = <span class="word">new</span> CompositeTestRunner([first, second]);
+
+CoverageResult coverage = <span class="word">await</span> composite.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+Assert.Equal([<span class="text">&quot;0|t&quot;</span>, <span class="text">&quot;1|t&quot;</span>], coverage.Tests.Select(t =&gt; t.TestId));</code></pre></div>
+<p>For <code>WhenAny</code> → <code>WhenAll</code>, one of the tasks must not end. <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/src/Mutate.Mtp/TestHost.cs">TestHost.cs</a> waits for the test run or its time
+limit, whichever comes first:</p>
+<div class="code"><pre tabindex="0"><code>finished = <span class="word">await</span> Task.WhenAny(run, failed, limit);</code></pre></div>
+<p>In this test the run never ends (<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/tests/Mutate.Mtp.Tests/TestHostTests.cs">TestHostTests.cs</a>, shortened):</p>
+<div class="code"><pre tabindex="0"><code>[Fact]
+<span class="word">public</span> <span class="word">async</span> Task A_run_that_stops_finishing_tests_is_a_timeout_after_the_extra_time()
+{
+    <span class="word">await</span> <span class="word">using</span> FakeHost host = NewHost(<span class="word">new</span> FakeTest(<span class="text">&quot;a&quot;</span>), <span class="word">new</span> FakeTest(<span class="text">&quot;b&quot;</span>));
+    host.AfterEachTest = h =&gt; h.State.Add(<span class="text">&quot;first&quot;</span>) ? Task.Delay(600, Token) : <span class="word">new</span> TaskCompletionSource().Task; <span class="comment">// nobody completes it</span>
+
+    <span class="word">await</span> Assert.ThrowsAsync&lt;HostTimeoutException&gt;(() =&gt;
+        host.RunAsync([<span class="text">&quot;a&quot;</span>, <span class="text">&quot;b&quot;</span>], stopAtFirstFailure: <span class="word">true</span>, TimeSpan.FromMilliseconds(1000), Token).WaitAsync(TimeSpan.FromSeconds(30), Token));
+
+    Assert.True(host.Killed);
+}</code></pre></div>
+<p><code>WaitAsync</code> matters: without it the mutant waits forever, and a run that ends in a timeout does not count as a kill. Keep the time limits in such a
+test short, because the mutant of <code>Task.WhenAny(work, Task.Delay(timeout))</code> waits for the whole delay.</p>
+<p>For a loop, check every item, let one fail, and let some wait for each other. mutate.net tests its mutants in a <code>Parallel.ForEachAsync</code>
+(<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/src/Mutate.Core/MutantScheduler.cs">MutantScheduler.cs</a>), and these two tests are in
+<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/tests/Mutate.Core.Tests/MutantSchedulerDetailTests.cs">MutantSchedulerDetailTests.cs</a> (the first is the second half of its test):</p>
+<div class="code"><pre tabindex="0"><code>[Fact]
+<span class="word">public</span> <span class="word">async</span> Task No_more_mutants_run_at_once_than_asked_and_as_many_as_asked()
+{
+    int arrived = 0;
+    <span class="word">var</span> met = <span class="word">new</span> TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    <span class="word">var</span> together = <span class="word">new</span> Runner(<span class="word">new</span> CoverageResult([T(<span class="text">&quot;a&quot;</span>, 1, 1, 2, 3)], []))
+    {
+        Run = <span class="word">async</span> _ =&gt;
+        {
+            <span class="word">if</span> (Interlocked.Increment(ref arrived) == 3)
+            {
+                met.SetResult();
+            }
+
+            <span class="word">await</span> met.Task.WaitAsync(TimeSpan.FromSeconds(20)); <span class="comment">// each of the three waits for the other two</span>
+            <span class="word">return</span> s_survived;
+        },
+    };
+    <span class="word">await</span> Run([M(1), M(2), M(3)], together, <span class="word">new</span> SchedulerOptions { Concurrency = 3 });
+    Assert.Equal(3, arrived);
+}
+
+[Fact]
+<span class="word">public</span> <span class="word">async</span> Task A_runner_that_breaks_ends_the_run()
+{
+    <span class="word">var</span> runner = <span class="word">new</span> Runner(<span class="word">new</span> CoverageResult([T(<span class="text">&quot;a&quot;</span>, 1, 1, 2)], [])) { Run = _ =&gt; <span class="word">throw</span> <span class="word">new</span> InvalidDataException(<span class="text">&quot;broken&quot;</span>) };
+
+    (<span class="word">await</span> Should.ThrowAsync&lt;InvalidDataException&gt;(() =&gt; Run([M(1), M(2)], runner, <span class="word">new</span> SchedulerOptions { Concurrency = 1 }))).Message.ShouldBe(<span class="text">&quot;broken&quot;</span>);
+}</code></pre></div>
+<h2 id="mutants-that-survive-for-a-good-reason">Mutants that survive for a good reason<a class="anchor" href="#mutants-that-survive-for-a-good-reason" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>await Task.WhenAll(a, b)</code> followed by <code>await a</code> and <code>await b</code> (or <code>a.Result</code>): the later lines wait for the tasks anyway, so <code>WhenAny</code> changes
+nothing but which exception comes first. Use the array <code>WhenAll</code> returns, or leave the mutant out with
+<code>// mutate-disable-next-line async.whenall-to-whenany</code> (C#).</li>
+<li>A list that never has more than one task or item in the tests: add a case with two.</li>
+</ul>
+<h2 id="what-is-left-alone">What is left alone<a class="anchor" href="#what-is-left-alone" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><code>Parallel.For</code>, <code>Parallel.ForAsync</code>, <code>Parallel.Invoke</code>, <code>Task.WaitAll</code> and <code>Task.WaitAny</code>.</li>
+<li>Calls with named arguments, and <code>Task.WhenAll(span)</code> with a span the code already has.</li>
+<li>The first item of a <code>Partitioner</code>; its loops do get <code>parallel.one-at-a-time</code>.</li>
+<li>In F#, <code>Async.Parallel</code> and <code>Array.Parallel</code>.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/parallel-tasks.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="reactive.html"><span>Previous</span>Rx and ReactiveUI</a><a rel="next" href="configure-await.html"><span>Next</span>ConfigureAwait</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#why-it-is-not-a-plain-swap">Why it is not a plain swap</a></li>
+<li class="level-2"><a href="#tests-that-kill-them">Tests that kill them</a></li>
+<li class="level-2"><a href="#mutants-that-survive-for-a-good-reason">Mutants that survive for a good reason</a></li>
+<li class="level-2"><a href="#what-is-left-alone">What is left alone</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

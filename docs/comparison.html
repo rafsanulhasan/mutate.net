@@ -1,0 +1,2628 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next to other tools · mutate.net</title>
+<meta name="description" content="How mutate.net compares with the other mutation testing tools for .NET on NuGet, and with StrykerJS for JavaScript/TypeScript: what each tool is, which mutators …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/comparison.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Next to other tools · mutate.net">
+<meta property="og:description" content="How mutate.net compares with the other mutation testing tools for .NET on NuGet, and with StrykerJS for JavaScript/TypeScript: what each tool is, which mutators …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/comparison.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details open><summary>Evidence</summary><ul>
+<li><a href="comparison.html" aria-current="page">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutatenet-next-to-other-mutation-testing-tools">mutate.net next to other mutation testing tools</h1>
+<p>How mutate.net compares with the other mutation testing tools for .NET on NuGet, and with StrykerJS for
+JavaScript/TypeScript: what each tool is, which mutators it has, how fast it runs on the same projects, and what
+mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0-preview3; mutate.net was measured
+again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1.0.0-preview6 on a large
+banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a build of 1.0.0-preview7
+was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
+(<a href="#preview7">preview7</a>). On 2026-12-27 the two samples were measured in every language with preview8, next to cargo-mutants, Gremlins and
+mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and F# ones next to Mutato 0.9.10. On 2026-12-26 mutate.net,
+Stryker.NET and Mutato ran <a href="#three-tools-on-mutatenets-own-code">on mutate.net's own code</a>. The sample runs: <a href="#the-bank-and-the-calculator-current-numbers">those are the current numbers</a>. The feature table shows what each preview added.</p>
+<h2 id="summary">Summary<a class="anchor" href="#summary" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Next to Mutato, a new C# and F# tool, mutate.net is now faster on five of six runs,</strong> after changes made for preview8; preview7 was slower on five. It takes
+87.9 s against 93.0 s on the Bank's <code>Bank.Application</code>, 16.1 s against 23.6 s on the C# Calculator and 16.2 s against 36.6 s on the F# one. Mutato is still
+faster on <code>Bank.Application</code> with unit tests alone (16.4 s against 22.1 s), and needs far less memory. See
+<a href="#next-to-mutato-a-new-c-and-f-tool">next to Mutato</a>.</li>
+<li><strong>On mutate.net's own code Mutato was faster on every project:</strong> 180 minutes against 457 for mutate.net and 981 for Stryker.NET on the 16 projects that all three
+could test, with about half as many mutants as mutate.net. mutate.net and Mutato left 0.5% and 0.6% of their mutants, Stryker.NET 10.8%. mutate.net's times are from
+before its newest speed change. See <a href="#three-tools-on-mutatenets-own-code">three tools on mutate.net's own code</a>.</li>
+<li><strong>On the two samples it is faster than Stryker.NET, cargo-mutants and Gremlins</strong> (25.0× Gremlins' speed on the Calculator; 4.6× on the Bank, where Gremlins needs a memory limit to finish).
+The Bank's C# <code>Bank.Application</code> takes 87.9 s against 17 min 5 s with Stryker.NET (11.7×). It is faster than mutmut too (6.5× on the Calculator; 1.4× on the Bank, where it runs up to
+twice as many processes), but slower than StrykerJS on Vitest (0.7× and 0.8×).</li>
+<li><strong>Java, C, C++ and PHP are new in preview8, and experimental.</strong> mutate.net is 1.9× and 2.0× as fast as PIT on the Calculator and the
+Bank, and 1.8× and 2.2× as fast as Infection, which makes 30% and 16% more mutants. Mull is faster on the Calculator in C and C++ (mutate.net has 0.6× and 0.5× its speed, with over
+twice as many mutants). On the Bank mutate.net has 15.0× Mull's speed in C and 1.8× in C++.</li>
+<li><strong>mutate.net's own tests kill 99.3% of the mutants of its whole solution:</strong> 24,109 of 24,279 in 12 projects with
+preview7, and 99.5% (40,509 of 40,726 in 20 projects) with the code of preview8 (<a href="self-mutation.html">self-mutation.md</a>).</li>
+<li><strong>Stryker.NET and Mutato are the real competitors for C#.</strong> mutate.net preview7 is 5.3× as fast as
+Stryker.NET 5.2.0 on a large banking-style project (183 s against 974 s) and
+2.0× on the small calculator in <code>tests/fixtures</code> (5.4 s against 10.9 s), with more mutants tested both times.</li>
+<li><strong>It is behind Stryker.NET where preview7 adds many mutants of a costly kind:</strong> 0.9× on CsCheck tests (15.5 s for 107 mutants against
+14.0 s for 39). Mutants for architecture tests cost much too, about 0.26 s each on the Bank, because each needs its own process.</li>
+<li><strong>preview7 is about as fast as preview6</strong> on the same mutants. It adds features, not speed: VSTest and TUnit support, more
+JavaScript test runners, kill confirmation, suggested tests, TOON and PDF reports, and mutators for Blazor, architecture
+tests, property-based tests and F#.</li>
+<li><strong>Of the other C# engines, two failed on mutate.net's core library</strong> (FrameShift, stryker-netx) and Walker covered only 105
+mutants in 5 minutes. Faultify does not run on Linux and has had no release since 2021. The rest are wrappers
+around Stryker.NET, a report reader, an LLM test generator and an F#-only tool (mutate.net supports F# itself since preview6).</li>
+<li><strong>preview7 runs every test runner StrykerJS supports.</strong> On the same small sample it is 2.3× as fast as StrykerJS 10.2.0
+on Jest, 1.5× on Mocha, 1.5× on Cucumber, 1.9× on Jasmine and 3.6× on Karma. The two are level on Vitest
+(3.09 s against 3.12 s) and Tap, and mutate.net was slower with a plain test command (16.9 s against
+13.2 s), where it ran two commands at once and StrykerJS four. Since then it adds processes when cores sit idle.</li>
+<li><strong>On the large solution preview6 was measured at 5.1× Stryker.NET</strong> (197 s against 995 s on a generated
+banking-style solution with 368 tests and slow end-to-end tests). preview5 was only 1.6× faster there, close to
+the 1.0 to 1.5× a user measured on a real enterprise solution: too few test hosts, and kills that waited for slow
+tests. preview6 fixes both (one host per core, raised when hosts wait on I/O, and test stages).</li>
+<li><strong>FsCheck and CsCheck tests get the same generated inputs in every run</strong> (preview7), which Stryker.NET does not do:
+on a small library where few inputs reach one branch, no verdict changed in 8 runs, against 5 of 11 with
+Stryker.NET 5.2.0 on CsCheck and 3 of 11 on FsCheck. See <a href="performance.html#fscheck-and-cscheck-tests">performance.md</a>.</li>
+<li><strong>mutate.net has the most C# mutators</strong> (298 ids by default, 342 with <code>--mutator-profile all</code>, plus 37 IL
+mutators and, in preview7, 17 for Blazor, 17 for FsCheck and CsCheck tests and 13 for architecture tests,
+and since then 15 for Playwright, 14 for Razor Pages and MVC views, 5 for parallel tasks, 7 for Fluxor, 49 for Rx.NET and R3 and 7 for ReactiveUI: 449 in total,
+against Stryker.NET's 26), and supports Stryker.NET's mutation levels. <a href="mutators.html">mutators.md</a> lists them by language.
+For JavaScript it has 130 ids, 13 of them for Redux and other stores and 45 for RxJS, against StrykerJS's 18 mutators, regex mutators included since preview5. The two
+numbers do not count the same thing: one StrykerJS mutator makes several kinds of change, and each kind is an id of its own here.</li>
+<li><strong>preview5 adopted the five top ideas</strong> below (hit limit, thresholds, the Stryker report format, JS regex
+mutators, solution-wide runs) and added an own dashboard, IL mutation of generated code, a portable incremental
+file and a test filter. <strong>preview6 adopted ideas 6 to 11 and 13</strong>: agent and CI output, budgets, static
+mutants, equivalent-mutant filters, a stronger mutator profile, a TypeScript checker and F# support. <strong>preview7
+adopts the last two</strong>, 12 and 14: kill confirmation and suggested tests. It also brings the F# mutators level with C#
+(223 ids with every profile in preview7 and 284 now, against 30 in preview6 and Sabota's 9 categories).</li>
+</ul>
+<h2 id="how-it-was-measured">How it was measured<a class="anchor" href="#how-it-was-measured" aria-label="Link to this section">#</a></h2>
+<p>These points describe the preview3 to preview6 tables. The preview7 table has its own method above it.</p>
+<ul>
+<li><strong>Machine:</strong> a cloud container with 4 vCPUs on Ubuntu 24.04, .NET SDK 11.0.101, plus the .NET 10.0.16 runtime and
+SDK 10.0.405 (stryker-netx and the VSTest tools need them), Node.js 22.23.5. This is not the machine in
+<a href="benchmarks.html">benchmarks.md</a> (an 8-core i7), so the absolute numbers differ. Compare the ratios.</li>
+<li><strong>Method:</strong> whole runs through <code>bench/measure_run.py</code>, from a clean checkout (<code>git clean -xfd</code>) so that each run
+includes its own build, median of 5 runs after one warm-up run. CPU and memory are summed over every process
+the run starts.</li>
+<li><strong>Mutate.Core is one project of mutate.net,</strong> its core library. Its rows below time the tools on that project alone. The result
+for the whole solution is in <a href="self-mutation.html">self-mutation.md</a>, and that of Stryker.NET and Mutato <a href="#three-tools-on-mutatenets-own-code">below</a>.</li>
+<li><strong>Projects:</strong> <code>tests/fixtures/Calculator</code> (2 files, 48 lines, 6 tests), <code>src/Mutate.Core</code> with <code>tests/Mutate.Core.Tests</code>
+(14 files, 1,352 lines, 30 tests) at commit c02987b, and <code>tests/fixtures/js-calculator</code> (Vitest) and
+<code>tests/fixtures/jest-calculator</code> (Jest), 41 lines and 7 tests each.</li>
+<li><strong>Settings:</strong> mutate.net with <code>--no-cache --no-result-cache</code> for C# and <code>--no-result-cache</code> for JavaScript;
+Stryker.NET with <code>--test-runner mtp</code>; StrykerJS with <code>coverageAnalysis: perTest</code> and no checker, in copies of the
+samples with <code>@stryker-mutator/core</code> and the runner plugin added. Every other tool ran with its defaults.</li>
+<li><strong>VSTest copies:</strong> both C# projects use xUnit v3 on Microsoft.Testing.Platform. stryker-netx, Walker,
+StrykerRunner and Faultify drive VSTest only, so they ran on a copy with <code>Microsoft.NET.Test.Sdk</code> and
+<code>xunit.runner.visualstudio</code> (xUnit v2 for Calculator; xUnit v3 with <code>IsTestingPlatformApplication=false</code> for
+Mutate.Core, whose tests use <code>TestContext</code>). For stryker-netx, Mutate.Core also had to target only <code>net10.0</code>.</li>
+<li><strong>Walker</strong> mutates only lines changed in a git diff, so its copies had a base commit with empty source files and
+a second commit adding the code, run with <code>--base HEAD~1 --max-mutants 5000 --timeout 2400</code>.</li>
+<li><strong>FrameShift</strong> needs a built test output and the list of source files; its times include that <code>dotnet build</code>.
+The generated <code>GlobalUsings.g.cs</code> had to be passed as a source, because it does not read implicit usings.</li>
+</ul>
+<h2 id="speed">Speed<a class="anchor" href="#speed" aria-label="Link to this section">#</a></h2>
+<h3 id="the-bank-and-the-calculator-current-numbers">The Bank and the Calculator (current numbers)<a class="anchor" href="#the-bank-and-the-calculator-current-numbers" aria-label="Link to this section">#</a></h3>
+<p>The two <a href="samples.html">samples</a> with their unit and integration tests, measured on 2026-12-27 with a Release build of the
+preview8 code, all on one cloud container (4 vCPUs, 15 GB). Other containers are faster or slower, so compare times only within this table.
+Mutants is killed + survived + not covered, without timeouts, hit limits and compile errors; the score is killed ÷ mutants.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th>Other tool</th>
+<th style="text-align: right;">mutate.net</th>
+<th style="text-align: right;">Other tool's time</th>
+<th style="text-align: right;">Speed</th>
+<th style="text-align: right;">Mutants, mutate.net</th>
+<th style="text-align: right;">Other tool</th>
+<th style="text-align: right;">Score, mutate.net</th>
+<th style="text-align: right;">Other tool</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calculator, C#</td>
+<td>Stryker.NET 5.2.0</td>
+<td style="text-align: right;">16.1 s</td>
+<td style="text-align: right;">4 min 23 s</td>
+<td style="text-align: right;"><strong>16.3×</strong></td>
+<td style="text-align: right;">559</td>
+<td style="text-align: right;">357</td>
+<td style="text-align: right;">98.0%</td>
+<td style="text-align: right;">97.5%</td>
+</tr>
+<tr>
+<td>Calculator, TypeScript</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">56.2 s</td>
+<td style="text-align: right;">39.2 s</td>
+<td style="text-align: right;"><strong>0.7×</strong></td>
+<td style="text-align: right;">654</td>
+<td style="text-align: right;">616</td>
+<td style="text-align: right;">95.6%</td>
+<td style="text-align: right;">95.0%</td>
+</tr>
+<tr>
+<td>Calculator, Rust</td>
+<td>cargo-mutants 27.1.0</td>
+<td style="text-align: right;">6.4 s</td>
+<td style="text-align: right;">2 min 27 s</td>
+<td style="text-align: right;"><strong>23.2×</strong></td>
+<td style="text-align: right;">379</td>
+<td style="text-align: right;">371</td>
+<td style="text-align: right;">96.8%</td>
+<td style="text-align: right;">96.8%</td>
+</tr>
+<tr>
+<td>Calculator, Go</td>
+<td>Gremlins 0.9.2</td>
+<td style="text-align: right;">1.1 s</td>
+<td style="text-align: right;">26.5 s</td>
+<td style="text-align: right;"><strong>25.0×</strong></td>
+<td style="text-align: right;">223</td>
+<td style="text-align: right;">218</td>
+<td style="text-align: right;">96.0%</td>
+<td style="text-align: right;">95.9%</td>
+</tr>
+<tr>
+<td>Calculator, Python</td>
+<td>mutmut 3.10.0</td>
+<td style="text-align: right;">10.1 s</td>
+<td style="text-align: right;">65.1 s</td>
+<td style="text-align: right;"><strong>6.5×</strong></td>
+<td style="text-align: right;">794</td>
+<td style="text-align: right;">744</td>
+<td style="text-align: right;">95.0%</td>
+<td style="text-align: right;">94.9%</td>
+</tr>
+<tr>
+<td>Calculator, Java</td>
+<td>PIT 1.24.0</td>
+<td style="text-align: right;">11.6 s</td>
+<td style="text-align: right;">21.9 s</td>
+<td style="text-align: right;"><strong>1.9×</strong></td>
+<td style="text-align: right;">303</td>
+<td style="text-align: right;">263</td>
+<td style="text-align: right;">97.0%</td>
+<td style="text-align: right;">97.0%</td>
+</tr>
+<tr>
+<td>Calculator, C</td>
+<td>Mull 0.40.0</td>
+<td style="text-align: right;">2.2 s</td>
+<td style="text-align: right;">1.4 s</td>
+<td style="text-align: right;"><strong>0.6×</strong></td>
+<td style="text-align: right;">444</td>
+<td style="text-align: right;">210</td>
+<td style="text-align: right;">91.9%</td>
+<td style="text-align: right;">91.4%</td>
+</tr>
+<tr>
+<td>Calculator, C++</td>
+<td>Mull 0.40.0</td>
+<td style="text-align: right;">30.4 s</td>
+<td style="text-align: right;">16.7 s</td>
+<td style="text-align: right;"><strong>0.5×</strong></td>
+<td style="text-align: right;">372</td>
+<td style="text-align: right;">157</td>
+<td style="text-align: right;">93.0%</td>
+<td style="text-align: right;">87.9%</td>
+</tr>
+<tr>
+<td>Calculator, PHP</td>
+<td>Infection 0.35.16</td>
+<td style="text-align: right;">9.5 s</td>
+<td style="text-align: right;">17.4 s</td>
+<td style="text-align: right;"><strong>1.8×</strong></td>
+<td style="text-align: right;">388</td>
+<td style="text-align: right;">504</td>
+<td style="text-align: right;">95.9%</td>
+<td style="text-align: right;">95.0%</td>
+</tr>
+<tr>
+<td>Bank, C# <code>Bank.Application</code></td>
+<td>Stryker.NET 5.2.0</td>
+<td style="text-align: right;">87.9 s</td>
+<td style="text-align: right;">17 min 5 s</td>
+<td style="text-align: right;"><strong>11.7×</strong></td>
+<td style="text-align: right;">3,457</td>
+<td style="text-align: right;">2,550</td>
+<td style="text-align: right;">80.8%</td>
+<td style="text-align: right;">75.8%</td>
+</tr>
+<tr>
+<td>Bank, Rust</td>
+<td>cargo-mutants 27.1.0</td>
+<td style="text-align: right;">74.7 s</td>
+<td style="text-align: right;">16 min 27 s</td>
+<td style="text-align: right;"><strong>13.2×</strong></td>
+<td style="text-align: right;">2,204</td>
+<td style="text-align: right;">2,017</td>
+<td style="text-align: right;">79.8%</td>
+<td style="text-align: right;">80.7%</td>
+</tr>
+<tr>
+<td>Bank, Go</td>
+<td>Gremlins 0.9.2, <code>--test-memory-limit 1G</code></td>
+<td style="text-align: right;">63.3 s</td>
+<td style="text-align: right;">4 min 53 s</td>
+<td style="text-align: right;"><strong>4.6×</strong></td>
+<td style="text-align: right;">1,678</td>
+<td style="text-align: right;">1,639</td>
+<td style="text-align: right;">80.0%</td>
+<td style="text-align: right;">67.2%</td>
+</tr>
+<tr>
+<td>Bank, Python</td>
+<td>mutmut 3.10.0</td>
+<td style="text-align: right;">4 min 14 s</td>
+<td style="text-align: right;">5 min 46 s</td>
+<td style="text-align: right;"><strong>1.4×</strong></td>
+<td style="text-align: right;">9,176</td>
+<td style="text-align: right;">8,247</td>
+<td style="text-align: right;">84.9%</td>
+<td style="text-align: right;">85.4%</td>
+</tr>
+<tr>
+<td>Bank, Java</td>
+<td>PIT 1.24.0</td>
+<td style="text-align: right;">80.6 s</td>
+<td style="text-align: right;">2 min 38 s</td>
+<td style="text-align: right;"><strong>2.0×</strong></td>
+<td style="text-align: right;">2,338</td>
+<td style="text-align: right;">1,975</td>
+<td style="text-align: right;">82.8%</td>
+<td style="text-align: right;">84.6%</td>
+</tr>
+<tr>
+<td>Bank, C</td>
+<td>Mull 0.40.0</td>
+<td style="text-align: right;">54.7 s</td>
+<td style="text-align: right;">13 min 39 s</td>
+<td style="text-align: right;"><strong>15.0×</strong></td>
+<td style="text-align: right;">3,433</td>
+<td style="text-align: right;">1,731</td>
+<td style="text-align: right;">78.0%</td>
+<td style="text-align: right;">80.0%</td>
+</tr>
+<tr>
+<td>Bank, C++</td>
+<td>Mull 0.40.0</td>
+<td style="text-align: right;">4 min 53 s</td>
+<td style="text-align: right;">8 min 38 s</td>
+<td style="text-align: right;"><strong>1.8×</strong></td>
+<td style="text-align: right;">2,491</td>
+<td style="text-align: right;">673</td>
+<td style="text-align: right;">79.8%</td>
+<td style="text-align: right;">81.9%</td>
+</tr>
+<tr>
+<td>Bank, PHP</td>
+<td>Infection 0.35.16</td>
+<td style="text-align: right;">2 min 3 s</td>
+<td style="text-align: right;">4 min 36 s</td>
+<td style="text-align: right;"><strong>2.2×</strong></td>
+<td style="text-align: right;">3,292</td>
+<td style="text-align: right;">3,833</td>
+<td style="text-align: right;">78.2%</td>
+<td style="text-align: right;">80.9%</td>
+</tr>
+<tr>
+<td>Bank, React module</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">3 min 27 s</td>
+<td style="text-align: right;">2 min 42 s</td>
+<td style="text-align: right;"><strong>0.8×</strong></td>
+<td style="text-align: right;">448</td>
+<td style="text-align: right;">368</td>
+<td style="text-align: right;">86.2%</td>
+<td style="text-align: right;">88.6%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Mull leaves out mutants on lines that no test
+reaches, so its mutants and score are about tested code only. Counted that way, mutate.net scores 82.7% on the Bank in C and 84.0% in C++. Infection makes no mutants in code that no test
+covers, so its score is of covered code only: on the Bank mutate.net's would be 81.2% counted that way.</p>
+<p>mutate.net is faster than the established tool of each language here, except StrykerJS on Vitest and Mull on the
+C and C++ Calculator. Killed and
+survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and every test framework are in
+<a href="benchmarks.html#the-two-samples-in-every-language">benchmarks.md</a>.</p>
+<h3 id="next-to-mutato-a-new-c-and-f-tool">Next to Mutato, a new C# and F# tool<a class="anchor" href="#next-to-mutato-a-new-c-and-f-tool" aria-label="Link to this section">#</a></h3>
+<p>Mutato 0.9.10 from NuGet and preview8, on 2026-12-27 on the same container as the table above: medians of 3 runs. Both tools compile the
+tests ahead of time; a repeat run finds that done. CPU, memory, ranges and method are in <a href="benchmarks.html#next-to-mutato">benchmarks.md</a>.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project and tests</th>
+<th style="text-align: right;">mutate.net</th>
+<th style="text-align: right;">Mutato</th>
+<th style="text-align: right;">mutate.net's speed</th>
+<th style="text-align: right;">Repeat run, mutate.net</th>
+<th style="text-align: right;">Mutato</th>
+<th style="text-align: right;">mutate.net's speed</th>
+<th style="text-align: right;">Mutants, mutate.net</th>
+<th style="text-align: right;">Mutato</th>
+<th style="text-align: right;">Score, mutate.net</th>
+<th style="text-align: right;">Mutato</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calculator, C#, unit</td>
+<td style="text-align: right;">14.2 s</td>
+<td style="text-align: right;">21.6 s</td>
+<td style="text-align: right;"><strong>1.53×</strong></td>
+<td style="text-align: right;">11.9 s</td>
+<td style="text-align: right;">15.6 s</td>
+<td style="text-align: right;"><strong>1.31×</strong></td>
+<td style="text-align: right;">554</td>
+<td style="text-align: right;">344</td>
+<td style="text-align: right;">86.6%</td>
+<td style="text-align: right;">85.8%</td>
+</tr>
+<tr>
+<td>Calculator, C#, unit and integration</td>
+<td style="text-align: right;">16.1 s</td>
+<td style="text-align: right;">23.6 s</td>
+<td style="text-align: right;"><strong>1.46×</strong></td>
+<td style="text-align: right;">13.9 s</td>
+<td style="text-align: right;">19.4 s</td>
+<td style="text-align: right;"><strong>1.40×</strong></td>
+<td style="text-align: right;">559</td>
+<td style="text-align: right;">344</td>
+<td style="text-align: right;">98.0%</td>
+<td style="text-align: right;">96.8%</td>
+</tr>
+<tr>
+<td>Calculator, F#, unit and integration</td>
+<td style="text-align: right;">16.2 s</td>
+<td style="text-align: right;">36.6 s</td>
+<td style="text-align: right;"><strong>2.25×</strong></td>
+<td style="text-align: right;">13.5 s</td>
+<td style="text-align: right;">32.9 s</td>
+<td style="text-align: right;"><strong>2.45×</strong></td>
+<td style="text-align: right;">486</td>
+<td style="text-align: right;">293</td>
+<td style="text-align: right;">96.3%</td>
+<td style="text-align: right;">94.5%</td>
+</tr>
+<tr>
+<td><code>Bank.Application</code>, unit</td>
+<td style="text-align: right;">22.1 s</td>
+<td style="text-align: right;">16.4 s</td>
+<td style="text-align: right;"><strong>0.74×</strong></td>
+<td style="text-align: right;">18.1 s</td>
+<td style="text-align: right;">15.1 s</td>
+<td style="text-align: right;"><strong>0.83×</strong></td>
+<td style="text-align: right;">3,453</td>
+<td style="text-align: right;">2,042</td>
+<td style="text-align: right;">33.2%</td>
+<td style="text-align: right;">38.0%</td>
+</tr>
+<tr>
+<td><code>Bank.Application</code>, unit and integration</td>
+<td style="text-align: right;">87.9 s</td>
+<td style="text-align: right;">93.0 s</td>
+<td style="text-align: right;"><strong>1.06×</strong></td>
+<td style="text-align: right;">84.3 s</td>
+<td style="text-align: right;">92.5 s</td>
+<td style="text-align: right;"><strong>1.10×</strong></td>
+<td style="text-align: right;">3,457</td>
+<td style="text-align: right;">2,042</td>
+<td style="text-align: right;">80.8%</td>
+<td style="text-align: right;">83.5%</td>
+</tr>
+<tr>
+<td><code>Bank.Domain</code>, unit and integration</td>
+<td style="text-align: right;">48.5 s</td>
+<td style="text-align: right;">52.1 s</td>
+<td style="text-align: right;"><strong>1.07×</strong></td>
+<td style="text-align: right;">48.2 s</td>
+<td style="text-align: right;">50.1 s</td>
+<td style="text-align: right;"><strong>1.04×</strong></td>
+<td style="text-align: right;">683</td>
+<td style="text-align: right;">441</td>
+<td style="text-align: right;">75.0%</td>
+<td style="text-align: right;">67.3%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>mutate.net finishes first on five of the six first runs, and tests more mutants on all of them.</strong> Mutato is faster on <code>Bank.Application</code> with unit tests, and the two
+are close on the other Bank runs. mutate.net uses 1.2 to 3.2 times the memory (up to 6 GB against 2 GB), because it runs up to three test
+processes per core while cores are idle; Mutato runs 3 in all. On the Bank it also uses 1.2 to 2.3 times the processor time, on the Calculators no more than Mutato.</p>
+<p><code>Bank.Application</code> scored 86.3% with preview7, with the same 3,457 mutants. preview8 counts a <code>ConfigureAwait(false)</code> mutant as killed
+only when a test checks the caller's context (<a href="configure-await.html#what-a-kill-tells-you">why</a>).</p>
+<p>preview7 was slower than Mutato on five of the six. What changed is in <a href="performance.html#what-mutato-shows">performance.md</a>.</p>
+<h3 id="mutatenet-on-its-own-code">mutate.net on its own code<a class="anchor" href="#mutatenet-on-its-own-code" aria-label="Link to this section">#</a></h3>
+<p>The whole solution, all 12 projects, mutated with mutate.net and tested by its own xUnit v3 tests on 2026-12-24 (4 vCPUs, 15 GB): <strong>24,109 of
+24,279 mutants killed, 99.3%</strong>, and <strong>the 12 runs took 3 h 24 min</strong>, one project after the other.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+<th style="text-align: right;">Score</th>
+<th style="text-align: right;">Run time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Mutate.Core</code></td>
+<td style="text-align: right;">4,589</td>
+<td style="text-align: right;">4,575</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">99.69%</td>
+<td style="text-align: right;">6 min 29 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Mtp</code></td>
+<td style="text-align: right;">2,151</td>
+<td style="text-align: right;">2,114</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">98.28%</td>
+<td style="text-align: right;">19 min 37 s</td>
+</tr>
+<tr>
+<td><code>Mutate.CSharp</code></td>
+<td style="text-align: right;">5,731</td>
+<td style="text-align: right;">5,651</td>
+<td style="text-align: right;">80</td>
+<td style="text-align: right;">98.60%</td>
+<td style="text-align: right;">1 h 22 min</td>
+</tr>
+<tr>
+<td><code>Mutate.FSharp</code></td>
+<td style="text-align: right;">3,033</td>
+<td style="text-align: right;">3,030</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">99.90%</td>
+<td style="text-align: right;">26 min 21 s</td>
+</tr>
+<tr>
+<td><code>Mutate.JavaScript</code></td>
+<td style="text-align: right;">509</td>
+<td style="text-align: right;">509</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">22 min 43 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Rust</code></td>
+<td style="text-align: right;">539</td>
+<td style="text-align: right;">539</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">2 min 55 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Go</code></td>
+<td style="text-align: right;">454</td>
+<td style="text-align: right;">454</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">4 min 26 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Python</code></td>
+<td style="text-align: right;">725</td>
+<td style="text-align: right;">725</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">8 min 46 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Cli</code></td>
+<td style="text-align: right;">4,745</td>
+<td style="text-align: right;">4,739</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">99.87%</td>
+<td style="text-align: right;">17 min 10 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Tool</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">38 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard</code></td>
+<td style="text-align: right;">1,364</td>
+<td style="text-align: right;">1,363</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">99.93%</td>
+<td style="text-align: right;">2 min 58 s</td>
+</tr>
+<tr>
+<td><code>Mutate.Runtime</code></td>
+<td style="text-align: right;">427</td>
+<td style="text-align: right;">398</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">93.21%</td>
+<td style="text-align: right;">9 min 45 s</td>
+</tr>
+<tr>
+<td><strong>All</strong></td>
+<td style="text-align: right;"><strong>24,279</strong></td>
+<td style="text-align: right;"><strong>24,109</strong></td>
+<td style="text-align: right;"><strong>170</strong></td>
+<td style="text-align: right;"><strong>99.30%</strong></td>
+<td style="text-align: right;"><strong>3 h 24 min</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Apart, not counted as mutants: 249 timeouts, 180 hit limits, 190 compile errors and 13 runtime errors. These are single runs of
+mutate.net alone. Stryker.NET and Mutato were run on newer code two days later: see <a href="#three-tools-on-mutatenets-own-code">below</a>. How the times were taken is in
+<a href="benchmarks.html#mutatenet-on-its-own-code">benchmarks.md</a>, and the newest run, with each mutant that is left, in <a href="self-mutation.html">self-mutation.md</a>.</p>
+<h3 id="three-tools-on-mutatenets-own-code">Three tools on mutate.net's own code<a class="anchor" href="#three-tools-on-mutatenets-own-code" aria-label="Link to this section">#</a></h3>
+<p>mutate.net, Stryker.NET 5.2.0 and Mutato 0.9.10 on the same commit of mutate.net (<code>1dda211</code>, 2026-12-26), with the same tests: one run per tool
+and project. The 16 projects that all three could test:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">mutate.net</th>
+<th style="text-align: right;">Stryker.NET</th>
+<th style="text-align: right;">Mutato</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mutants the tests ran against</td>
+<td style="text-align: right;">32,828</td>
+<td style="text-align: right;">21,690</td>
+<td style="text-align: right;">17,134</td>
+</tr>
+<tr>
+<td>Killed</td>
+<td style="text-align: right;">32,038 of 32,207</td>
+<td style="text-align: right;">19,077 of 21,377</td>
+<td style="text-align: right;">16,709 of 16,818</td>
+</tr>
+<tr>
+<td>Score</td>
+<td style="text-align: right;">99.5%</td>
+<td style="text-align: right;">89.2%</td>
+<td style="text-align: right;">99.4%</td>
+</tr>
+<tr>
+<td>Time, one project after the other</td>
+<td style="text-align: right;">7 h 37 min</td>
+<td style="text-align: right;">16 h 21 min</td>
+<td style="text-align: right;">3 h</td>
+</tr>
+<tr>
+<td>Mutants run per minute</td>
+<td style="text-align: right;">72</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">95</td>
+</tr>
+<tr>
+<td>CPU time, the 13 projects in the cloud</td>
+<td style="text-align: right;">1,217 min</td>
+<td style="text-align: right;">2,708 min</td>
+<td style="text-align: right;">497 min</td>
+</tr>
+<tr>
+<td>Highest peak memory, the 13 projects in the cloud</td>
+<td style="text-align: right;">10.7 GB</td>
+<td style="text-align: right;">28.4 GB</td>
+<td style="text-align: right;">9.1 GB</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The rows are in <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/bench/results/2026-12-26-three-tools.jsonl">2026-12-26-three-tools.jsonl</a>. Time in minutes for each project:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Ran on</th>
+<th style="text-align: right;">mutate.net</th>
+<th style="text-align: right;">Stryker.NET</th>
+<th style="text-align: right;">Mutato</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Mutate.CSharp</code></td>
+<td>cloud</td>
+<td style="text-align: right;">254.3</td>
+<td style="text-align: right;">522.4</td>
+<td style="text-align: right;"><strong>110.1</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Core</code></td>
+<td>cloud</td>
+<td style="text-align: right;">11.6</td>
+<td style="text-align: right;">17.9</td>
+<td style="text-align: right;"><strong>4.7</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Assembly</code></td>
+<td>cloud</td>
+<td style="text-align: right;">3.2</td>
+<td style="text-align: right;">9.0</td>
+<td style="text-align: right;"><strong>0.7</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Java</code></td>
+<td>cloud</td>
+<td style="text-align: right;">6.7</td>
+<td style="text-align: right;">13.2</td>
+<td style="text-align: right;"><strong>2.6</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Cpp</code></td>
+<td>cloud</td>
+<td style="text-align: right;">9.1</td>
+<td style="text-align: right;">22.8</td>
+<td style="text-align: right;"><strong>3.3</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Python</code></td>
+<td>cloud</td>
+<td style="text-align: right;">5.5</td>
+<td style="text-align: right;">18.3</td>
+<td style="text-align: right;"><strong>3.1</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Rust</code></td>
+<td>cloud</td>
+<td style="text-align: right;">2.5</td>
+<td style="text-align: right;">10.1</td>
+<td style="text-align: right;"><strong>1.2</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.JavaScript</code></td>
+<td>cloud</td>
+<td style="text-align: right;">18.1</td>
+<td style="text-align: right;">81.1</td>
+<td style="text-align: right;"><strong>3.1</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Go</code></td>
+<td>cloud</td>
+<td style="text-align: right;">3.4</td>
+<td style="text-align: right;">8.9</td>
+<td style="text-align: right;"><strong>1.0</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Php</code></td>
+<td>cloud</td>
+<td style="text-align: right;">4.9</td>
+<td style="text-align: right;">8.7</td>
+<td style="text-align: right;"><strong>1.6</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Tree</code></td>
+<td>cloud</td>
+<td style="text-align: right;">0.7</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;"><strong>0.3</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Compiled</code></td>
+<td>cloud</td>
+<td style="text-align: right;">3.4</td>
+<td style="text-align: right;">7.1</td>
+<td style="text-align: right;"><strong>0.9</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Testing</code></td>
+<td>cloud</td>
+<td style="text-align: right;">0.3</td>
+<td style="text-align: right;">0.4</td>
+<td style="text-align: right;"><strong>0.1</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Mtp</code></td>
+<td>PC</td>
+<td style="text-align: right;">48.2</td>
+<td style="text-align: right;">40.4</td>
+<td style="text-align: right;"><strong>11.0</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.FSharp</code></td>
+<td>PC</td>
+<td style="text-align: right;">42.7</td>
+<td style="text-align: right;">139.3</td>
+<td style="text-align: right;"><strong>16.1</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard</code></td>
+<td>PC</td>
+<td style="text-align: right;">42.0</td>
+<td style="text-align: right;">80.5</td>
+<td style="text-align: right;"><strong>20.2</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Cli</code></td>
+<td>PC</td>
+<td style="text-align: right;">140.6</td>
+<td style="text-align: right;">not run whole</td>
+<td style="text-align: right;"><strong>16.9</strong></td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard.Client</code></td>
+<td>PC</td>
+<td style="text-align: right;">5.5</td>
+<td style="text-align: right;">does not build it</td>
+<td style="text-align: right;"><strong>3.7</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>Mutato was the fastest on every project that it could test,</strong> about 2.5 times as fast as mutate.net over the 16, with about half as many mutants. It also
+got through more mutants per minute, and used the least processor time and memory. <code>Mutate.Runtime</code> and <code>Mutate.Tool</code> are not in the table: Mutato makes no
+mutants in the first, because its types carry <code>[ExcludeFromCodeCoverage]</code>, and no test reaches those of the second inside its test process.</li>
+<li><strong>mutate.net was about 2.1 times as fast as Stryker.NET,</strong> and tested half as many mutants again. Stryker.NET was faster on <code>Mutate.Mtp</code>.</li>
+<li><strong>mutate.net's times are from before <a href="performance.html#the-tests-that-matter-first">the tests that matter first</a>.</strong> That change makes the slowest mutants of
+<code>Mutate.CSharp</code> several times faster. The whole project has not been timed again.</li>
+<li><strong>The scores favour mutate.net:</strong> the tests were written to kill the mutants that mutate.net had left.</li>
+<li><strong>Stryker.NET left 2,501 mutants in 19 projects.</strong> mutate.net made the same change and killed it in 2,244 of them. At least 2,200 are in static fields, where
+Stryker.NET keeps its test process running, so the changed value is never used. mutate.net does not make 132 of the 2,501.</li>
+<li><strong>How it ran:</strong> the cloud is a Linux container with 4 processors, 4 processes at once. The PC runs Windows 11, with every tool held to 8 of its 16 logical
+processors, 8 processes at once, and was in normal use meanwhile. Tests that take over 5 seconds were left out for every tool. Mutato counts a timeout as
+killed; here timeouts are left out of the score of every tool. Peak memory is a sum over all processes, so shared memory counts more than once.</li>
+</ul>
+<h3 id="preview7">preview7<a class="anchor" href="#preview7" aria-label="Link to this section">#</a></h3>
+<p>Measured on 2026-12-22 with a Release package of the preview7 code with every feature merged (commit 46b58b8),
+next to preview6 from NuGet, Stryker.NET 5.2.0 and StrykerJS 10.2.0. Everything ran on one cloud container
+(4 vCPUs, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24.0), one run at a time, from clean build output and without cached
+results, through <code>bench/measure_run.py</code>. Times are medians of the runs in the Runs column. The small projects had a warm-up
+run first; Mutate.Core, Bank and the command runner did not.
+&quot;Mutants tested&quot; is Killed + Survived. Timeouts and compile errors do not count as mutants, so they have columns of their
+own. These builds still reported a hit limit as a timeout, so Timeouts holds both.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Tool</th>
+<th style="text-align: right;">Runs</th>
+<th style="text-align: right;">Mutants tested</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+<th style="text-align: right;">Timeouts</th>
+<th style="text-align: right;">Compile errors</th>
+<th style="text-align: right;">Wall time</th>
+<th style="text-align: right;">CPU time</th>
+<th style="text-align: right;">Peak memory</th>
+<th style="text-align: right;">vs Stryker.NET</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bank.Application, 368 tests</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3,219</td>
+<td style="text-align: right;">2,427</td>
+<td style="text-align: right;">792</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>183.4 s</strong></td>
+<td style="text-align: right;">288.8 s</td>
+<td style="text-align: right;">3.84 GB</td>
+<td style="text-align: right;"><strong>5.3×</strong></td>
+</tr>
+<tr>
+<td>Bank.Application, 368 tests</td>
+<td>mutate.net 1.0.0-preview6</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3,219</td>
+<td style="text-align: right;">2,427</td>
+<td style="text-align: right;">792</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">174.1 s</td>
+<td style="text-align: right;">285.2 s</td>
+<td style="text-align: right;">4.17 GB</td>
+<td style="text-align: right;">5.6×</td>
+</tr>
+<tr>
+<td>Bank.Application, 368 tests</td>
+<td>Stryker.NET 5.2.0, MTP runner, <code>--mutation-level Complete</code></td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2,411</td>
+<td style="text-align: right;">1,526</td>
+<td style="text-align: right;">885</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">42</td>
+<td style="text-align: right;">974.4 s</td>
+<td style="text-align: right;">266.2 s</td>
+<td style="text-align: right;">1.31 GB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3,369</td>
+<td style="text-align: right;">2,278</td>
+<td style="text-align: right;">1,091</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;"><strong>73.1 s</strong></td>
+<td style="text-align: right;">210.7 s</td>
+<td style="text-align: right;">2.96 GB</td>
+<td style="text-align: right;"><strong>3.9×</strong></td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td>mutate.net 1.0.0-preview6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3,369</td>
+<td style="text-align: right;">2,278</td>
+<td style="text-align: right;">1,091</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">84.0 s</td>
+<td style="text-align: right;">227.3 s</td>
+<td style="text-align: right;">3.38 GB</td>
+<td style="text-align: right;">3.4×</td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td>Stryker.NET 5.2.0, MTP runner</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2,442</td>
+<td style="text-align: right;">1,482</td>
+<td style="text-align: right;">960</td>
+<td style="text-align: right;">20</td>
+<td style="text-align: right;">440</td>
+<td style="text-align: right;">281.7 s</td>
+<td style="text-align: right;">483.3 s</td>
+<td style="text-align: right;">6.38 GB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Calculator, 7 tests</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;"><strong>5.4 s</strong></td>
+<td style="text-align: right;">8.5 s</td>
+<td style="text-align: right;">613 MB</td>
+<td style="text-align: right;"><strong>2.0×</strong></td>
+</tr>
+<tr>
+<td>Calculator, 7 tests</td>
+<td>mutate.net 1.0.0-preview6</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">5.6 s</td>
+<td style="text-align: right;">8.8 s</td>
+<td style="text-align: right;">615 MB</td>
+<td style="text-align: right;">2.0×</td>
+</tr>
+<tr>
+<td>Calculator, 7 tests</td>
+<td>Stryker.NET 5.2.0, MTP runner</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">10.9 s</td>
+<td style="text-align: right;">12.9 s</td>
+<td style="text-align: right;">378 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>PropertyBased, 10 CsCheck tests</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">107</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>15.5 s</strong></td>
+<td style="text-align: right;">44.9 s</td>
+<td style="text-align: right;">1.03 GB</td>
+<td style="text-align: right;"><strong>0.9×</strong></td>
+</tr>
+<tr>
+<td>PropertyBased, 10 CsCheck tests</td>
+<td>Stryker.NET 5.2.0, MTP runner</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">14.0 s</td>
+<td style="text-align: right;">22.6 s</td>
+<td style="text-align: right;">440 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>PropertyBased, 6 FsCheck properties</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>5.6 s</strong></td>
+<td style="text-align: right;">9.5 s</td>
+<td style="text-align: right;">722 MB</td>
+<td style="text-align: right;"><strong>1.8×</strong></td>
+</tr>
+<tr>
+<td>PropertyBased, 6 FsCheck properties</td>
+<td>Stryker.NET 5.2.0, MTP runner</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">10.0 s</td>
+<td style="text-align: right;">12.4 s</td>
+<td style="text-align: right;">406 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>fsharp-calculator (F#)</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">77</td>
+<td style="text-align: right;">54</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>7.4 s</strong></td>
+<td style="text-align: right;">8.1 s</td>
+<td style="text-align: right;">688 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>fsharp-calculator (F#)</td>
+<td>mutate.net 1.0.0-preview6</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">57</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">7.6 s</td>
+<td style="text-align: right;">11.0 s</td>
+<td style="text-align: right;">848 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>JavaScript/TypeScript: the same calculator with 7 tests on every test runner StrykerJS supports, StrykerJS with <code>perTest</code>
+coverage and its default concurrency.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Test runner</th>
+<th>Tool</th>
+<th style="text-align: right;">Runs</th>
+<th style="text-align: right;">Mutants tested</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+<th style="text-align: right;">Timeouts</th>
+<th style="text-align: right;">Compile errors</th>
+<th style="text-align: right;">Wall time</th>
+<th style="text-align: right;">CPU time</th>
+<th style="text-align: right;">Peak memory</th>
+<th style="text-align: right;">vs StrykerJS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vitest 5</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>3.09 s</strong></td>
+<td style="text-align: right;">6.2 s</td>
+<td style="text-align: right;">513 MB</td>
+<td style="text-align: right;"><strong>1.0×</strong></td>
+</tr>
+<tr>
+<td>Vitest 5</td>
+<td>mutate.net 1.0.0-preview6</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2.89 s</td>
+<td style="text-align: right;">5.8 s</td>
+<td style="text-align: right;">512 MB</td>
+<td style="text-align: right;">1.1×</td>
+</tr>
+<tr>
+<td>Vitest 5</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3.12 s</td>
+<td style="text-align: right;">7.8 s</td>
+<td style="text-align: right;">759 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Jest 30</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>2.87 s</strong></td>
+<td style="text-align: right;">6.4 s</td>
+<td style="text-align: right;">649 MB</td>
+<td style="text-align: right;"><strong>2.3×</strong></td>
+</tr>
+<tr>
+<td>Jest 30</td>
+<td>mutate.net 1.0.0-preview6</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3.07 s</td>
+<td style="text-align: right;">7.1 s</td>
+<td style="text-align: right;">649 MB</td>
+<td style="text-align: right;">2.1×</td>
+</tr>
+<tr>
+<td>Jest 30</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">6.57 s</td>
+<td style="text-align: right;">19.0 s</td>
+<td style="text-align: right;">2.02 GB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Mocha 12</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>1.48 s</strong></td>
+<td style="text-align: right;">3.1 s</td>
+<td style="text-align: right;">376 MB</td>
+<td style="text-align: right;"><strong>1.5×</strong></td>
+</tr>
+<tr>
+<td>Mocha 12</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2.23 s</td>
+<td style="text-align: right;">5.2 s</td>
+<td style="text-align: right;">528 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Jasmine 7</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>1.01 s</strong></td>
+<td style="text-align: right;">1.6 s</td>
+<td style="text-align: right;">351 MB</td>
+<td style="text-align: right;"><strong>1.9×</strong></td>
+</tr>
+<tr>
+<td>Jasmine 7</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1.89 s</td>
+<td style="text-align: right;">4.2 s</td>
+<td style="text-align: right;">479 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Karma, Chromium</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>3.21 s</strong></td>
+<td style="text-align: right;">5.4 s</td>
+<td style="text-align: right;">2.34 GB</td>
+<td style="text-align: right;"><strong>3.6×</strong></td>
+</tr>
+<tr>
+<td>Karma, Chromium</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">11.4 s</td>
+<td style="text-align: right;">11.0 s</td>
+<td style="text-align: right;">4.81 GB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Cucumber 12</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>1.49 s</strong></td>
+<td style="text-align: right;">2.4 s</td>
+<td style="text-align: right;">407 MB</td>
+<td style="text-align: right;"><strong>1.5×</strong></td>
+</tr>
+<tr>
+<td>Cucumber 12</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2.27 s</td>
+<td style="text-align: right;">5.1 s</td>
+<td style="text-align: right;">551 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Tap (<code>node:test</code>)</td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>3.02 s</strong></td>
+<td style="text-align: right;">7.4 s</td>
+<td style="text-align: right;">350 MB</td>
+<td style="text-align: right;"><strong>1.0×</strong></td>
+</tr>
+<tr>
+<td>Tap (<code>node:test</code>)</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">36</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">2.99 s</td>
+<td style="text-align: right;">8.7 s</td>
+<td style="text-align: right;">716 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Command, <code>npm test</code></td>
+<td><strong>mutate.net 1.0.0-preview7</strong></td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;"><strong>16.9 s</strong></td>
+<td style="text-align: right;">44.0 s</td>
+<td style="text-align: right;">796 MB</td>
+<td style="text-align: right;"><strong>0.8×</strong></td>
+</tr>
+<tr>
+<td>Command, <code>npm test</code></td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">13.2 s</td>
+<td style="text-align: right;">33.7 s</td>
+<td style="text-align: right;">958 MB</td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>Mutate.Core ran without one of its test files,</strong> <code>TestLibraryMutatorsTests.cs</code>, for every tool. It has FsCheck and
+CsCheck code inside strings, and mutate.net found property tests by text then, so the project would have got <code>property.*</code> mutants
+and a 30 s time limit it does not need (143 s for the whole run, one run). Strings no longer count.</li>
+<li><strong>preview6 and preview7 tested the same mutants on Mutate.Core and Bank,</strong> so those two rows compare speed only. On F#, preview7 tests
+more: 77 mutants against 57.</li>
+<li><strong>preview7 is as fast as preview6</strong> within what runs vary by here: Bank took 182 to 215 s with preview7 and 172 to 191 s with
+preview6 (3 runs each), Mutate.Core 68 to 74 s and 80 to 88 s.</li>
+<li><strong>preview6 cannot run</strong> VSTest projects, TUnit projects with a failing <code>[Explicit]</code> test or the six new JavaScript runners.</li>
+<li><strong>The command runner is slower than StrykerJS</strong> because this build ran half the cores' worth of commands at once (2
+here) and StrykerJS one per core (4). <code>--concurrency 3</code> made them level. The released preview7 starts with 2 as well,
+but adds more when cores sit idle.</li>
+<li><strong>Tap is level:</strong> both tools start a Node.js process per test file for every mutant.</li>
+<li>StrykerJS ran Cucumber 12, because it fails on Cucumber 13 here; mutate.net runs both.</li>
+<li><strong>Kill confirmation</strong> (<code>--confirm-kills</code>, off by default) added about 2 s on Mutate.Core: 1,629 kills confirmed, no flaky
+test found (2 runs of an earlier preview7 build).</li>
+<li><strong>Fixed <code>--concurrency</code> runs on Linux are faster</strong> than in preview6: each test request lost 40 ms to a delayed
+acknowledgement (Mutate.Core at 4 hosts: 54.5 s, before 71.9 s). See
+<a href="performance.html#delayed-acknowledgements-on-linux">performance.md</a>.</li>
+<li><strong>Blazor:</strong> mutate.net mutates the <code>.razor</code> files. Stryker.NET and preview6 make none there, so an untested
+button or a missing parameter does not show in their reports.</li>
+<li><strong>Architecture tests:</strong> Stryker.NET makes no mutants for them. mutate.net makes <code>arch.*</code> mutants, 250 on the Bank's
+<code>Bank.Application</code>, and tests each in a process of its own.</li>
+<li>stryker-netx, Walker, StrykerRunner and Faultify drive VSTest only, so they cannot run TUnit projects. None of the other
+C# tools were run again; their numbers are in the preview3 table.</li>
+<li>More per feature is in <a href="benchmarks.html">benchmarks.md</a>.</li>
+</ul>
+<h3 id="c-preview3-and-preview5">C#, preview3 and preview5<a class="anchor" href="#c-preview3-and-preview5" aria-label="Link to this section">#</a></h3>
+<p>In this table and the next two, &quot;Mutants&quot; and &quot;Mutants tested&quot; still include timeouts and compile errors.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Tool</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Wall time</th>
+<th style="text-align: right;">CPU time</th>
+<th style="text-align: right;">Peak memory</th>
+<th style="text-align: right;">Processes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calculator</td>
+<td><strong>mutate.net 1.0.0-preview3</strong></td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;"><strong>6.9 s</strong></td>
+<td style="text-align: right;">8.7 s</td>
+<td style="text-align: right;">419 MB</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td>Calculator, with <code>Power</code> added in preview5</td>
+<td>mutate.net 1.0.0-preview5</td>
+<td style="text-align: right;">41</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">7.9 s</td>
+<td style="text-align: right;">10.4 s</td>
+<td style="text-align: right;">440 MB</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td>Stryker.NET 5.2.0, MTP runner</td>
+<td style="text-align: right;">26 (14 tested)</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">11.1 s</td>
+<td style="text-align: right;">13.3 s</td>
+<td style="text-align: right;">369 MB</td>
+<td style="text-align: right;">14</td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td>Walker 0.1.0-preview.3</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">13.7 s</td>
+<td style="text-align: right;">15.2 s</td>
+<td style="text-align: right;">512 MB</td>
+<td style="text-align: right;">31</td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td>Stryker.NET 5.2.0, VSTest runner</td>
+<td style="text-align: right;">26 (14 tested)</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">14.3 s</td>
+<td style="text-align: right;">21.7 s</td>
+<td style="text-align: right;">560 MB</td>
+<td style="text-align: right;">23</td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td>StrykerRunner 1.2.0 (runs Stryker.NET 5.2.0)</td>
+<td style="text-align: right;">26 (14 tested)</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">15.6 s</td>
+<td style="text-align: right;">24.2 s</td>
+<td style="text-align: right;">641 MB</td>
+<td style="text-align: right;">26</td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td>stryker-netx 3.3.13</td>
+<td style="text-align: right;">26 (15 tested)</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">25.2 s</td>
+<td style="text-align: right;">35.5 s</td>
+<td style="text-align: right;">833 MB</td>
+<td style="text-align: right;">19</td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td>FrameShift 0.29.168, with its build</td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">25.4 s</td>
+<td style="text-align: right;">36.2 s</td>
+<td style="text-align: right;">299 MB</td>
+<td style="text-align: right;">47</td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td><strong>mutate.net 1.0.0-preview5</strong></td>
+<td style="text-align: right;">657</td>
+<td style="text-align: right;">312</td>
+<td style="text-align: right;"><strong>24.3 s</strong></td>
+<td style="text-align: right;">33.6 s</td>
+<td style="text-align: right;">723 MB</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td>mutate.net 1.0.0-preview3</td>
+<td style="text-align: right;">611</td>
+<td style="text-align: right;">281</td>
+<td style="text-align: right;">25.7 s</td>
+<td style="text-align: right;">44.5 s</td>
+<td style="text-align: right;">2.23 GB</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td>Stryker.NET 5.2.0, MTP runner</td>
+<td style="text-align: right;">592 (459 scored)</td>
+<td style="text-align: right;">173</td>
+<td style="text-align: right;">53.1 s</td>
+<td style="text-align: right;">87.0 s</td>
+<td style="text-align: right;">4.71 GB</td>
+<td style="text-align: right;">16</td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td>Walker 0.1.0-preview.3 (one run)</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">315.5 s</td>
+<td style="text-align: right;">404.9 s</td>
+<td style="text-align: right;">676 MB</td>
+<td style="text-align: right;">621</td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td>FrameShift 0.29.168</td>
+<td style="text-align: right;">746, none built</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">failed</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Mutate.Core</td>
+<td>stryker-netx 3.3.13</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;">failed</td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+<td style="text-align: right;"></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Stryker.NET counts mutants that it never tests. On Mutate.Core it created 592, marked 61 as compile errors and
+72 as ignored (&quot;block already covered&quot;), and scored 459. mutate.net scored all 611 that it created.</li>
+<li>FrameShift spent about 0.5 s per mutant (one recompile and one test host per mutant, mostly one at a time).
+Walker spent about 2.7 s per mutant (a full <code>dotnet build</code> for each).</li>
+<li><strong>preview5:</strong> on Mutate.Core at the same commit, preview5 makes 657 mutants (the new C# mutators) and still
+finishes faster than preview3, with a third of the memory, since test sandboxes are now hard links: 2.2× faster
+than Stryker.NET. The Calculator sample gained a <code>Power</code> method with an endless-loop mutant for the hit limit, so
+its preview5 row is not the same project as the others.</li>
+<li>With 4 cores, the gap to Stryker.NET on Mutate.Core (2.1×) is smaller than on the 8-core machine (2.7×).</li>
+</ul>
+<h3 id="large-solution-preview6">Large solution (preview6)<a class="anchor" href="#large-solution-preview6" aria-label="Link to this section">#</a></h3>
+<p><code>bench/enterprise/Bank</code>, since replaced by the <a href="samples.html">Bank sample</a>, was a generated banking-style solution (Domain, Application and Infrastructure projects, 147
+files, 8.2k lines, 368 xUnit v3 tests with shared fixtures, theories, simulated I/O latency and end-to-end tests),
+built to reproduce a user's report that preview5 was only 1.0 to 1.5× faster than Stryker.NET on a real enterprise
+solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stryker.NET: 2 runs).</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Tool</th>
+<th style="text-align: right;">Mutants tested</th>
+<th style="text-align: right;">Wall time</th>
+<th style="text-align: right;">vs Stryker.NET</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bank</td>
+<td><strong>mutate.net 1.0.0-preview6</strong> (6 hosts picked automatically, test stages)</td>
+<td style="text-align: right;">3,236</td>
+<td style="text-align: right;"><strong>196.9 s</strong></td>
+<td style="text-align: right;">5.1×</td>
+</tr>
+<tr>
+<td>Bank</td>
+<td>mutate.net before preview6 (2 hosts, one request per mutant)</td>
+<td style="text-align: right;">3,236</td>
+<td style="text-align: right;">605.8 s</td>
+<td style="text-align: right;">1.6×</td>
+</tr>
+<tr>
+<td>Bank</td>
+<td>Stryker.NET 5.2.0, MTP runner, <code>--mutation-level Complete</code></td>
+<td style="text-align: right;">2,411</td>
+<td style="text-align: right;">995.5 s</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Mutate.Core (current code)</td>
+<td><strong>mutate.net 1.0.0-preview6</strong> (7 hosts)</td>
+<td style="text-align: right;">1,793</td>
+<td style="text-align: right;"><strong>41.0 s</strong></td>
+<td style="text-align: right;">4.7×</td>
+</tr>
+<tr>
+<td>Mutate.Core (current code)</td>
+<td>mutate.net before preview6</td>
+<td style="text-align: right;">1,793</td>
+<td style="text-align: right;">74.9 s</td>
+<td style="text-align: right;">2.6×</td>
+</tr>
+<tr>
+<td>Mutate.Core (current code)</td>
+<td>Stryker.NET 5.2.0, MTP runner</td>
+<td style="text-align: right;">1,281</td>
+<td style="text-align: right;">194.1 s</td>
+<td style="text-align: right;"></td>
+</tr>
+<tr>
+<td>Calculator</td>
+<td>mutate.net 1.0.0-preview6</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">7.3 s</td>
+<td style="text-align: right;">2.1×</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>The mutant phase was 97% of the Bank run. Its test hosts mostly wait on I/O, so the old default of half the cores
+left the machine idle; and a mutant killed by a 1 ms unit test still waited for the 50 to 400 ms end-to-end tests
+the framework had already started. See <a href="performance.html#enterprise-solutions">performance.md</a>.</li>
+<li>The Mutate.Core rows are the code at the time of preview6, which has grown since the rows above, so they are not
+comparable with them.</li>
+</ul>
+<h3 id="javascripttypescript-preview3-and-preview5">JavaScript/TypeScript, preview3 and preview5<a class="anchor" href="#javascripttypescript-preview3-and-preview5" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Sample</th>
+<th>Tool</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Timeouts</th>
+<th style="text-align: right;">Wall time</th>
+<th style="text-align: right;">CPU time</th>
+<th style="text-align: right;">Peak memory</th>
+<th style="text-align: right;">Processes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vitest</td>
+<td><strong>mutate.net 1.0.0-preview5</strong>, Rust engine</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;"><strong>4.8 s</strong></td>
+<td style="text-align: right;">9.2 s</td>
+<td style="text-align: right;">507 MB</td>
+<td style="text-align: right;">44</td>
+</tr>
+<tr>
+<td>Vitest</td>
+<td>mutate.net, Rust engine</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">9.0 s</td>
+<td style="text-align: right;">17.7 s</td>
+<td style="text-align: right;">640 MB</td>
+<td style="text-align: right;">46</td>
+</tr>
+<tr>
+<td>Vitest</td>
+<td>mutate.net, Babel engine</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">9.0 s</td>
+<td style="text-align: right;">17.8 s</td>
+<td style="text-align: right;">643 MB</td>
+<td style="text-align: right;">45</td>
+</tr>
+<tr>
+<td>Vitest</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">4.1 s</td>
+<td style="text-align: right;">10.0 s</td>
+<td style="text-align: right;">838 MB</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td>Jest</td>
+<td><strong>mutate.net 1.0.0-preview5</strong>, Rust engine</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;"><strong>4.4 s</strong></td>
+<td style="text-align: right;">9.4 s</td>
+<td style="text-align: right;">645 MB</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>Jest</td>
+<td>mutate.net, Rust engine</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">10.3 s</td>
+<td style="text-align: right;">22.7 s</td>
+<td style="text-align: right;">1.03 GB</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>Jest</td>
+<td>mutate.net, Babel engine</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">10.5 s</td>
+<td style="text-align: right;">23.7 s</td>
+<td style="text-align: right;">1.02 GB</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td>Jest</td>
+<td>StrykerJS 10.2.0</td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">8.1 s</td>
+<td style="text-align: right;">21.4 s</td>
+<td style="text-align: right;">1.85 GB</td>
+<td style="text-align: right;">10</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>preview5 closes the gap.</strong> With the hit limit, the two endless-loop mutants end at once: the
+mutant phase on Vitest took 3.8 s instead of 8.2 s. preview5 was 1.2× slower than StrykerJS on Vitest
+(4.8 s against 4.1 s) and 1.8× faster on Jest (4.4 s against 8.1 s). The rows without a version are preview3.</li>
+<li><strong>Why preview3 was slower here.</strong> Two mutants make the loop on line 36 of <code>calc.ts</code> endless (its condition to
+<code>true</code>, and <code>i++</code> to <code>i--</code>). preview3 let each run until the 5 s timeout: its <code>mutants</code> phase took 8.2 s while
+the tool itself used 0.6 s of CPU. With <code>--timeout-ms 1000</code> the whole Vitest run took 5.7 s. StrykerJS injects a
+hit counter into the instrumented code (<code>hitLimit</code>) and stops a test as soon as a mutant runs far more often than
+in the dry run, so it reports the endless loop as a timeout almost at once.</li>
+<li>On the 8-core machine in <a href="benchmarks.html">benchmarks.md</a> the order was the other way round (mutate.net 8.0 s
+against StrykerJS 8.9 s on Vitest, 9.5 s against 13.9 s on Jest). With 4 cores, fewer workers share the 5 s
+timeouts, so they weigh more.</li>
+</ul>
+<h2 id="the-tools">The tools<a class="anchor" href="#the-tools" aria-label="Link to this section">#</a></h2>
+<h3 id="mutation-engines">Mutation engines<a class="anchor" href="#mutation-engines" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version, release</th>
+<th>What it is</th>
+<th>How it runs mutants</th>
+<th>Test runners</th>
+<th>Result here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>mutate.net</strong> (<code>dotnet-mutate</code>)</td>
+<td>1.0.0-preview7, Dec 2026</td>
+<td>A fast, cross-platform, polyglot mutation testing tool for .NET, JavaScript/TypeScript, Python, Go and Rust</td>
+<td>Mutant schemata: all mutants in one build, switched at run time; per-test coverage; warm test hosts; result cache</td>
+<td>MTP, VSTest (preview7); Vitest, Jest, and from preview7 Mocha, Jasmine, Karma, Cucumber, Tap, command; cargo, go test, pytest</td>
+<td>Ran on everything</td>
+</tr>
+<tr>
+<td><strong>Stryker.NET</strong> (<code>dotnet-stryker</code>)</td>
+<td>5.2.0, Nov 2026</td>
+<td>The reference .NET tool</td>
+<td>Mutant schemata, per-test coverage, mutation levels, since/baseline incremental</td>
+<td>VSTest, MTP</td>
+<td>Ran on both C# projects</td>
+</tr>
+<tr>
+<td><strong>StrykerJS</strong> (<code>@stryker-mutator/core</code>)</td>
+<td>10.2.0</td>
+<td>The reference JS/TS tool</td>
+<td>Mutant schemata, per-test coverage, hit limit for endless loops, static-mutant detection, checker plugins (TypeScript) to drop invalid mutants, incremental mode</td>
+<td>Vitest, Jest, Mocha, Karma, Jasmine, Cucumber, Tap, command</td>
+<td>Ran on every JS sample (Cucumber 12, not 13)</td>
+</tr>
+<tr>
+<td><strong>Mutato</strong> (<code>mutato</code>)</td>
+<td>0.9.10, Dec 2026, preview</td>
+<td>A new C# tool with early F# support, MIT</td>
+<td>Mutant schemata through a wrapper around the compiler, per-test coverage, warm processes that call the test framework directly; history of earlier runs, with opt-in reuse</td>
+<td>xUnit, NUnit, MSTest, TUnit; MTP and VSTest</td>
+<td>Ran on the Calculator (C#, F#), the C# Bank and 18 projects of mutate.net</td>
+</tr>
+<tr>
+<td><strong>PIT</strong> (<code>pitest-maven</code>)</td>
+<td>1.24.0</td>
+<td>The reference Java tool</td>
+<td>Changes the bytecode, so nothing is compiled again; per-test coverage</td>
+<td>JUnit 5, through its plugin, here</td>
+<td>Ran on both Java samples</td>
+</tr>
+<tr>
+<td><strong>Mull</strong> (<code>mull-runner</code>)</td>
+<td>0.40.0</td>
+<td>Mutation testing for C and C++</td>
+<td>A clang plugin puts every mutant into LLVM's intermediate code in one build; runs the whole test program for each mutant, and leaves out mutants on lines that no test reaches</td>
+<td>Runs a test program as a whole</td>
+<td>Ran on the C and C++ samples, with clang 18</td>
+</tr>
+<tr>
+<td><strong>Infection</strong> (<code>infection/infection</code>)</td>
+<td>0.35.16</td>
+<td>The reference PHP tool</td>
+<td>Changes the source through its syntax tree; tests chosen by coverage; a PHPUnit process per mutant</td>
+<td>PHPUnit here</td>
+<td>Ran on both PHP samples</td>
+</tr>
+<tr>
+<td><strong>stryker-netx</strong> (<code>dotnet-stryker-netx</code>)</td>
+<td>3.3.13, Jun 2026</td>
+<td>Community fork of Stryker.NET 4.14.1 for .NET 10 with <code>.slnx</code> support</td>
+<td>Schemata; 26/43/50 mutators by <code>--mutation-profile</code>; 5 equivalent-mutant filters</td>
+<td>VSTest only; test projects net8.0 to net10.0</td>
+<td>Calculator ran; Mutate.Core failed</td>
+</tr>
+<tr>
+<td><strong>FrameShift</strong> (<code>NetEvolve.FrameShift.Execution</code>)</td>
+<td>0.29.168, Oct 2026</td>
+<td>Execution check for the FrameShift analyzer</td>
+<td>Recompiles the given source files once per mutant against a built test output and reads the test host's exit code</td>
+<td>Any (runs the test host)</td>
+<td>Calculator ran with a workaround; Mutate.Core failed</td>
+</tr>
+<tr>
+<td><strong>Walker</strong> (<code>Walker.Cli</code>)</td>
+<td>0.1.0-preview.3, Oct 2026</td>
+<td>Diff-aware mutation testing for CI and AI agents</td>
+<td>One <code>dotnet build</code> per mutant of the changed lines; mutant and time budgets; isolated worktree; JSON for agents</td>
+<td>VSTest only</td>
+<td>Ran on both, with 6 operators</td>
+</tr>
+<tr>
+<td><strong>Faultify</strong></td>
+<td>0.2.0, Feb 2021</td>
+<td>IL-level mutation testing</td>
+<td>Rewrites compiled IL with Mono.Cecil</td>
+<td>VSTest</td>
+<td>Crashes on Linux (named memory maps are Windows-only)</td>
+</tr>
+<tr>
+<td><strong>Sabota</strong></td>
+<td>0.5.2, Dec 2026</td>
+<td>Mutation testing for F#</td>
+<td>FSharp.Compiler.Service AST, source-text mutation, a rebuild per category batch</td>
+<td>dotnet test</td>
+<td>Not run. For F#, Mutato was measured</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>faultify.cli</code> 0.0.2 is an earlier package of the same Faultify CLI.</p>
+<h3 id="wrappers-companions-and-other-tools">Wrappers, companions and other tools<a class="anchor" href="#wrappers-companions-and-other-tools" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Version, release</th>
+<th>What it is</th>
+<th>Result here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>StrykerRunner</strong></td>
+<td>1.2.0, May 2026</td>
+<td>Runs the installed Stryker.NET once per source project of a solution and merges the JSON reports into one HTML report. Cannot pass Stryker options, so VSTest only.</td>
+<td>Ran after changing a <code>..\</code> ProjectReference to <code>../</code>, which it cannot read on Linux. About 1.3 s over Stryker.NET alone.</td>
+</tr>
+<tr>
+<td><strong>stryker-agent</strong></td>
+<td>0.1.2, Jan 2026</td>
+<td>Answers questions about a Stryker.NET report for AI agents: summary, files, mutants, one mutant, export to JSONL or SQLite. Runs nothing.</td>
+<td>Works. Its score counts compile errors in the denominator: 33.3% on Mutate.Core where Stryker.NET reports 37.9%.</td>
+</tr>
+<tr>
+<td><strong>Penghou mutation harness</strong> (<code>mh</code>)</td>
+<td>0.1.0-preview.6, Dec 2026</td>
+<td>Orchestration and evidence layer over Stryker.NET 4.2.0, StrykerJS and cargo-mutants: campaign plans, activation checks, count reconciliation, SHA-256 evidence seals. No mutators.</td>
+<td>Not run: it needs a campaign config, and its Stryker.NET adapter is qualified on Windows only.</td>
+</tr>
+<tr>
+<td><strong>JitTest</strong></td>
+<td>1.0.1, Feb 2026</td>
+<td>Asks an LLM (Ollama or GitHub Models) to guess the intent of a git diff, invent a few realistic mutants and write throw-away tests that catch them. A test generator, not a mutation score.</td>
+<td>Not run: no LLM endpoint here.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="features-side-by-side">Features side by side<a class="anchor" href="#features-side-by-side" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>mutate.net</th>
+<th>Stryker.NET 5.2</th>
+<th>Mutato 0.9</th>
+<th>StrykerJS 10.2</th>
+<th>stryker-netx</th>
+<th>FrameShift</th>
+<th>Walker</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mutant schemata (one build)</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+<td>No (experimental switch mode)</td>
+</tr>
+<tr>
+<td>Per-test coverage</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No</td>
+<td>Coverage-based test choice</td>
+</tr>
+<tr>
+<td>Endless-loop detection</td>
+<td>Hit limit by default in every language, plus a timeout for deadlocks and awaits that never complete</td>
+<td>Timeout only</td>
+<td>Guards for loops, recursion and awaits, and a timeout; counted as killed</td>
+<td>Hit limit</td>
+<td>Timeout only</td>
+<td>Timeout only</td>
+<td>Timeout only</td>
+</tr>
+<tr>
+<td>Microsoft.Testing.Platform</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>n/a</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+</tr>
+<tr>
+<td>VSTest</td>
+<td>Yes (preview7)</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>n/a</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>.NET 11 projects</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Not checked</td>
+<td>n/a</td>
+<td>No</td>
+<td>Yes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td>Incremental runs</td>
+<td>Result cache, <code>--since</code>, portable incremental file (preview5)</td>
+<td><code>--since</code>, baseline</td>
+<td><code>--since</code>; opt-in <code>--reuse</code> from its run history</td>
+<td>Incremental file</td>
+<td><code>--since</code>, baseline</td>
+<td>No</td>
+<td>Git diff only</td>
+</tr>
+<tr>
+<td>Score thresholds, failing exit code</td>
+<td>Yes (preview5), shown in every report</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>Yes</td>
+<td>No (by design)</td>
+<td>Exit codes 0 to 3</td>
+</tr>
+<tr>
+<td>Mutant or time budget</td>
+<td><code>--max-mutants</code>, <code>--time-budget</code> (preview6)</td>
+<td>No</td>
+<td>Per-mutant timeout</td>
+<td>No</td>
+<td>No</td>
+<td>Per-mutant timeout</td>
+<td><code>--max-mutants</code>, total budget</td>
+</tr>
+<tr>
+<td>Solution-wide run</td>
+<td><code>--solution</code>, <code>--project-filter</code> (preview5); several projects and test projects, of several languages, in one run (preview8)</td>
+<td><code>--solution</code></td>
+<td>Several projects in one run</td>
+<td>n/a</td>
+<td><code>--solution</code>, <code>--all-projects</code></td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Equivalent-mutant filters</td>
+<td>11 filters, compile check per mutant (preview6)</td>
+<td>Compile check</td>
+<td>Compile check; skips logging, debug code and disposal</td>
+<td>Checker plugins</td>
+<td>5 filters</td>
+<td>Build check</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Reports</td>
+<td>JSON, HTML, Markdown, Stryker schema, own dashboard (preview5), GitHub job summary, JSON summary on stdout (preview6), TOON, PDF (preview7)</td>
+<td>JSON, HTML, dashboard</td>
+<td>HTML, Stryker schema, live terminal view, early desktop window</td>
+<td>JSON, HTML, dashboard, and more</td>
+<td>JSON, HTML, dashboard</td>
+<td>Console, HTML, Markdown, GitHub summary</td>
+<td>Text, JSON</td>
+</tr>
+<tr>
+<td>Line, branch and method coverage in the report</td>
+<td>All languages; no branches in Go and Rust (preview8)</td>
+<td>No</td>
+<td>Not checked</td>
+<td>No</td>
+<td>No</td>
+<td>Not checked</td>
+<td>Not checked</td>
+</tr>
+<tr>
+<td>Report format</td>
+<td>Own JSON schema, and mutation-testing-report-schema (preview5)</td>
+<td>mutation-testing-report-schema</td>
+<td>mutation-testing-report-schema</td>
+<td>mutation-testing-report-schema</td>
+<td>mutation-testing-report-schema</td>
+<td>Own</td>
+<td>Own</td>
+</tr>
+<tr>
+<td>Languages</td>
+<td>C#, F# (preview6), JS/TS, Rust, Go, Python; experimental: Java, C, C++, PHP, assembly, and compiled WebAssembly, machine code and LLVM IR (preview8)</td>
+<td>C#</td>
+<td>C#, F# (early)</td>
+<td>JS/TS</td>
+<td>C#</td>
+<td>C#</td>
+<td>C#</td>
+</tr>
+<tr>
+<td>Test filter</td>
+<td><code>--test-filter</code>, <code>dotnet test --filter</code> syntax (preview5)</td>
+<td><code>--test-case-filter</code></td>
+<td><code>--test-class</code>, <code>--exclude-test-class</code></td>
+<td><code>testFiles</code>, by file</td>
+<td><code>--test-case-filter</code></td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Dashboard</td>
+<td>Own, self-hosted, with badges and history (preview5); as a Windows, systemd or launchd service or a container (preview7)</td>
+<td>Stryker dashboard service</td>
+<td>No</td>
+<td>Stryker dashboard service</td>
+<td>Stryker dashboard service</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Source-generated code</td>
+<td>IL mutation, <code>--il generated</code> (preview5)</td>
+<td>No</td>
+<td>Generated files, <code>--include-generated</code></td>
+<td>n/a</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Mutation levels or profiles</td>
+<td>Profiles <code>default</code>/<code>strong</code>/<code>all</code> and Stryker's levels (preview6)</td>
+<td>Levels</td>
+<td>An option per extra mutator</td>
+<td>n/a</td>
+<td>Levels and profiles</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Static mutants</td>
+<td>Flagged, fresh process, <code>--ignore-static</code> (preview6)</td>
+<td>No</td>
+<td>Fresh process</td>
+<td><code>ignoreStatic</code></td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Kill confirmation (flaky tests)</td>
+<td><code>--confirm-kills</code> (preview7)</td>
+<td>No</td>
+<td>On by default</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td><code>--confirm-kills</code></td>
+</tr>
+<tr>
+<td>Suggested tests for survivors</td>
+<td><code>report suggest-tests</code>, opt-in LLM (preview7)</td>
+<td>No</td>
+<td>No; MCP server for coding agents</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>FsCheck and CsCheck tests</td>
+<td>Fixed inputs, 17 mutators for each kind of test (preview7)</td>
+<td>Runs them with random inputs; verdicts change between runs</td>
+<td>Not checked</td>
+<td>n/a</td>
+<td>Not checked</td>
+<td>Not checked</td>
+<td>Not checked</td>
+</tr>
+<tr>
+<td>Architecture tests (NetArchTest, ArchUnitNET)</td>
+<td>Found on their own, 13 <code>arch.*</code> mutators, run on the original assembly (preview7)</td>
+<td>No mutators for them</td>
+<td>No mutators for them</td>
+<td>n/a</td>
+<td>No mutators for them</td>
+<td>No mutators for them</td>
+<td>No mutators for them</td>
+</tr>
+<tr>
+<td>Playwright for .NET tests</td>
+<td>9 mutators that a browser notices, 6 for page objects, 5 s instead of 30 s waits (after preview7)</td>
+<td>No mutators for them</td>
+<td>No mutators for them (not in its documentation)</td>
+<td>n/a</td>
+<td>No mutators for them</td>
+<td>No mutators for them</td>
+<td>No mutators for them</td>
+</tr>
+<tr>
+<td>Blazor <code>.razor</code> files</td>
+<td>C# and markup, 17 <code>blazor.*</code> mutators, tested with bUnit (preview7)</td>
+<td>No (<code>.cs</code> and code-behind only)</td>
+<td>Not checked</td>
+<td>n/a</td>
+<td>Not tried</td>
+<td>Not tried</td>
+<td>Not tried</td>
+</tr>
+<tr>
+<td>Razor Pages and MVC views (<code>.cshtml</code>)</td>
+<td>C# and markup, 14 <code>razorpages.*</code> mutators, tested over HTTP (after preview7)</td>
+<td>No (<code>.cs</code> only)</td>
+<td>Not checked</td>
+<td>n/a</td>
+<td>Not tried</td>
+<td>Not tried</td>
+<td>Not tried</td>
+</tr>
+<tr>
+<td>Several target frameworks</td>
+<td>The one the tests load is found; <code>--framework</code>, repeatable or <code>all</code>, for one report over several (after preview7)</td>
+<td>One, with <code>--target-framework</code></td>
+<td>Not checked</td>
+<td>n/a</td>
+<td>Not checked</td>
+<td>Not checked</td>
+<td>Not checked</td>
+</tr>
+<tr>
+<td>MAUI apps</td>
+<td>Through tests for <code>net11.0</code> or the Windows framework; no device tests (after preview7)</td>
+<td>Not tried</td>
+<td>Not tried</td>
+<td>n/a</td>
+<td>Not tried</td>
+<td>Not tried</td>
+<td>Not tried</td>
+</tr>
+<tr>
+<td>Tests inside browser WebAssembly</td>
+<td>MSTest under Node.js (after preview7)</td>
+<td>Not tried</td>
+<td>Not tried</td>
+<td>n/a</td>
+<td>Not tried</td>
+<td>Not tried</td>
+<td>Not tried</td>
+</tr>
+<tr>
+<td>TypeScript type check</td>
+<td><code>--ts-checker</code> (preview6)</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>Checker plugin</td>
+<td>n/a</td>
+<td>n/a</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>Phase timings</td>
+<td><code>--timings</code> (preview6)</td>
+<td>No</td>
+<td>Yes</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td>Install</td>
+<td>.NET tool; also installers for Windows (.exe, .msi), Debian/Ubuntu (.deb) and macOS (.pkg, not tested on a Mac) and install scripts for every system, with a choice of languages, test runners, frameworks, reporters and tools; all but the .deb without an administrator (preview7). winget, apt, Homebrew and npm packages are built and not published yet</td>
+<td>.NET tool</td>
+<td>.NET tool</td>
+<td>npm</td>
+<td>.NET tool</td>
+<td>.NET tool</td>
+<td>.NET tool</td>
+</tr>
+<tr>
+<td>TUnit projects</td>
+<td>Yes; <code>[Explicit]</code> tests left out (preview7)</td>
+<td>Yes, with <code>--test-runner mtp</code></td>
+<td>Yes</td>
+<td>n/a</td>
+<td>No (VSTest only)</td>
+<td>Not tried</td>
+<td>No (VSTest only)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Tool</th>
+<th>Mutators</th>
+<th>What they cover</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>mutate.net, C#</td>
+<td>298 ids by default and 342 with <code>--mutator-profile all</code> now (227 in preview5 and 268 in preview6), plus 37 <code>il.*</code> with <code>--il</code>, plus 13 <code>arch.*</code> for architecture tests (preview7; 6 by default). With the Blazor, Razor Pages, property-test and Playwright ids, and 5 for parallel tasks, 7 for stores and 56 for reactive libraries after preview7, 449 in total</td>
+<td>arith, rel, eq, logic, bool, unary, bit, assign, conditional, null, checked, string (25), math (51), linq (43), regex (14), pattern (12), initializer, statement, block, async (ConfigureAwait, WhenAll ↔ WhenAny), parallel (loops); the IL set covers arithmetic, comparisons, branches, bitwise and constants in compiled code</td>
+</tr>
+<tr>
+<td>mutate.net, C#, FsCheck and CsCheck tests</td>
+<td>17 <code>property.*</code> ids (preview7), on when such tests are found</td>
+<td>algebra (3), stateful (2), metamorphic, specification, parallel (3), equality (3), regression (3), performance</td>
+</tr>
+<tr>
+<td>mutate.net, stores</td>
+<td><code>store.*</code> ids (after preview7): 7 for C# (Fluxor), 7 for F# (Fluxor, Elmish), 13 for JS/TS (Redux, Redux Toolkit, <code>useReducer</code>, NgRx, redux-saga), 1 for Rust (Yew), 2 for Go (Bubble Tea)</td>
+<td>reducers, effects, dispatch, middleware, entity adapters, selectors (<a href="stores.html">stores.md</a>)</td>
+</tr>
+<tr>
+<td>mutate.net, reactive libraries</td>
+<td><code>rx.*</code> ids (after preview7): 49 for C# (Rx.NET, R3) and F#, 45 for JS/TS (RxJS), 44 for Python (RxPY), 42 for Java (RxJava, Reactor), 36 for PHP (RxPHP), 36 for Go (RxGo, ro), 13 for Rust (rxrust, futures), plus 7 <code>reactiveui.*</code> for C#</td>
+<td>combining, inner streams, selection, time, errors, sharing, subscriptions, view models (<a href="reactive.html">reactive.md</a>)</td>
+</tr>
+<tr>
+<td>mutate.net, C#, Playwright</td>
+<td>15 <code>playwright.*</code> ids (after preview7), 9 of them on when Playwright tests are found</td>
+<td>page (5): visibility, controls, roles, labels, links; server (4): failed answers, hidden errors, redirects, authorization; api (6): assertions, actions, state, elements, filters</td>
+</tr>
+<tr>
+<td>Stryker.NET 5.2.0</td>
+<td>26</td>
+<td>Binary expression, boolean, negate condition, conditional, assignment, prefix and postfix unary, checked, string, string empty, string method, string method to constant, interpolated string, LINQ, math, collection expression, array creation, initializer, object creation, block, statement, null coalescing, regex, is-pattern, relational and binary patterns</td>
+</tr>
+<tr>
+<td>Mutato 0.9.10</td>
+<td>17 kinds seen on the C# Bank by default, and 17 command-line options that add more (3 of them for F# only)</td>
+<td>Comparison, equality, logical, arithmetic, assignment, update, unary, boolean, string, string method, return value, initializer value, forced condition, pattern, block removal, LINQ, data table; opt-in: guards, assignments, calls, numbers, <code>Math</code>, date and time units, null handling and more</td>
+</tr>
+<tr>
+<td>stryker-netx 3.3.13</td>
+<td>26 default, 43 Stronger, 50 All</td>
+<td>The Stryker.NET 4.14.1 set, plus operator deletion, inline constants, constant replacement, full relational matrix, type-driven return, constructor null, naked receiver, argument propagation, match guard, switch arm deletion, <code>with</code> expression, member variable, method body replacement, async/await, ConfigureAwait, WhenAll to WhenAny, DateTime, Span/Memory, exception swap, unary operator insertion</td>
+</tr>
+<tr>
+<td>FrameShift 0.29.168</td>
+<td>38</td>
+<td>Arithmetic, relational, equality, logical and bitwise operators and assignments, increment and decrement, unary, negation, boolean, numeric, string and nullable literals, conditional, null coalescing, checked context, parenthesization, statement removal, optional argument removal, collection initializer, LINQ, Math, string methods, case conversion, <code>CultureInfo</code>, format provider, <code>StringComparer</code> and <code>StringComparison</code>, 10 regex mutators</td>
+</tr>
+<tr>
+<td>Walker 0.1.0-preview.3</td>
+<td>6</td>
+<td>Conditional boundary, equality, null handling, boolean logic, return value, arithmetic, plus custom faults from a manifest</td>
+</tr>
+<tr>
+<td>Faultify 0.2.0</td>
+<td>9 analyzers</td>
+<td>Arithmetic, comparison, logical and bitwise opcodes, boolean branches, boolean, number and string constants, arrays, variables, all on IL</td>
+</tr>
+<tr>
+<td>mutate.net, Blazor</td>
+<td>13 more ids by default, 4 more with <code>strong</code> (preview7)</td>
+<td>Event handlers and modifiers, <code>@bind</code>, component parameters, child content, <code>@ref</code>, output, dynamic attributes, <code>EventCallback</code>, <code>StateHasChanged</code>, <code>ShouldRender</code>; opt-in: static markup and attributes, <code>@key</code>, <code>@rendermode</code></td>
+</tr>
+<tr>
+<td>mutate.net, Razor Pages and MVC views</td>
+<td>11 more ids by default, 3 more with <code>strong</code> (after preview7)</td>
+<td>Output, raw HTML, dynamic attributes, partial views, sections, tag helpers and their attributes, redirects, errors and route values of page handlers; opt-in: static text and attributes, output without encoding</td>
+</tr>
+<tr>
+<td>mutate.net, F#</td>
+<td>185 ids by default (preview7; 30 in preview6), 223 with <code>--mutator-profile all</code>; 243 and 284 after preview7</td>
+<td>The C# set where F# has the syntax: arith, rel, eq, logic, bit, unary, conditional, bool, null (options), pattern, string (25), math (51), linq (43, the <code>List</code>, <code>Seq</code>, <code>Array</code> and <code>Set</code> functions included), regex (14), number, collection, initializer, statement, block, checked, async (ConfigureAwait, WhenAll ↔ WhenAny), parallel (loops)</td>
+</tr>
+<tr>
+<td>Sabota 0.5.2 (F#)</td>
+<td>9 categories</td>
+<td>Arithmetic, boolean, conditional, control flow, equality, option, relational boundary and reversal, return list value, plus custom union-case swaps</td>
+</tr>
+<tr>
+<td>mutate.net, JS/TS</td>
+<td>130 ids in 21 groups (72 in preview5)</td>
+<td>arith, rel, eq, logic, bool, unary, update, bit, assign, cond, string, array, object, optional, method, statement, block, arrow, regex (14), store (13), rx (45)</td>
+</tr>
+<tr>
+<td>StrykerJS 10.2.0</td>
+<td>18</td>
+<td>Arithmetic, array declaration, arrow function, assignment, bitwise, block statement, boolean literal, conditional expression, empty expression, equality, logical, method expression, object literal, optional chaining, regex, string literal, unary, update</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Mutants each tool made on <code>tests/fixtures/Calculator</code>: stryker-netx with <code>--mutation-profile All</code> 177 (27 of them
+compile errors, 14 timeouts, none of which count as mutants in mutate.net), FrameShift 45, mutate.net 29, Stryker.NET 26, stryker-netx by default 26, Walker 5.</p>
+<h2 id="what-failed-and-why">What failed, and why<a class="anchor" href="#what-failed-and-why" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>FrameShift on Mutate.Core:</strong> all 746 mutants failed to build. It compiles the files it is given without
+running source generators, so the System.Text.Json contexts in <code>MutationReport.cs</code> and <code>ResultCache.cs</code> have no
+generated half (CS0534).</li>
+<li><strong>stryker-netx on Mutate.Core:</strong> &quot;Internal error due to compile error&quot;. Its workspace did not resolve the
+System.IO.Hashing package, so <code>XxHash128</code> was missing before any mutation was placed.</li>
+<li><strong>stryker-netx and Walker on MTP projects:</strong> neither can run Microsoft.Testing.Platform test projects, which is
+what both C# projects measured here and the xUnit v3 templates use. Walker passes <code>--logger trx</code>, which MTP rejects.</li>
+<li><strong>Walker <code>--isolate</code> on Mutate.Core:</strong> &quot;Unevaluated build expressions cannot be isolated&quot;, because of the
+repository's <code>Directory.Build.props</code>. It ran without isolation.</li>
+<li><strong>StrykerRunner on Linux:</strong> found no source project until the test project's <code>ProjectReference</code> used <code>/</code>.</li>
+<li><strong>Faultify:</strong> <code>PlatformNotSupportedException: Named maps are not supported</code>. It targets .NET Core 3.1.</li>
+</ul>
+<h2 id="what-mutatenet-could-adopt">What mutate.net could adopt<a class="anchor" href="#what-mutatenet-could-adopt" aria-label="Link to this section">#</a></h2>
+<p>Ranked by value for mutate.net's users against the work it takes. Effort is S (a day or less), M (a few days)
+or L (a week or more). Each idea is described as it stood when it was proposed, so &quot;today&quot; is before it was adopted. The Status
+column says where each one went in <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/docs/release-plan.md">the release plan</a>.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Rank</th>
+<th>Idea</th>
+<th>From</th>
+<th>Value</th>
+<th>Effort</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td><strong>Hit limit for endless loops.</strong> Count how often each mutant's switch runs during a test, compare with the dry run, and end the test once a mutant runs, say, 100× more, reporting it at once (since preview7 as a hit limit of its own, not as a timeout). Cuts the 5 s wait per endless loop that made mutate.net slower than StrykerJS here. The runtime switches in every language module could count hits.</td>
+<td>StrykerJS (<code>hitLimit</code>)</td>
+<td>High</td>
+<td>M</td>
+<td>Done in preview5</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td><strong>Score thresholds and a failing exit code.</strong> <code>thresholds: { high, low, break }</code> and <code>--break-at</code>, so CI fails below a score. The Stryker config migration drops these today.</td>
+<td>Stryker.NET, StrykerJS, Walker</td>
+<td>High</td>
+<td>S</td>
+<td>Done in preview5</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td><strong>Write the mutation-testing-report-schema JSON</strong> as another reporter. Opens the Stryker dashboard, the mutation-testing-elements HTML report, stryker-agent, StrykerRunner merging and Penghou to mutate.net reports with no extra work.</td>
+<td>Stryker.NET, StrykerJS, stryker-agent</td>
+<td>High</td>
+<td>S</td>
+<td>Done in preview5</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td><strong>Regex mutators for JavaScript/TypeScript.</strong> The C# side has 14 <code>regex.*</code> mutators; regex literals and <code>new RegExp(&quot;...&quot;)</code> in JS get none. The README says the JS set covers StrykerJS, which has a regex mutator.</td>
+<td>StrykerJS</td>
+<td>High</td>
+<td>S to M</td>
+<td>Done in preview5</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td><strong>Solution-wide runs.</strong> <code>--solution Bank.slnx</code> mutates every non-test project, finds each one's tests, shares test hosts, and writes one merged report.</td>
+<td>Stryker.NET, stryker-netx, StrykerRunner</td>
+<td>High</td>
+<td>M</td>
+<td>Done in preview5</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td><strong>Agent- and CI-friendly output.</strong> A short JSON summary on stdout (<code>--format json</code>), stable exit codes (passed, survivors, infrastructure error, incomplete), a GitHub Actions job-summary reporter, and query commands over a report (<code>dotnet mutate report survivors</code>, <code>mutant &lt;id&gt;</code>).</td>
+<td>Walker, FrameShift, stryker-agent</td>
+<td>Medium</td>
+<td>S to M</td>
+<td>Done in preview6</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td><strong>Mutant and time budgets.</strong> <code>--max-mutants</code> and <code>--time-budget</code>, picking mutants spread across files, and reporting the run as incomplete when the budget ends. Useful for pull-request checks next to <code>--since</code>.</td>
+<td>Walker</td>
+<td>Medium</td>
+<td>S</td>
+<td>Done in preview6</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td><strong>Ignore or flag static mutants</strong> (mutants in initializers that every test reaches once and that need a fresh process).</td>
+<td>StrykerJS (<code>ignoreStatic</code>)</td>
+<td>Medium</td>
+<td>S</td>
+<td>Done in preview6</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td><strong>Equivalent-mutant filters.</strong> Skip mutants that cannot change behaviour, such as <code>x * 1</code>, <code>x / 1</code>, <code>!!b</code>, a boundary change on a value that is always an exact match, and mutants Roslyn's semantic model proves identical. Raises the score's meaning and saves test time.</td>
+<td>stryker-netx</td>
+<td>Medium</td>
+<td>M</td>
+<td>Done in preview6</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td><strong>Opt-in stronger mutators behind a profile.</strong> For example <code>--mutators stronger</code>: constant replacement, the full relational matrix, switch-arm deletion, <code>with</code>-expression removal, <code>DateTime</code> add sign, <code>StringComparison</code>/<code>CultureInfo</code>/format-provider arguments, optional-argument removal, type-driven return values, exception swap.</td>
+<td>stryker-netx, FrameShift</td>
+<td>Medium</td>
+<td>M</td>
+<td>Done in preview6</td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td><strong>TypeScript checker for JS/TS.</strong> Type-check each mutant and report the ones that cannot compile as compile errors instead of counting them as killed.</td>
+<td>StrykerJS checker plugins</td>
+<td>Medium</td>
+<td>M</td>
+<td>Done in preview6</td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td><strong>Kill confirmation.</strong> Rerun the failing tests of a killed mutant on the original code to catch flaky tests that would inflate the score.</td>
+<td>Walker (<code>--confirm-kills</code>)</td>
+<td>Low to medium</td>
+<td>S</td>
+<td>Done in preview7</td>
+</tr>
+<tr>
+<td style="text-align: right;">13</td>
+<td><strong>F# support</strong> as another language module.</td>
+<td>Sabota</td>
+<td>Medium for F# teams</td>
+<td>L</td>
+<td>Done in preview6; as many mutators as C# where F# has the syntax in preview7</td>
+</tr>
+<tr>
+<td style="text-align: right;">14</td>
+<td><strong>Suggest a test for a survivor</strong> with an LLM, as an opt-in step after the run.</td>
+<td>JitTest</td>
+<td>Low to medium</td>
+<td>L</td>
+<td>Done in preview7</td>
+</tr>
+<tr>
+<td style="text-align: right;">15</td>
+<td><strong>Cheaper test requests.</strong> Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process.</td>
+<td>Mutato</td>
+<td>High</td>
+<td>L</td>
+<td>Done another way for preview8: the requests stay, and cost less</td>
+</tr>
+<tr>
+<td style="text-align: right;">16</td>
+<td><strong>Isolation audit.</strong> Test a share of the mutants again under other conditions and report changed verdicts.</td>
+<td>Mutato (<code>--audit-percent</code>)</td>
+<td>Medium</td>
+<td>M</td>
+<td>Planned for preview9</td>
+</tr>
+<tr>
+<td style="text-align: right;">17</td>
+<td><strong>MCP server</strong>, so that coding agents start runs and read survivors.</td>
+<td>Mutato (<code>mutato mcp</code>)</td>
+<td>Medium</td>
+<td>M</td>
+<td>Planned for preview10</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Not worth adopting: a recompile or <code>dotnet build</code> per mutant (FrameShift, Walker) is what makes them 10 to 50×
+slower per mutant than schemata; IL-level mutation (Faultify) cannot show the mutant as source and breaks on
+newer compilers (mutate.net's own IL mutation, added in preview5, is limited to code with no source, such as generator output, and maps each mutant to its file and line through the PDB); evidence sealing (Penghou) serves audits more than developers.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/comparison.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="dashboard.html"><span>Previous</span>The dashboard</a><a rel="next" href="benchmarks.html"><span>Next</span>Benchmarks</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#summary">Summary</a></li>
+<li class="level-2"><a href="#how-it-was-measured">How it was measured</a></li>
+<li class="level-2"><a href="#speed">Speed</a></li>
+<li class="level-3"><a href="#the-bank-and-the-calculator-current-numbers">The Bank and the Calculator (current numbers)</a></li>
+<li class="level-3"><a href="#next-to-mutato-a-new-c-and-f-tool">Next to Mutato, a new C# and F# tool</a></li>
+<li class="level-3"><a href="#mutatenet-on-its-own-code">mutate.net on its own code</a></li>
+<li class="level-3"><a href="#three-tools-on-mutatenets-own-code">Three tools on mutate.net&#39;s own code</a></li>
+<li class="level-3"><a href="#preview7">preview7</a></li>
+<li class="level-3"><a href="#c-preview3-and-preview5">C#, preview3 and preview5</a></li>
+<li class="level-3"><a href="#large-solution-preview6">Large solution (preview6)</a></li>
+<li class="level-3"><a href="#javascripttypescript-preview3-and-preview5">JavaScript/TypeScript, preview3 and preview5</a></li>
+<li class="level-2"><a href="#the-tools">The tools</a></li>
+<li class="level-3"><a href="#mutation-engines">Mutation engines</a></li>
+<li class="level-3"><a href="#wrappers-companions-and-other-tools">Wrappers, companions and other tools</a></li>
+<li class="level-3"><a href="#features-side-by-side">Features side by side</a></li>
+<li class="level-2"><a href="#mutators">Mutators</a></li>
+<li class="level-2"><a href="#what-failed-and-why">What failed, and why</a></li>
+<li class="level-2"><a href="#what-mutatenet-could-adopt">What mutate.net could adopt</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

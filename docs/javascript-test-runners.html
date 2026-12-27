@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JavaScript test runners · mutate.net</title>
+<meta name="description" content="mutate.net runs JavaScript and TypeScript tests with every runner StrykerJS supports. Vitest and Jest came with the first previews; the others are new in …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/javascript-test-runners.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="JavaScript test runners · mutate.net">
+<meta property="og:description" content="mutate.net runs JavaScript and TypeScript tests with every runner StrykerJS supports. Vitest and Jest came with the first previews; the others are new in …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/javascript-test-runners.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html" aria-current="page">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="javascript-and-typescript-test-runners">JavaScript and TypeScript test runners</h1>
+<p>mutate.net runs JavaScript and TypeScript tests with every runner StrykerJS supports. Vitest and Jest came with the
+first previews; the others are new in 1.0.0-preview7.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Runner</th>
+<th>Checked with</th>
+<th>How mutants run</th>
+<th>Per-test coverage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>vitest</code></td>
+<td>Vitest 5</td>
+<td>Warm process</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>jest</code></td>
+<td>Jest 30</td>
+<td>Warm processes</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>mocha</code></td>
+<td>Mocha 8.2 to 12</td>
+<td>Warm worker process</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>jasmine</code></td>
+<td>Jasmine 4 to 7</td>
+<td>Warm worker process</td>
+<td>Yes</td>
+</tr>
+<tr>
+<td><code>karma</code></td>
+<td>Karma 6 with Jasmine, Mocha and QUnit; Angular 19 and 22</td>
+<td>One server and one browser stay open; the page reloads per run</td>
+<td>Yes with Jasmine and Mocha</td>
+</tr>
+<tr>
+<td><code>cucumber</code></td>
+<td>Cucumber 9 to 13</td>
+<td>Warm worker process</td>
+<td>Yes, per scenario</td>
+</tr>
+<tr>
+<td><code>tap</code></td>
+<td>node-tap, <code>node:test</code>, tape</td>
+<td>A Node.js process per test file</td>
+<td>Yes, per test file</td>
+</tr>
+<tr>
+<td><code>command</code></td>
+<td><code>npm test</code></td>
+<td>The whole command, once per mutant</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="choosing-the-runner">Choosing the runner<a class="anchor" href="#choosing-the-runner" aria-label="Link to this section">#</a></h2>
+<p>The runner is found from <code>package.json</code>: the first of Vitest, Jest, Karma, Mocha, Jasmine, Cucumber and Tap (or tape)
+that the project depends on. Without one, a <code>node --test</code> test script means <code>tap</code>, and any other test script means
+<code>command</code>. <code>--test-runner</code> (<code>testRunner</code> in mutate.json) overrides it:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> web/payments/package.json                                  <span class="comment"># found from package.json</span>
+dotnet mutate <span class="word">--project</span> web/payments/package.json <span class="word">--test-runner</span> cucumber           <span class="comment"># when the project has more than one</span>
+dotnet mutate <span class="word">--project</span> web/payments/package.json <span class="word">--test-command</span> <span class="text">&quot;npm run test:unit&quot;</span></code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>mutate.json</th>
+<th>For</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--test-runner</code></td>
+<td><code>testRunner</code></td>
+<td>all</td>
+<td>The runner, by the names above</td>
+</tr>
+<tr>
+<td><code>--test-runner-config</code></td>
+<td><code>testRunnerConfig</code></td>
+<td>mocha, jasmine, karma, cucumber</td>
+<td>The runner's config file; default: the one the runner finds itself</td>
+</tr>
+<tr>
+<td><code>--test-command</code></td>
+<td><code>testCommand</code></td>
+<td>command</td>
+<td>The shell command (default <code>npm test</code>); setting it selects this runner</td>
+</tr>
+<tr>
+<td><code>--test-files</code></td>
+<td><code>testFiles</code></td>
+<td>tap</td>
+<td>Globs of the test files; default: test folders and <code>*.test.*</code> files</td>
+</tr>
+<tr>
+<td><code>--test-node-args</code></td>
+<td><code>testNodeArgs</code></td>
+<td>mocha, jasmine, karma, cucumber, tap</td>
+<td>Node.js options for the test processes, such as <code>--import tsx</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Config files, <code>package.json</code> settings and TypeScript loaders (<code>tsx</code>, <code>ts-node</code>) are the runner's own and are used
+as they are.</p>
+<h2 id="what-happens-to-the-project">What happens to the project<a class="anchor" href="#what-happens-to-the-project" aria-label="Link to this section">#</a></h2>
+<p>Vitest and Jest take the instrumented code in memory. The other runners read files themselves, so mutate.net writes
+an instrumented copy of the project to <code>.mutate/sandbox</code> and runs the tests there. <code>node_modules</code> is linked, not
+copied. Your files are not changed, and the copy is deleted when the run ends. TypeScript files in the copy start with
+<code>// @ts-nocheck</code>, because instrumented code does not always type-check; use the
+<a href="typescript-checker.html">TypeScript checker</a> to leave out mutants that do not compile.</p>
+<h2 id="karma-and-angular">Karma and Angular<a class="anchor" href="#karma-and-angular" aria-label="Link to this section">#</a></h2>
+<p>Karma needs a browser: install one, or set <code>CHROME_BIN</code>. An Angular project whose tests run on Karma is started with
+<code>ng test</code> and the project's own builder, with or without a <code>karma.conf.js</code>. Angular projects on Vitest use the Angular
+CLI's own setup and have not been tried; <code>--test-command &quot;npx ng test --watch=false&quot;</code> is what to try there.</p>
+<p><strong>Give what a template reads an explicit type.</strong> Angular's compiler type-checks templates against the instrumented code, where an
+inferred type can be wider than in yours. A run then stops with &quot;Karma stopped before its browser was ready&quot; and a template
+error such as <code>TS2532: Object is possibly 'undefined'</code>. Write <code>computed&lt;string&gt;(() =&gt; ...)</code> instead of <code>computed(() =&gt; ...)</code>,
+and type form groups and resources, as <a href="https://github.com/rafsanulhasan/mutate.net/tree/main/samples/Bank/csharp/web/lending">the sample</a> does.</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Jest:</strong> one Jest project per run: with <code>projects</code> in the config, only the root project is used. Native ES modules
+(<code>--experimental-vm-modules</code>) are not supported.</li>
+<li><strong>Karma:</strong> only the first browser of the config is used. With a framework other than Jasmine or Mocha, every mutant
+that is reached runs all tests.</li>
+<li><strong>Tap:</strong> a test file is one test, so a mutant runs whole files, and static mutants are not marked as such.</li>
+<li><strong>Command:</strong> no coverage, so every mutant runs the whole command and none is reported as <code>NoCoverage</code>.
+An endless loop stops at the hit limit when the command runs the code in Node.js 20.16, 22.3 or later (Vitest, Jest,
+Mocha, a plain script); in a browser, or in an older Node.js, it runs into the time limit. Use this runner only when no other fits.</li>
+<li><strong>Workspaces:</strong> a package of a monorepo that imports another workspace package by name gets the original of that
+package, not the mutated copy. Run mutate.net on each package.</li>
+<li><strong>Old versions:</strong> Mocha before 8.2, Jasmine before 4 and Cucumber before 9 have not been tried or do not work; the
+command runner covers them.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/javascript-test-runners.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="fsharp.html"><span>Previous</span>F# support</a><a rel="next" href="typescript-checker.html"><span>Next</span>TypeScript checker</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#choosing-the-runner">Choosing the runner</a></li>
+<li class="level-2"><a href="#what-happens-to-the-project">What happens to the project</a></li>
+<li class="level-2"><a href="#karma-and-angular">Karma and Angular</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

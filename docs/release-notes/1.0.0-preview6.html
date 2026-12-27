@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dotnet-mutate 1.0.0-preview6 · mutate.net</title>
+<meta name="description" content="Released 2026-12-22. The plan behind it is in the release plan.">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview6.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="dotnet-mutate 1.0.0-preview6 · mutate.net">
+<meta property="og:description" content="Released 2026-12-22. The plan behind it is in the release plan.">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/release-notes/1.0.0-preview6.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../../assets/site.css">
+<script src="../../assets/theme.js"></script>
+<script type="module" src="../../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../../index.html"><img src="../../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../../features.html">Features</a>
+<a class="docs" href="../../docs/quick-start.html">Docs</a>
+<a href="../../docs/installation-guide.html">Install</a>
+<a href="../../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="../installation-guide.html">Installation guide</a></li>
+<li><a href="../quick-start.html">Quick start</a></li>
+<li><a href="../how-it-works.html">How it works</a></li>
+<li><a href="../migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="../installation.html">Every way to install</a></li>
+<li><a href="../installer-commands.html">Installer commands</a></li>
+<li><a href="../samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="../mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="../mutators.html">Every mutator</a></li>
+<li><a href="../fsharp.html">F# support</a></li>
+<li><a href="../javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="../typescript-checker.html">TypeScript checker</a></li>
+<li><a href="../python.html">Python</a></li>
+<li><a href="../java.html">Java</a></li>
+<li><a href="../c-and-cpp.html">C and C++</a></li>
+<li><a href="../php.html">PHP</a></li>
+<li><a href="../assembly.html">Assembly</a></li>
+<li><a href="../wasm.html">WebAssembly</a></li>
+<li><a href="../llvm.html">LLVM IR</a></li>
+<li><a href="../native.html">Machine code</a></li>
+<li><a href="../platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="../blazor.html">Blazor and bUnit</a></li>
+<li><a href="../razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="../playwright.html">Playwright tests (C#)</a></li>
+<li><a href="../property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="../architecture-tests.html">Architecture tests</a></li>
+<li><a href="../stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="../reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="../parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="../configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="../configuration.html">Settings files</a></li>
+<li><a href="../several-projects.html">Several projects in one run</a></li>
+<li><a href="../incremental.html">Incremental file</a></li>
+<li><a href="../budgets.html">Mutant and time budgets</a></li>
+<li><a href="../mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="../runsettings.html">.runsettings files</a></li>
+<li><a href="../static-mutants.html">Static mutants</a></li>
+<li><a href="../equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="../loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="../kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="../reports.html">Report formats</a></li>
+<li><a href="../code-coverage.html">Code coverage</a></li>
+<li><a href="../suggested-tests.html">Suggested tests</a></li>
+<li><a href="../agent-output.html">Agents and CI</a></li>
+<li><a href="../dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="../comparison.html">Next to other tools</a></li>
+<li><a href="../benchmarks.html">Benchmarks</a></li>
+<li><a href="../performance.html">Performance notes</a></li>
+<li><a href="../self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details open><summary>Releases</summary><ul>
+<li><a href="../milestones/index.html">Roadmap</a></li>
+<li><a href="../changelog.html">Changelog</a></li>
+<li><a href="1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="1.0.0-preview6.html" aria-current="page">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="dotnet-mutate-100-preview6">dotnet-mutate 1.0.0-preview6</h1>
+<p>Released 2026-12-22. The plan behind it is in <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/docs/release-plan.md">the release plan</a>.</p>
+<h2 id="new-features">New features<a class="anchor" href="#new-features" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>F# support.</strong> Point <code>--project</code> at an <code>.fsproj</code> (or run from an F# test project's folder). Files are parsed with
+FSharp.Compiler.Service, mutants are placed as <code>if MutantControl.Is n then mutated else original</code> on single-line
+expressions, and the project's own <code>fsc</code> compiles them; mutants that don't compile are found from the compiler's
+error positions and marked as compile errors. An F# <code>MutantControl</code> module shares the C# control page, so warm
+MTP hosts, per-test coverage and the hit limit work unchanged with F# or C# test projects. 30 mutators
+(arithmetic, relational, equality, logical, bitwise, unary, conditions, literals, list and array emptying);
+<code>list-mutators --language fsharp</code> lists them. The sample <code>samples/fsharp-calculator</code> runs 71 mutants in about
+9 s. See <a href="../fsharp.html">fsharp.md</a> for what is not mutated yet.</li>
+<li><strong>Output for agents and CI.</strong> <code>--format json</code> prints one compact JSON summary on stdout (score, thresholds,
+counts, survivors, report paths, exit code) and sends progress to stderr. The <code>github</code> reporter writes a job
+summary to <code>$GITHUB_STEP_SUMMARY</code> and annotates survivors on the diff. <code>report survivors</code> and <code>report mutant &lt;id&gt;</code>
+answer questions from an existing report without running anything. Exit codes are fixed: 0 success, 1 the run
+failed, 2 bad arguments or config, 3 score below <code>--break-at</code>, 4 incomplete (cancelled, or a budget left mutants
+untested), 5 a mutant survived and <code>--fail-on-survivors</code> is set. See <a href="../agent-output.html">agent-output.md</a>.</li>
+<li><strong>Mutant and time budgets.</strong> <code>--max-mutants &lt;n&gt;</code> and <code>--time-budget 15m</code> (<code>&quot;maxMutants&quot;</code>, <code>&quot;timeBudget&quot;</code>) test at
+most n mutants, or stop starting new ones when the time is up. The mutants tested are spread across files and
+mutator groups, the same ones on every run; the rest are <code>Ignored</code> (&quot;Not tested: ...&quot;) and out of the score, and
+the run is reported as incomplete (exit code 4). With <code>--incremental</code>, budgeted runs one after another cover the
+whole code base. See <a href="../budgets.html">budgets.md</a>.</li>
+<li><strong>Static mutants.</strong> Mutants in code that runs once per process (C# static constructors, static initializers and
+<code>[ModuleInitializer]</code>; JavaScript/TypeScript module top level; Python import time; Go package variables and
+<code>init</code>; F# module values) are marked <code>&quot;static&quot;: true</code>, run every test in a fresh process, and are counted in the
+summary. <code>--ignore-static</code> (<code>&quot;ignoreStatic&quot;</code>) skips them, as StrykerJS's <code>ignoreStatic</code> does. See
+<a href="../static-mutants.html">static-mutants.md</a>.</li>
+<li><strong>Equivalent-mutant filters.</strong> 11 C# filters drop mutants that cannot change behaviour, such as <code>x * 1</code> → <code>x / 1</code>
+or <code>b &lt; 300</code> → <code>b &lt;= 300</code> on a <code>byte</code>. They are not tested, not in the score, and are counted
+(<code>equivalentFiltered</code>) and listed in the report. <code>--keep-equivalent</code> keeps them; <code>--disable-equivalent-filter &lt;id&gt;</code>
+turns one off. See <a href="../equivalent-mutants.html">equivalent-mutants.md</a>.</li>
+<li><strong>Stronger mutator profile.</strong> <code>--mutator-profile strong</code> (<code>&quot;mutatorProfile&quot;</code>) adds 39 opt-in C# mutators: the full
+relational matrix, <code>0</code> ↔ <code>1</code> and <code>n</code> → <code>0</code> constants, switch arm and section removal, <code>with</code> removal, date and time
+sign flips, <code>StringComparison</code> and culture swaps, optional and format-provider argument removal, type-driven return
+values and exception swaps. <code>all</code> adds <code>n</code> → <code>n + 1</code> and <code>n</code> → <code>-n</code>. <code>--include-mutator</code> (<code>&quot;includeMutators&quot;</code>)
+turns on single ids or groups. See <a href="../mutator-profiles.html">mutator-profiles.md</a>.</li>
+<li><strong>Stryker.NET mutation levels.</strong> <code>--mutation-level Basic|Standard|Advanced|Complete</code> (<code>&quot;mutationLevel&quot;</code>) picks
+mutators the way Stryker.NET does, each kind at the level Stryker.NET 5.2 gives it. A Stryker config's
+<code>mutation-level</code> is now carried over. <code>list-mutators</code> shows each id's profile and level and filters by either.</li>
+<li><strong>TypeScript checker.</strong> <code>--ts-checker</code> (or <code>--checker typescript</code>, <code>&quot;checker&quot;: &quot;typescript&quot;</code>) type-checks every
+JS/TS mutant with the project's own <code>typescript</code> package and <code>tsconfig.json</code> before testing; mutants that don't
+compile are compile errors instead of kills. On the samples it rejects 7 of 46 mutants in about a second. See
+<a href="../typescript-checker.html">typescript-checker.md</a>.</li>
+<li><strong>Phase timings.</strong> <code>--timings</code> (<code>&quot;timings&quot;: true</code>) prints where the run spent its time, phase by phase and summed
+over the test hosts, with hints on the biggest costs. The JSON report carries the same figures.</li>
+</ul>
+<h2 id="enhancements">Enhancements<a class="anchor" href="#enhancements" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>Much faster on large real projects.</strong> preview5 was only 1.0 to 1.5 times faster than Stryker.NET on an
+enterprise banking solution, against about 2 times on our samples. On a generated banking-style solution
+(<code>bench/enterprise</code>, 368 tests with shared fixtures and slow end-to-end tests) the run went from 606 s to 197 s,
+5.1 times faster than Stryker.NET 5.2 (995 s); Mutate.Core went from 75 s to 41 s. Two causes, two fixes:
+<ul>
+<li><strong>More test hosts.</strong> Hosts that wait on I/O left more than half the machine idle. C# and F# runs now start one
+host per logical core (at most 16, it was half the cores), and when the coverage pass finds the hosts leaving
+cores idle, the mutant phase runs up to twice as many (at most 24). An explicit <code>--concurrency</code> is kept.</li>
+<li><strong>Test stages.</strong> A mutant's covering tests used to go to the test framework in one request, so a mutant killed by
+a 1 ms unit test still waited for the slow tests already running. Now they run fastest first in up to 3 requests
+(<code>--test-stages</code>, <code>&quot;testStages&quot;</code>; 1 turns it off), and a slower stage runs only if nothing failed yet.
+See <a href="../performance.html#enterprise-solutions">performance.md</a>.</li>
+</ul>
+</li>
+<li><strong>The <code>ConfigureAwait(false)</code> mutant stays on by default.</strong> An unreleased change had turned it off; it is on, and
+<code>--exclude-mutator async.configure-await-capture</code> turns it off.</li>
+<li><strong>F# test results are reused</strong> by the result cache and the incremental file: an F# test file is fingerprinted as
+a whole.</li>
+</ul>
+<h2 id="fixed">Fixed<a class="anchor" href="#fixed" aria-label="Link to this section">#</a></h2>
+<ul>
+<li><strong>C# verdicts are the same between runs of the same code and tests,</strong> and false kills are ruled out. On the
+enterprise trial four of 422 results changed between identical runs, and two mutants were reported as killed
+although every test passed with the same change made by hand.
+<ul>
+<li>A run stopped at its first failure went on in the warm test host while the next mutant was tested, so its tests
+could fail, time out or use up the hit limit of a mutant that was not theirs. The host now ends a run before it
+takes the next; one that does not stop within 2 seconds is replaced.</li>
+<li>Failures of a stopped run that were still being read could count against the next mutant, which was then
+reported as killed within a few milliseconds by a test that passes with it. Each result now belongs to the run
+it came from.</li>
+<li>Code that fills state the process keeps (a cache, a lazily loaded table) was tested only if the host had not run
+it yet, and could leave a mutated value behind for later mutants. The coverage pass now runs each test twice to
+find such code, and tests that pass only once per process; their mutants run in a fresh host.</li>
+<li>A mutant could be reported as killed because an earlier mutant had left the host in a bad state. The killing
+tests now run again in the same host with no mutant active, 25 kills at a time; if one fails, the host is
+replaced and the mutants judged there since the last check are tested again.</li>
+<li>A slow run is no longer a timeout while its tests keep finishing, up to three times the time limit.</li>
+<li>The killing test in reports was picked at random among the failed ones; it is now the first by name.</li>
+</ul>
+</li>
+<li>Rust test ids could change between runs, because cargo lists test binaries in the order their builds finish; they
+are now sorted.</li>
+<li>C# strong-profile work found and fixed: a crash binding a call made with <code>?.</code> on its own, <code>new T?()</code> mutants
+that did not compile, and enum <code>== 0</code> constants.</li>
+</ul>
+<h2 id="upgrading">Upgrading<a class="anchor" href="#upgrading" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Verdicts saved by earlier versions (<code>mutate-cache.json</code>, <code>mutate-incremental.json</code>) are ignored, because they may
+hold results of the bugs above: the first run with this version tests every mutant again.</li>
+<li>The coverage pass can take up to twice as long, since it runs each C# test twice. Some mutants that wrongly
+survived or were wrongly killed now get the right verdict, so scores can move a little either way.</li>
+<li>C# runs use more test hosts by default. Set <code>--concurrency</code> to keep the old number (half the cores).</li>
+<li>Exit code 4 (incomplete) and 5 (survivors with <code>--fail-on-survivors</code>) are new.</li>
+</ul>
+<h2 id="package">Package<a class="anchor" href="#package" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The NuGet readme lists the new features, F# among the languages, and the mutator counts with the strong profile
+and mutation levels.</li>
+<li>FSharp.Compiler.Service ships with the tool for F# support, which makes the package larger.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/release-notes/1.0.0-preview6.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="1.0.0-preview7.html"><span>Previous</span>dotnet-mutate 1.0.0-preview7</a><a rel="next" href="1.0.0-preview5.html"><span>Next</span>dotnet-mutate 1.0.0-preview5</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#new-features">New features</a></li>
+<li class="level-2"><a href="#enhancements">Enhancements</a></li>
+<li class="level-2"><a href="#fixed">Fixed</a></li>
+<li class="level-2"><a href="#upgrading">Upgrading</a></li>
+<li class="level-2"><a href="#package">Package</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../../docs/changelog.html">Changelog</a>
+<a href="../../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

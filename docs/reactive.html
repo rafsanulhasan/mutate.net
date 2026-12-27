@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rx and ReactiveUI · mutate.net</title>
+<meta name="description" content="A stream (an observable) sends values over time, and operators combine, select, delay and repair them. The rx.* mutators (new in preview8) change what an …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/reactive.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Rx and ReactiveUI · mutate.net">
+<meta property="og:description" content="A stream (an observable) sends values over time, and operators combine, select, delay and repair them. The rx.* mutators (new in preview8) change what an …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/reactive.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html" aria-current="page">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="rxnet-rxjs-reactiveui-and-other-reactive-libraries">Rx.NET, RxJS, ReactiveUI and other reactive libraries</h1>
+<p>A stream (an <em>observable</em>) sends values over time, and <em>operators</em> combine, select, delay and repair them. The <code>rx.*</code> mutators (new in
+preview8) change what an operator does to the stream: the older inner stream goes on, an error is no longer caught, values are not held back until a pause. The <code>reactiveui.*</code> mutators break view models of ReactiveUI: a property that changes
+without telling anyone, a command that can run when it should not.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Libraries</th>
+<th style="text-align: right;">Mutators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#c-and-f">C#</a></td>
+<td>System.Reactive (Rx.NET), R3, ReactiveUI</td>
+<td style="text-align: right;">49, and 7 for ReactiveUI</td>
+</tr>
+<tr>
+<td><a href="#c-and-f">F#</a></td>
+<td>System.Reactive, FSharp.Control.Reactive</td>
+<td style="text-align: right;">49</td>
+</tr>
+<tr>
+<td><a href="#javascript-and-typescript">JavaScript and TypeScript</a></td>
+<td>RxJS, Angular's <code>takeUntilDestroyed</code></td>
+<td style="text-align: right;">45</td>
+</tr>
+<tr>
+<td><a href="#python">Python</a></td>
+<td>RxPY (<code>reactivex</code>, and <code>rx</code> before version 4)</td>
+<td style="text-align: right;">44</td>
+</tr>
+<tr>
+<td><a href="#java">Java</a></td>
+<td>RxJava, Reactor</td>
+<td style="text-align: right;">42</td>
+</tr>
+<tr>
+<td><a href="#php">PHP</a></td>
+<td>RxPHP</td>
+<td style="text-align: right;">36</td>
+</tr>
+<tr>
+<td><a href="#go">Go</a></td>
+<td>RxGo 2, samber/ro</td>
+<td style="text-align: right;">36</td>
+</tr>
+<tr>
+<td><a href="#rust">Rust</a></td>
+<td>rxrust, the <code>StreamExt</code> of futures and tokio-stream</td>
+<td style="text-align: right;">13</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>There is nothing to configure. The mutators look at types or imports, and do nothing in code without such a library.
+The same change has the same id in every language. <code>--exclude-mutator rx.*</code> and <code>--exclude-mutator reactiveui.*</code> turn them off.
+<a href="mutators.html">mutators.md</a> lists every id for each language.</p>
+<h2 id="what-a-survivor-means">What a survivor means<a class="anchor" href="#what-a-survivor-means" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+<th>A survivor means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>how two streams are paired</td>
+<td>in every test both streams send in turn</td>
+</tr>
+<tr>
+<td><code>rx.merge-to-concat</code>, <code>rx.concat-to-merge</code></td>
+<td>side by side or one after the other</td>
+<td>no test has two streams that send in the same time</td>
+</tr>
+<tr>
+<td><code>rx.switch-to-merge</code>, <code>rx.merge-to-switch</code>, <code>rx.exhaust-to-merge</code></td>
+<td>which inner streams go on</td>
+<td>no test starts a second one while the first still runs</td>
+</tr>
+<tr>
+<td><code>rx.debounce-to-throttle</code>, <code>rx.throttle-to-debounce</code>, <code>rx.remove-debounce</code>, <code>rx.remove-throttle</code>, <code>rx.remove-delay</code>, <code>rx.remove-timeout</code></td>
+<td>time</td>
+<td>no test moves the clock, or sends values fast enough</td>
+</tr>
+<tr>
+<td><code>rx.take-*</code>, <code>rx.skip-*</code>, <code>rx.first-to-last</code>, <code>rx.last-to-first</code>, <code>rx.remove-take</code>, <code>rx.remove-filter</code>, <code>rx.remove-distinct</code></td>
+<td>which values pass</td>
+<td>no test sends a value that should be stopped</td>
+</tr>
+<tr>
+<td><code>rx.remove-take-until</code></td>
+<td>nothing ends the stream</td>
+<td>no test checks that the stream stops: often a memory leak</td>
+</tr>
+<tr>
+<td><code>rx.remove-catch</code>, <code>rx.remove-retry</code>, <code>rx.drop-error-handler</code>, <code>rx.error-to-completed</code></td>
+<td>errors</td>
+<td>no test makes the source fail</td>
+</tr>
+<tr>
+<td><code>rx.replay-to-publish</code>, <code>rx.remove-share</code></td>
+<td>what a second subscriber gets</td>
+<td>no test subscribes twice or late</td>
+</tr>
+<tr>
+<td><code>rx.remove-start-with</code>, <code>rx.remove-append</code>, <code>rx.remove-default-if-empty</code></td>
+<td>values that are added</td>
+<td>no test looks at the first or last value, or at an empty stream</td>
+</tr>
+<tr>
+<td><code>rx.remove-tap</code>, <code>rx.remove-finally</code>, <code>rx.drop-completed-handler</code></td>
+<td>side effects</td>
+<td>no test looks at them</td>
+</tr>
+<tr>
+<td><code>rx.leak-subscription</code></td>
+<td>a subscription that is never disposed (C#, F#)</td>
+<td>no test sends a value after the disposal</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="c-and-f">C# and F#<a class="anchor" href="#c-and-f" aria-label="Link to this section">#</a></h2>
+<p>The operators are recognized by type, whether they are called as <code>xs.Take(3)</code>, <code>Observable.Take(xs, 3)</code> or, in F#, <code>Observable.take 3</code>.
+Swaps are made only where the result has the same type, so no mutant breaks the build.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rx.switch-to-merge</code></td>
+<td><code>Switch()</code> → <code>Merge()</code></td>
+</tr>
+<tr>
+<td><code>rx.merge-to-switch</code></td>
+<td><code>Merge()</code> → <code>Switch()</code>, <code>SelectMany(f)</code> → <code>Select(f).Switch()</code></td>
+</tr>
+<tr>
+<td><code>rx.debounce-to-throttle</code></td>
+<td>Rx.NET's <code>Throttle(t)</code>, which waits for a pause, → <code>Sample(t)</code>; R3's <code>Debounce(t)</code> → <code>ThrottleLast(t)</code></td>
+</tr>
+<tr>
+<td><code>rx.remove-share</code></td>
+<td><code>Publish().RefCount()</code>, <code>Replay().RefCount()</code> and <code>Share()</code> are left out</td>
+</tr>
+<tr>
+<td><code>rx.leak-subscription</code></td>
+<td><code>subscription.DisposeWith(disposables)</code> → <code>subscription</code></td>
+</tr>
+<tr>
+<td><code>rx.remove-scheduler</code></td>
+<td><code>ObserveOn(s)</code>, <code>SubscribeOn(s)</code> and <code>Synchronize()</code> are left out. In the <a href="mutator-profiles.html"><code>strong</code> profile</a>: most tests run on one thread, where this changes nothing</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="reactiveui-c">ReactiveUI (C#)<a class="anchor" href="#reactiveui-c" aria-label="Link to this section">#</a></h3>
+<p>They work with ReactiveUI up to 23, which is built on System.Reactive, and with 24 and later, which has operators of its own.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+<th>A survivor means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>reactiveui.skip-notification</code></td>
+<td><code>this.RaiseAndSetIfChanged(ref field, value)</code> → <code>field = value</code></td>
+<td>no test listens to the property</td>
+</tr>
+<tr>
+<td><code>reactiveui.no-initial-value</code></td>
+<td><code>WhenAnyValue(...)</code> → <code>WhenAnyValue(...).Skip(1)</code></td>
+<td>no test looks at the state before the first change</td>
+</tr>
+<tr>
+<td><code>reactiveui.only-initial-value</code></td>
+<td><code>WhenAnyValue(...)</code> → <code>WhenAnyValue(...).Take(1)</code></td>
+<td>no test changes the property afterwards</td>
+</tr>
+<tr>
+<td><code>reactiveui.drop-can-execute</code></td>
+<td><code>ReactiveCommand.Create(run, canExecute)</code> → <code>ReactiveCommand.Create(run)</code></td>
+<td>no test looks at a command that must not run</td>
+</tr>
+<tr>
+<td><code>reactiveui.negate-can-execute</code></td>
+<td><code>canExecute</code> → its opposite</td>
+<td>no test looks at whether the command can run</td>
+</tr>
+<tr>
+<td><code>reactiveui.remove-suppress</code></td>
+<td><code>SuppressChangeNotifications()</code>, <code>DelayChangeNotifications()</code> → nothing is held back</td>
+<td>no test counts the notifications</td>
+</tr>
+<tr>
+<td><code>reactiveui.bind-to-one-way</code></td>
+<td><code>this.Bind(...)</code> → <code>this.OneWayBind(...)</code></td>
+<td>no test types something into the view</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ReactiveUI 28 replaces <code>WhenAnyValue</code> and <code>Bind</code> at compile time, with C# interceptors that name a call by its place in the file. mutate.net
+moves these along with the code, so other source generators with interceptors work now too.</p>
+<h2 id="javascript-and-typescript">JavaScript and TypeScript<a class="anchor" href="#javascript-and-typescript" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rx.switch-to-merge</code></td>
+<td><code>switchMap(f)</code> → <code>mergeMap(f)</code></td>
+</tr>
+<tr>
+<td><code>rx.merge-to-switch</code>, <code>rx.merge-to-concat</code></td>
+<td><code>mergeMap(f)</code> → <code>switchMap(f)</code>, <code>concatMap(f)</code></td>
+</tr>
+<tr>
+<td><code>rx.exhaust-to-merge</code></td>
+<td><code>exhaustMap(f)</code> → <code>mergeMap(f)</code></td>
+</tr>
+<tr>
+<td><code>rx.debounce-to-throttle</code></td>
+<td><code>debounceTime(t)</code> → <code>throttleTime(t)</code></td>
+</tr>
+<tr>
+<td><code>rx.remove-take-until</code></td>
+<td><code>takeUntil(other)</code> and Angular's <code>takeUntilDestroyed()</code> → <code>source =&gt; source</code></td>
+</tr>
+<tr>
+<td><code>rx.replay-to-publish</code></td>
+<td><code>shareReplay()</code> → <code>share()</code></td>
+</tr>
+<tr>
+<td><code>rx.drop-error-handler</code></td>
+<td><code>subscribe({ next, error })</code> → <code>subscribe({ next })</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>An operator that is left out becomes <code>source =&gt; source</code>, so the rest of the <code>pipe</code> stays. Operators are found by <code>import</code> or <code>require</code> of
+<code>rxjs</code>, <code>rxjs/operators</code> and <code>@angular/core/rxjs-interop</code>.</p>
+<h3 id="javascript-engines">JavaScript engines<a class="anchor" href="#javascript-engines" aria-label="Link to this section">#</a></h3>
+<p>mutate.net has two mutators for JavaScript, one in Rust and one with Babel, and both make the same mutants. The code they make has to do the same on
+every JavaScript engine. <code>js/test/rxjs-engines.mjs</code> runs 79 mutants from both on an engine and compares each stream with Node's.
+On December 25, 2026:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Engine</th>
+<th>Where it is used</th>
+<th>Version</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V8</td>
+<td>Node</td>
+<td>22.24</td>
+<td>the reference: each of the 79 mutants changes its stream</td>
+</tr>
+<tr>
+<td>V8</td>
+<td>Chromium</td>
+<td>159</td>
+<td>same</td>
+</tr>
+<tr>
+<td>V8</td>
+<td>Deno</td>
+<td>2.9.10</td>
+<td>same</td>
+</tr>
+<tr>
+<td>JavaScriptCore</td>
+<td>Bun</td>
+<td>1.4.5</td>
+<td>same</td>
+</tr>
+<tr>
+<td>JavaScriptCore</td>
+<td>WebKitGTK, by its <code>jsc</code></td>
+<td>2.52.6</td>
+<td>same</td>
+</tr>
+<tr>
+<td>SpiderMonkey</td>
+<td>GJS (GNOME)</td>
+<td>1.80.2, SpiderMonkey 115</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Hermes</td>
+<td>React Native</td>
+<td>0.12</td>
+<td>same, as ES5</td>
+</tr>
+<tr>
+<td>QuickJS</td>
+<td>embedded</td>
+<td>2021-03-27</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Boa</td>
+<td>embedded in Rust</td>
+<td>0.22</td>
+<td>same</td>
+</tr>
+<tr>
+<td>goja</td>
+<td>embedded in Go, such as k6</td>
+<td>of December 24, 2026</td>
+<td>same, also as ES5</td>
+</tr>
+<tr>
+<td>GraalJS</td>
+<td>Java</td>
+<td>25.6.5.1</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Rhino</td>
+<td>Java</td>
+<td>1.9.3</td>
+<td>same as ES5; it cannot read the ES2020 script</td>
+</tr>
+<tr>
+<td>Nashorn</td>
+<td>Java</td>
+<td>15.7</td>
+<td>same, as ES5</td>
+</tr>
+<tr>
+<td>Jint</td>
+<td>.NET</td>
+<td>4.18.2</td>
+<td>same</td>
+</tr>
+<tr>
+<td>Duktape</td>
+<td>embedded</td>
+<td>2.7</td>
+<td>same, as ES5</td>
+</tr>
+<tr>
+<td>MuJS</td>
+<td>embedded</td>
+<td>1.3.3</td>
+<td>same, as ES5</td>
+</tr>
+<tr>
+<td>engine262</td>
+<td>the language standard, written as a program</td>
+<td>December 2026</td>
+<td>same, but one run takes minutes</td>
+</tr>
+<tr>
+<td>NiL.JS</td>
+<td>.NET</td>
+<td>2.6.1725</td>
+<td><strong>differs</strong>: RxJS's <code>timeout</code> fails with a <code>TypeError</code>, in code without mutants too. It cannot read the ES2020 script</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>&quot;As ES5&quot; means that TypeScript translated the script first, for an engine without classes or arrow functions.</p>
+<p>Not checked, because they could not be had on the test machine: the Firefox and Safari browsers themselves (their engines were, through
+GJS, WebKitGTK and Bun), the newer Hermes that ships with React Native for phones only, Moddable XS and JerryScript.
+mutate.net itself runs JavaScript tests on <a href="javascript-test-runners.html">the runtimes listed here</a>.</p>
+<h2 id="python">Python<a class="anchor" href="#python" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rx.switch-to-merge</code></td>
+<td><code>ops.flat_map_latest(f)</code> → <code>ops.flat_map(f)</code></td>
+</tr>
+<tr>
+<td><code>rx.debounce-to-throttle</code></td>
+<td><code>ops.debounce(t)</code> → <code>ops.throttle_first(t)</code></td>
+</tr>
+<tr>
+<td><code>rx.remove-filter</code></td>
+<td><code>ops.filter(p)</code> is left out of the <code>pipe</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The handlers of <code>subscribe</code> have no <code>rx.*</code> id: the ordinary <code>call.*</code> mutators take each argument away.</p>
+<h2 id="java">Java<a class="anchor" href="#java" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rx.switch-to-merge</code></td>
+<td><code>switchMap(f)</code> → <code>flatMap(f)</code></td>
+</tr>
+<tr>
+<td><code>rx.first-to-last</code></td>
+<td><code>first(x)</code> → <code>last(x)</code>, <code>blockFirst()</code> → <code>blockLast()</code></td>
+</tr>
+<tr>
+<td><code>rx.remove-catch</code></td>
+<td><code>onErrorReturn(f)</code>, <code>onErrorResume(f)</code> and the like are left out</td>
+</tr>
+<tr>
+<td><code>rx.remove-tap</code></td>
+<td><code>doOnNext(f)</code>, <code>doOnError(f)</code> and the like are left out</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The Java engine has no types. In a file that imports RxJava or Reactor, a method with the name of an operator counts as one, so a few
+mutants do not compile, such as <code>concatMap</code> on a <code>Mono</code>. They are reported as compile errors and do not count.</p>
+<h2 id="php">PHP<a class="anchor" href="#php" aria-label="Link to this section">#</a></h2>
+<p>As for Java, with RxPHP's names: <code>flatMapLatest($f)</code> → <code>flatMap($f)</code>, <code>throttle($t)</code> left out, <code>$observer-&gt;onError($e)</code> → <code>$observer-&gt;onCompleted()</code>.
+A file has to use the <code>Rx</code> namespace.</p>
+<h2 id="go">Go<a class="anchor" href="#go" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>rx.merge-to-concat</code></td>
+<td><code>rxgo.Merge(...)</code> → <code>rxgo.Concat(...)</code>, <code>ro.Merge(a, b)</code> → <code>ro.Concat(a, b)</code></td>
+</tr>
+<tr>
+<td><code>rx.combine-latest-to-zip</code></td>
+<td><code>ro.CombineLatest2(a, b)</code> → <code>ro.Zip2(a, b)</code></td>
+</tr>
+<tr>
+<td><code>rx.remove-filter</code></td>
+<td><code>.Filter(p)</code> left out in RxGo, <code>ro.Filter(p)</code> left out of the <code>ro.Pipe</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Operators are recognized by type, with the variants of ro (<code>FilterI</code>, <code>FilterWithContext</code>).</p>
+<h2 id="rust">Rust<a class="anchor" href="#rust" aria-label="Link to this section">#</a></h2>
+<p>Every operator there has a type of its own, so one cannot take another's place. These mutants change what the operator is given:
+<code>take(n)</code> → <code>take(usize::MAX)</code>, <code>skip(n)</code> → <code>skip(0)</code>, <code>filter(p)</code> lets everything through, <code>debounce(t)</code> waits for nothing.</p>
+<h2 id="tests-that-kill-them">Tests that kill them<a class="anchor" href="#tests-that-kill-them" aria-label="Link to this section">#</a></h2>
+<p>The Bank's Angular app asks for a loan offer and turns a failed request into an outcome of its own
+(<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/samples/Bank/csharp/web/lending/src/app/loan-api.ts">loan-api.ts</a>):</p>
+<div class="code"><pre tabindex="0"><code>.pipe(
+  map((offer): QuoteOutcome =&gt; ({ status: <span class="text">&#39;offered&#39;</span>, offer })),
+  catchError((error: HttpErrorResponse) =&gt; of&lt;QuoteOutcome&gt;({ status: <span class="text">&#39;refused&#39;</span>, problems: problemsOf(error) })),
+);</code></pre></div>
+<p>A test that lets the request fail kills the mutant without <code>catchError</code> (<a href="https://github.com/rafsanulhasan/mutate.net/blob/main/samples/Bank/csharp/web/lending/src/app/loan-api.spec.ts">loan-api.spec.ts</a>):</p>
+<div class="code"><pre tabindex="0"><code>backend.expectOne(<span class="text">&#39;/api/loans/car/quote&#39;</span>).error(<span class="word">new</span> ProgressEvent(<span class="text">&#39;error&#39;</span>));
+...
+expect(seen).toEqual([{ status: <span class="text">&#39;refused&#39;</span>, problems: [{ code: <span class="text">&#39;api.unreachable&#39;</span>, message }] }]);</code></pre></div>
+<p>Time is the hard part. The three projects of this repository have no streams that wait, so the next two tests stand on their own. Most of these libraries have a clock for tests that moves only when the test says so, and with it a test of a
+one-second pause takes no second. In C#, with <code>Microsoft.Reactive.Testing</code>:</p>
+<div class="code"><pre tabindex="0"><code>[Fact]
+<span class="word">public</span> <span class="word">void</span> Only_the_last_key_searches()
+{
+    <span class="word">var</span> clock = <span class="word">new</span> TestScheduler();
+    <span class="word">var</span> keys = <span class="word">new</span> Subject&lt;string&gt;();
+    <span class="word">var</span> searches = <span class="word">new</span> List&lt;string&gt;();
+    <span class="word">using</span> IDisposable subscription = keys.Throttle(TimeSpan.FromSeconds(1), clock).Subscribe(searches.Add);
+
+    keys.OnNext(<span class="text">&quot;m&quot;</span>);
+    clock.AdvanceBy(TimeSpan.FromMilliseconds(900).Ticks);
+    keys.OnNext(<span class="text">&quot;mu&quot;</span>);
+    clock.AdvanceBy(TimeSpan.FromMilliseconds(900).Ticks);
+    Assert.Empty(searches);                                  <span class="comment">// kills rx.remove-debounce and rx.debounce-to-throttle</span>
+    clock.AdvanceBy(TimeSpan.FromMilliseconds(100).Ticks);
+
+    Assert.Equal([<span class="text">&quot;mu&quot;</span>], searches);
+}</code></pre></div>
+<p>The same clock is <code>TestScheduler</code> in RxJS (<code>rxjs/testing</code>), RxPY, RxJava and RxPHP, and <code>StepVerifier.withVirtualTime</code> in Reactor.
+Code under test has to take its scheduler as a parameter, or no test can move its time.</p>
+<p>To kill <code>rx.switch-to-merge</code>, let the older inner stream answer after the newer one has started:</p>
+<div class="code"><pre tabindex="0"><code><span class="word">const</span> answers = { car: <span class="word">new</span> Subject&lt;string&gt;(), mortgage: <span class="word">new</span> Subject&lt;string&gt;() };
+<span class="word">const</span> seen: string[] = [];
+<span class="word">from</span>([<span class="text">&#39;car&#39;</span>, <span class="text">&#39;mortgage&#39;</span>] as <span class="word">const</span>).pipe(switchMap((kind) =&gt; answers[kind])).subscribe((offer) =&gt; seen.push(offer));
+answers.car.next(<span class="text">&#39;the old offer&#39;</span>);
+answers.mortgage.next(<span class="text">&#39;the new offer&#39;</span>);
+expect(seen).toEqual([<span class="text">&#39;the new offer&#39;</span>]);</code></pre></div>
+<h2 id="tried-on">Tried on<a class="anchor" href="#tried-on" aria-label="Link to this section">#</a></h2>
+<p>One run of each on December 25, 2026, on Linux with 4 cores. Small projects written for the purpose, except the Bank sample.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Libraries</th>
+<th style="text-align: right;"><code>rx.*</code> and <code>reactiveui.*</code> mutants</th>
+<th style="text-align: right;">Killed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>samples/Bank/csharp/web/lending</code> (Angular)</td>
+<td>RxJS 7.8.2</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td>Python</td>
+<td>reactivex 6.1.2</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">27</td>
+</tr>
+<tr>
+<td>Java</td>
+<td>RxJava 3.1.12, Reactor 3.8.1</td>
+<td style="text-align: right;">78</td>
+<td style="text-align: right;">74</td>
+</tr>
+<tr>
+<td>Go</td>
+<td>RxGo 2.5.0, ro 0.4.1</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">20</td>
+</tr>
+<tr>
+<td>Rust</td>
+<td>rxrust 1.0.0-rc.6, futures 0.3</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">21</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>The survivor in the Bank is a real gap: no test destroys the quote form and checks that it stops listening (<code>takeUntilDestroyed()</code>).</li>
+<li>In Go, <code>rx.concat-to-merge</code> survives where the streams send everything at once: then both do the same.</li>
+<li>C# is tested on a view model with ReactiveUI 28.1.0 and 23.2.28 in <code>tests/fixtures/Reactive</code>, where 2 mutants survive, both listed in the test.
+mutate.net's own tests also compile its mutants of System.Reactive 7.0.0, R3 1.3.1 and FSharp.Control.Reactive 6.1.2.</li>
+<li><strong>RxPHP was not run.</strong> Its mutants are found and placed in source text only.</li>
+</ul>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>JavaScript: operators that a project exports again from a file of its own are not recognized.</li>
+<li>Java, PHP, Python and Rust go by the imports of the file, not by types.</li>
+<li>C# query syntax over observables (<code>from x in xs where ...</code>) has no <code>rx.*</code>, only calls have.</li>
+<li>C and C++ have none: RxCpp is no longer maintained.</li>
+<li>ReactiveUI's <code>[Reactive]</code> and <code>[ObservableAsProperty]</code> attributes are not mutated.</li>
+<li>F# has no <code>reactiveui.*</code>.</li>
+<li>A mutant that never ends a stream can make a test wait. It then ends at the <a href="loop-detection.html">time limit</a> and does not count.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/reactive.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="stores.html"><span>Previous</span>Redux, Fluxor and stores</a><a rel="next" href="parallel-tasks.html"><span>Next</span>Parallel tasks</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-a-survivor-means">What a survivor means</a></li>
+<li class="level-2"><a href="#c-and-f">C# and F#</a></li>
+<li class="level-3"><a href="#reactiveui-c">ReactiveUI (C#)</a></li>
+<li class="level-2"><a href="#javascript-and-typescript">JavaScript and TypeScript</a></li>
+<li class="level-3"><a href="#javascript-engines">JavaScript engines</a></li>
+<li class="level-2"><a href="#python">Python</a></li>
+<li class="level-2"><a href="#java">Java</a></li>
+<li class="level-2"><a href="#php">PHP</a></li>
+<li class="level-2"><a href="#go">Go</a></li>
+<li class="level-2"><a href="#rust">Rust</a></li>
+<li class="level-2"><a href="#tests-that-kill-them">Tests that kill them</a></li>
+<li class="level-2"><a href="#tried-on">Tried on</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

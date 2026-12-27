@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The dashboard · mutate.net</title>
+<meta name="description" content="The dashboard keeps the reports of your mutation runs in one place: every upload is stored, so you can see a branch&#39;s score over time, open any version&#39;s latest …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/dashboard.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The dashboard · mutate.net">
+<meta property="og:description" content="The dashboard keeps the reports of your mutation runs in one place: every upload is stored, so you can see a branch&#39;s score over time, open any version&#39;s latest …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/dashboard.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details open><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html" aria-current="page">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="the-mutatenet-dashboard">The mutate.net dashboard</h1>
+<p>The dashboard keeps the reports of your mutation runs in one place: every upload is stored, so you can see a
+branch's score over time, open any version's latest report in the browser, and put a live mutation score badge in
+a README. It plays the part of the <a href="https://dashboard.stryker-mutator.io">Stryker Dashboard</a>, but it is mutate.net's
+own and you host it yourself: one small ASP.NET Core app with one SQLite file, no other services.</p>
+<ul>
+<li><strong>Source:</strong> <code>src/Mutate.Dashboard</code> (not part of the <code>dotnet-mutate</code> package).</li>
+<li><strong>Upload:</strong> <code>dotnet mutate run --reporter dashboard</code> (or <code>PUT /api/reports/...</code> with any HTTP client).</li>
+<li><strong>Pages:</strong> a project list, a page per project with its branches and a score history chart, and a report page
+that shows the same HTML report the tool writes (<code>mutate-report.html</code>), source included, and the <a href="code-coverage.html">code coverage</a>.</li>
+<li><strong>Add projects:</strong> <a href="#add-projects">point it at a folder or a git repository</a>, on GitHub, GitLab, Bitbucket or your own
+server, and it shows the reports it finds there. It can also <a href="#run-mutation-tests-from-the-dashboard">run the mutation tests itself</a>,
+which is off until you turn it on.</li>
+<li><strong>Keep it private:</strong> with a read key set, it asks for <a href="#ask-for-a-sign-in">a sign-in</a> before it shows anything.</li>
+<li><strong>Watch live:</strong> <code>--dashboard-live</code> shows a run <a href="#watch-a-run-live">while it goes on</a>.</li>
+</ul>
+<blockquote>
+<p><strong>Update a dashboard of 1.0.0-preview7 or older before you rely on a key.</strong> <a href="#add-projects">Added projects</a>, <a href="#watch-a-run-live">live runs</a>, the
+<a href="#ask-for-a-sign-in">sign-in</a> with its <code>ReadKeys</code>, and <code>AdminKeys</code> are new in preview8. preview7 ignores those settings, so anyone who can open it can
+read it, also with a read key set.</p>
+</blockquote>
+<blockquote>
+<p><strong>Until you set a read key, anyone who can open the dashboard can read everything on it:</strong> every report with its source code, folder paths,
+run arguments, the output of runs and live runs. <a href="#ask-for-a-sign-in">Set one</a> before others can reach its address. The other keys protect uploads
+and changes only.</p>
+</blockquote>
+<h2 id="run-it">Run it<a class="anchor" href="#run-it" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Best for</th>
+<th>Starts with the machine</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a href="#as-a-background-service">Background service</a></td>
+<td>A Windows, Linux or macOS machine without Docker</td>
+<td>Yes; with <code>--user</code>, when you sign in</td>
+</tr>
+<tr>
+<td><a href="#as-a-container">Container</a></td>
+<td>A server or cluster that runs containers</td>
+<td>With <code>--restart unless-stopped</code></td>
+</tr>
+<tr>
+<td><a href="#from-source">From source</a></td>
+<td>Trying it out, working on it</td>
+<td>No</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="as-a-background-service">As a background service<a class="anchor" href="#as-a-background-service" aria-label="Link to this section">#</a></h3>
+<p><code>mutate-dashboard</code> is one program that needs no .NET on the machine, and it registers itself with the system's own
+service manager: a Windows service or a systemd unit named <code>mutate-dashboard</code>, or a launchd daemon named
+<code>net.mutate.dashboard</code>.</p>
+<p><code>build/dashboard.sh</code> packs it for each platform (<code>artifacts/dashboard/mutate-dashboard-&lt;version&gt;-&lt;rid&gt;.zip</code> or
+<code>.tar.gz</code>). Unpack it in a folder that only administrators can write to, then install the service, from an elevated
+terminal on Windows:</p>
+<div class="code"><pre tabindex="0"><code>&amp; <span class="text">&quot;C:\Program Files\mutate-dashboard\mutate-dashboard.exe&quot;</span> service install</code></pre></div>
+<p>or with sudo on Linux and macOS (without either, see <a href="#for-your-own-account">for your own account</a>):</p>
+<div class="code"><pre tabindex="0"><code>sudo /opt/mutate-dashboard/mutate-dashboard service install</code></pre></div>
+<div class="code"><pre tabindex="0"><code>mutate-dashboard is installed: http://localhost:5080
+  Settings: /etc/mutate-dashboard/settings.json
+  Reports:  /var/lib/mutate-dashboard/dashboard.db
+  Upload key (shown only now; MUTATE_DASHBOARD_API_KEY for uploads): 9fa51642cfe2...
+mutate-dashboard is started.</code></pre></div>
+<p>The first install makes an upload key and shows it once; the settings file keeps only its hash. The dashboard listens
+on this machine only. To let others reach it, choose the address (and open the port in the firewall):</p>
+<div class="code"><pre tabindex="0"><code>sudo mutate-dashboard service install <span class="word">--urls</span> http://0.0.0.0:5080</code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>service install [--urls &lt;urls&gt;] [--no-start] [--key-file &lt;file&gt;]</code></td>
+<td>Registers and starts the service. Run it again after an upgrade, or to change the address: settings, keys and reports are kept. <code>--key-file</code> writes the first install's upload key to a file instead of showing it.</td>
+</tr>
+<tr>
+<td><code>service uninstall [--purge]</code></td>
+<td>Removes the service. <code>--purge</code> also deletes its settings and every report.</td>
+</tr>
+<tr>
+<td><code>service start</code>, <code>service stop</code></td>
+<td>Starts or stops it.</td>
+</tr>
+<tr>
+<td><code>service status</code></td>
+<td>Exit code 0: running, 3: stopped, 4: not installed. Needs no administrator rights.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>With <code>--user</code> each works on <a href="#for-your-own-account">your own account's</a> dashboard and needs no administrator.</p>
+<p><code>uninstall</code> and <code>stop</code> succeed when there is nothing to do, and nothing ever asks a question, so installers can call
+them. Without a service manager (in a container, for example) <code>install</code> and <code>start</code> exit with code 5.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Windows</th>
+<th>Linux (systemd)</th>
+<th>macOS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Settings</td>
+<td><code>%ProgramData%\mutate-dashboard\settings.json</code></td>
+<td><code>/etc/mutate-dashboard/settings.json</code></td>
+<td><code>/Library/Application Support/mutate-dashboard/settings.json</code></td>
+</tr>
+<tr>
+<td>Reports</td>
+<td><code>%ProgramData%\mutate-dashboard\data</code></td>
+<td><code>/var/lib/mutate-dashboard</code></td>
+<td><code>/Library/Application Support/mutate-dashboard/data</code></td>
+</tr>
+<tr>
+<td>Runs as</td>
+<td><code>NT SERVICE\mutate-dashboard</code>, its own virtual account</td>
+<td><code>mutate-dashboard</code>, a system user made for it</td>
+<td><code>_www</code></td>
+</tr>
+<tr>
+<td>Log</td>
+<td>Event log, Application, source <code>mutate-dashboard</code> (warnings and errors)</td>
+<td><code>journalctl -u mutate-dashboard</code></td>
+<td><code>/Library/Logs/mutate-dashboard/dashboard.log</code></td>
+</tr>
+<tr>
+<td>After a crash</td>
+<td>Restarted</td>
+<td>Restarted</td>
+<td>Restarted</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The settings file takes everything under <a href="#configuration">Configuration</a>, plus <code>Urls</code>. After changing it, run
+<code>service stop</code> and <code>service start</code>. To upgrade, stop the service, replace the program's files and run <code>service install</code>
+again. On Linux the unit may write only to <code>/var/lib/mutate-dashboard</code>; to keep the reports elsewhere, add the folder to
+<code>ReadWritePaths</code> with <code>systemctl edit mutate-dashboard</code>. Ports below 1024 need a reverse proxy in front on Linux and macOS.</p>
+<p><code>service start</code> and <code>service install</code> fail when the dashboard cannot start, for example because its port is in use; the
+log has the reason. On Windows they take about 2.5 seconds, because they wait to see that the service stays up.</p>
+<p>Tested on Windows 11 and on Ubuntu 24.04 (systemd). The launchd daemon has unit tests, but has not been run on a real
+Mac yet.</p>
+<h3 id="for-your-own-account">For your own account<a class="anchor" href="#for-your-own-account" aria-label="Link to this section">#</a></h3>
+<p><code>--user</code> after any <code>service</code> command does the same for you alone, without an administrator or sudo. The program can then be
+in your home folder. The Windows installers (unless you choose the service for everyone), the macOS package, <code>install.sh</code> and <code>install.ps1</code> use it; the <code>.deb</code>
+packages register the machine's service. See <a href="installation.html#dashboard">Installing the dashboard</a>.</p>
+<div class="code"><pre tabindex="0"><code>mutate-dashboard service install <span class="word">--user</span></code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Windows</th>
+<th>Linux (systemd)</th>
+<th>macOS</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Settings</td>
+<td><code>%LocalAppData%\mutate-dashboard\settings.json</code></td>
+<td><code>~/.config/mutate-dashboard/settings.json</code></td>
+<td><code>~/Library/Application Support/mutate-dashboard/settings.json</code></td>
+</tr>
+<tr>
+<td>Reports</td>
+<td><code>%LocalAppData%\mutate-dashboard\data</code></td>
+<td><code>~/.local/share/mutate-dashboard</code></td>
+<td><code>~/Library/Application Support/mutate-dashboard/data</code></td>
+</tr>
+<tr>
+<td>Started by</td>
+<td>The <code>Run</code> key of your registry, when you sign in</td>
+<td>Your own systemd (<code>systemctl --user</code>)</td>
+<td>A launchd agent, when you sign in</td>
+</tr>
+<tr>
+<td>Runs</td>
+<td>Until you sign out</td>
+<td>Until you sign out of your last session</td>
+<td>Until you sign out</td>
+</tr>
+<tr>
+<td>Log</td>
+<td><code>%LocalAppData%\mutate-dashboard\dashboard.log</code>, of the last start</td>
+<td><code>journalctl --user -u mutate-dashboard</code></td>
+<td><code>~/Library/Logs/mutate-dashboard/dashboard.log</code></td>
+</tr>
+<tr>
+<td>After a crash</td>
+<td>Starts at the next sign-in</td>
+<td>Restarted</td>
+<td>Restarted</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>On Linux, <code>loginctl enable-linger</code> starts it with the machine and keeps it running after you sign out; most systems allow
+that without root. On Windows, <code>mutate-dashboardw.exe</code> is the program that runs in the background: the same dashboard without
+a console window.</p>
+<p>The machine's service and yours can both be installed, but only one can use port 5080: give the other an address with
+<code>--urls</code>. The Linux one is tested on Ubuntu 24.04, the Windows one under Wine only, and the macOS one has unit tests only.</p>
+<h3 id="as-a-container">As a container<a class="anchor" href="#as-a-container" aria-label="Link to this section">#</a></h3>
+<p>The image is on Docker Hub as <a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard"><code>rafsanulhasan/mutate-dashboard</code></a>,
+for linux/amd64 and linux/arm64. The tag <code>preview</code> follows the newest preview; name a version, such as
+<code>1.0.0-preview8</code>, to stay on it.</p>
+<div class="code"><pre tabindex="0"><code>docker run <span class="word">-d</span> <span class="word">--name</span> mutate-dashboard <span class="word">--restart</span> unless-stopped <span class="word">-p</span> 8080:8080 \
+  <span class="word">-v</span> mutate-dashboard:/data \
+  <span class="word">-e</span> Dashboard__ApiKeys=&lt;key&gt; \
+  rafsanulhasan/mutate-dashboard:preview</code></pre></div>
+<p>or with Compose:</p>
+<div class="code"><pre tabindex="0"><code>services:
+  dashboard:
+    image: rafsanulhasan/mutate-dashboard:preview
+    restart: unless-stopped
+    ports: [<span class="text">&quot;8080:8080&quot;</span>]
+    environment:
+      Dashboard__ApiKeys: ${MUTATE_DASHBOARD_API_KEY:?set a key}
+    volumes: [<span class="text">&quot;reports:/data&quot;</span>]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+volumes:
+  reports:</code></pre></div>
+<p>The image listens on port 8080, keeps the database in the <code>/data</code> volume (<code>/data/dashboard.db</code>) and has a health check
+(<code>GET /health</code>). It is built on .NET's chiseled Ubuntu image: it runs as a non-root user (1654), has no shell or
+package manager, and works with a read-only file system and no capabilities. A folder mounted on <code>/data</code> instead of a
+volume must be writable by user 1654. Back up the volume to back up every report.</p>
+<p>It has <code>git</code>, so projects can be added by their HTTPS address; for a folder, mount it (<code>-v /srv/bank:/projects/bank:ro</code>) and
+add <code>/projects/bank</code>. It has neither SSH nor a .NET SDK, so it cannot clone over SSH or run mutation tests: for those use the
+service, or build an image of your own with the SDK, your languages and <code>dotnet-mutate</code> in it.</p>
+<p>To build it yourself, from the repository root (it needs more than the dashboard's own folder):</p>
+<div class="code"><pre tabindex="0"><code>docker build <span class="word">-f</span> src/Mutate.Dashboard/Dockerfile <span class="word">-t</span> mutate-dashboard .</code></pre></div>
+<p>For linux/amd64 and linux/arm64 in one image: <code>docker buildx build --platform linux/amd64,linux/arm64 ...</code>; it needs no
+emulation. The <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/.github/workflows/dashboard-image.yml">Dashboard workflow</a> does that and pushes to Docker Hub once
+the repository has a Docker Hub account and token configured.</p>
+<h3 id="from-source">From source<a class="anchor" href="#from-source" aria-label="Link to this section">#</a></h3>
+<p>Needs the .NET 11 SDK (the repository's <code>global.json</code>).</p>
+<div class="code"><pre tabindex="0"><code>export Dashboard__ApiKeys=<span class="text">&quot;$(openssl rand -hex 24)&quot;</span>   <span class="comment"># keep it: CI needs it to upload</span>
+dotnet run <span class="word">--project</span> src/Mutate.Dashboard <span class="word">-c</span> Release <span class="word">--urls</span> http://0.0.0.0:5000</code></pre></div>
+<p>Reports go to <code>src/Mutate.Dashboard/data/dashboard.db</code> unless <code>Dashboard__Database</code> points elsewhere.</p>
+<h3 id="behind-a-reverse-proxy">Behind a reverse proxy<a class="anchor" href="#behind-a-reverse-proxy" aria-label="Link to this section">#</a></h3>
+<p>Behind a reverse proxy that terminates TLS, set <code>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</code> so the links the
+dashboard writes (the upload answer, the badge snippet) use the public <code>https://</code> address, and browsers send the sign-in cookie over HTTPS only.</p>
+<p>The pages are Blazor components in the &quot;auto&quot; render mode: a first visit works over a connection to the server, and once the
+browser has downloaded them they run in it, as WebAssembly. Let WebSockets through for <code>/_blazor</code> and <code>/hubs/live</code>; without them both
+fall back to plain HTTP requests, which need to reach the same instance and must not be buffered.</p>
+<h2 id="configuration">Configuration<a class="anchor" href="#configuration" aria-label="Link to this section">#</a></h2>
+<p>Settings live in the <code>Dashboard</code> section of <code>appsettings.json</code>, in a file named with <code>--settings &lt;file&gt;</code> (which wins over
+<code>appsettings.json</code>; the service's <code>settings.json</code> is one), or in environment variables named <code>Dashboard__&lt;Setting&gt;</code> (two
+underscores for each level), which win over both.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Database</code></td>
+<td><code>data/dashboard.db</code></td>
+<td>The SQLite file. A relative path is relative to the content root: the current folder, the program's folder with <code>--settings</code>, or the project folder under <code>dotnet run</code>.</td>
+</tr>
+<tr>
+<td><code>ApiKeys</code></td>
+<td>none</td>
+<td>Keys that may upload for any project. An array, or one comma-separated value (<code>Dashboard__ApiKeys=key1,key2</code>).</td>
+</tr>
+<tr>
+<td><code>ProjectApiKeys</code></td>
+<td>none</td>
+<td>Keys that may upload for one project only: <code>[{ &quot;Project&quot;: &quot;github.com/owner/repo&quot;, &quot;Key&quot;: &quot;...&quot; }]</code> (<code>Dashboard__ProjectApiKeys__0__Project</code>, <code>Dashboard__ProjectApiKeys__0__Key</code>).</td>
+</tr>
+<tr>
+<td><code>Thresholds:High</code></td>
+<td><code>80</code></td>
+<td>A score at or above this is good: green badge and score.</td>
+</tr>
+<tr>
+<td><code>Thresholds:Low</code></td>
+<td><code>60</code></td>
+<td>A score below this is bad: red. Between the two: orange.</td>
+</tr>
+<tr>
+<td><code>MaxReportBytes</code></td>
+<td><code>52428800</code></td>
+<td>The largest upload accepted (50 MB).</td>
+</tr>
+<tr>
+<td><code>AdminKeys</code></td>
+<td>none</td>
+<td>Keys that may add, check, run and remove projects. Without any, the <code>ApiKeys</code> may; a project's key never may.</td>
+</tr>
+<tr>
+<td><code>ReadKeys</code></td>
+<td>none</td>
+<td>Keys that may only read. Once there is one, <a href="#ask-for-a-sign-in">reading needs a sign-in</a>.</td>
+</tr>
+<tr>
+<td><code>PublicBadges</code></td>
+<td><code>false</code></td>
+<td>Whether badges need no key when reading does.</td>
+</tr>
+<tr>
+<td><code>Projects:Folders</code></td>
+<td>none</td>
+<td>The folders that added folders must be in. Without any, every folder the dashboard can read.</td>
+</tr>
+<tr>
+<td><code>Projects:Data</code></td>
+<td><code>projects</code> beside the database</td>
+<td>Where it keeps the copies of repositories and the output of its runs.</td>
+</tr>
+<tr>
+<td><code>Projects:CheckMinutes</code></td>
+<td><code>15</code></td>
+<td>How often it looks at added projects again. <code>0</code>: only at the start and when you ask.</td>
+</tr>
+<tr>
+<td><code>Projects:GitCredentials</code></td>
+<td>none</td>
+<td>Tokens for private repositories: see <a href="#private-repositories">below</a>.</td>
+</tr>
+<tr>
+<td><code>Runs:Enabled</code></td>
+<td><code>false</code></td>
+<td>Whether it may <a href="#run-mutation-tests-from-the-dashboard">run mutation tests itself</a>.</td>
+</tr>
+<tr>
+<td><code>Runs:Command</code></td>
+<td><code>dotnet-mutate</code> or <code>mutate</code></td>
+<td>The mutate.net program it starts, if that is not on the <code>PATH</code>.</td>
+</tr>
+<tr>
+<td><code>Runs:TimeoutMinutes</code></td>
+<td><code>120</code></td>
+<td>When it stops a run.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;Dashboard&quot;</span>: {
+    <span class="text">&quot;Database&quot;</span>: <span class="text">&quot;/var/lib/mutate-dashboard/dashboard.db&quot;</span>,
+    <span class="text">&quot;ApiKeys&quot;</span>: [<span class="text">&quot;sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08&quot;</span>],
+    <span class="text">&quot;ProjectApiKeys&quot;</span>: [{ <span class="text">&quot;Project&quot;</span>: <span class="text">&quot;github.com/rafsanulhasan/mutate.net&quot;</span>, <span class="text">&quot;Key&quot;</span>: <span class="text">&quot;a-key-for-this-project&quot;</span> }],
+    <span class="text">&quot;Thresholds&quot;</span>: { <span class="text">&quot;High&quot;</span>: 85, <span class="text">&quot;Low&quot;</span>: 65 }
+  }
+}</code></pre></div>
+<h3 id="api-keys">API keys<a class="anchor" href="#api-keys" aria-label="Link to this section">#</a></h3>
+<p>Uploads need a key in the <code>X-Api-Key</code> header. With no key configured the dashboard accepts no uploads at all, and says so
+in its log at start-up. Reading needs a key <a href="#ask-for-a-sign-in">once you set a read key</a>.</p>
+<p>Keys are never kept in memory as given: each is hashed with SHA-256 at start-up and an upload's key is hashed and
+compared with every configured hash in constant time. To keep the key itself out of configuration too, configure
+its hash instead, written <code>sha256:&lt;64 hex digits&gt;</code>:</p>
+<div class="code"><pre tabindex="0"><code>mutate-dashboard hash-key &lt;key&gt;      <span class="comment"># or: printf %s &#39;&lt;key&gt;&#39; | sha256sum</span></code></pre></div>
+<p>A global key works for every project; a project key only for its project (compared without regard to case).</p>
+<h3 id="ask-for-a-sign-in">Ask for a sign-in<a class="anchor" href="#ask-for-a-sign-in" aria-label="Link to this section">#</a></h3>
+<p>Set at least one read key, and the dashboard asks for a key before it shows anything:</p>
+<div class="code"><pre tabindex="0"><code>export Dashboard__ReadKeys=<span class="text">&quot;$(openssl rand -hex 24)&quot;</span>   <span class="comment"># or &quot;ReadKeys&quot;: [&quot;sha256:...&quot;] in the settings file</span></code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Read</th>
+<th>Upload and send live runs</th>
+<th>Add, run and remove projects</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ReadKeys</code></td>
+<td>Everything</td>
+<td>No</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>ApiKeys</code></td>
+<td>Everything</td>
+<td>Every project</td>
+<td>Only when there are no <code>AdminKeys</code></td>
+</tr>
+<tr>
+<td><code>ProjectApiKeys</code></td>
+<td>Nothing</td>
+<td>Its project</td>
+<td>No</td>
+</tr>
+<tr>
+<td><code>AdminKeys</code></td>
+<td>Everything</td>
+<td>No</td>
+<td>Yes</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>In a browser,</strong> every page first opens the sign-in page and goes on to the page you wanted after it. The browser stays signed in for up to
+14 days between visits; <strong>Sign out</strong> at the top ends that.</li>
+<li><strong>Programs</strong> send the key with each request, in the <code>X-Api-Key</code> header. Without one the answer is <code>401</code>.</li>
+<li><strong>Runs of mutate.net</strong> go on as before with their upload key.</li>
+<li><strong>Badges</strong> need a key too, so they no longer load in a README. Set <code>PublicBadges</code> to <code>true</code> to show them to everyone: a badge
+tells the score of a project whose name and branch one knows, and nothing else.</li>
+<li><strong>Open without a key</strong> are only <code>/health</code>, the sign-in page and the pages' own program and styles, which hold no data.</li>
+</ul>
+<p>Everybody shares the keys you give out; there are no accounts. Take a key out of the settings and restart the dashboard, and everyone who signed in
+with it is signed out. Signing out ends the sign-in of that browser; a page that is open in another tab can go on until it is closed or loaded
+again. There is no limit on wrong tries, so use long random keys, and serve the dashboard over HTTPS when others reach it: the key and
+the sign-in cookie are readable on the way otherwise. For accounts or single sign-on, put a reverse proxy that does it in front.</p>
+<p>An empty value is no key: <code>Dashboard__ReadKeys=&quot;&quot;</code> leaves reading open. The log says at each start when it is.</p>
+<h2 id="add-projects">Add projects<a class="anchor" href="#add-projects" aria-label="Link to this section">#</a></h2>
+<p><strong>Add a project</strong> on the dashboard takes a folder on its machine or the address of a git repository, and a key (an <code>AdminKeys</code> one,
+or one of the <code>ApiKeys</code> when there are none). The dashboard then looks for <code>mutate-report.json</code> files in it, now and every 15 minutes,
+and shows them like uploaded ones, with their source.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Folder</th>
+<th>Repository</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Give</td>
+<td>A full path, such as <code>/home/me/mutate.net/samples/Bank</code></td>
+<td>What <code>git clone</code> takes: <code>https://</code>, <code>http://</code>, <code>ssh://</code> or <code>git@host:owner/repo.git</code>, of any host</td>
+</tr>
+<tr>
+<td>Shown as</td>
+<td>The folder's name, unless you give another</td>
+<td><code>host/owner/repo</code>, the name that uploads from CI use, so both end up on one page</td>
+</tr>
+<tr>
+<td>Version</td>
+<td>The branch that is checked out, or <code>local</code> without git</td>
+<td>The branch or tag you give, or the default branch</td>
+</tr>
+<tr>
+<td>Files</td>
+<td>Read where they are</td>
+<td>A copy with only the newest commit, in <code>Projects:Data</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A report in the project's folder belongs to the whole project; one in a folder below it (<code>csharp/web/payments/.mutate/</code>) becomes the
+module <code>csharp/web/payments</code>. <code>node_modules</code>, <code>bin</code>, <code>obj</code> and the like are skipped. Most repositories do not commit their reports: for those,
+upload from CI, or let the dashboard run the tests.</p>
+<p>The dashboard needs <code>git</code> on its <code>PATH</code> for repositories. <strong>Whoever can read the dashboard sees
+the source, the folder paths, the run arguments and the output of the last run</strong> of every project on it.</p>
+<h3 id="private-repositories">Private repositories<a class="anchor" href="#private-repositories" aria-label="Link to this section">#</a></h3>
+<p>Do not put a token in the address: it is shown on the page, and refused. Give the dashboard the token in its settings:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;Dashboard&quot;</span>: {
+    <span class="text">&quot;Projects&quot;</span>: {
+      <span class="text">&quot;GitCredentials&quot;</span>: [
+        { <span class="text">&quot;Url&quot;</span>: <span class="text">&quot;https://github.com/rafsanulhasan/&quot;</span>, <span class="text">&quot;Token&quot;</span>: <span class="text">&quot;&lt;a token that can read&gt;&quot;</span> },
+        { <span class="text">&quot;Url&quot;</span>: <span class="text">&quot;https://bitbucket.org/&lt;workspace&gt;/&quot;</span>, <span class="text">&quot;UserName&quot;</span>: <span class="text">&quot;x-token-auth&quot;</span>, <span class="text">&quot;Token&quot;</span>: <span class="text">&quot;&lt;a repository access token&gt;&quot;</span> }
+      ]
+    }
+  }
+}</code></pre></div>
+<p>A token goes only to addresses that begin with its <code>Url</code>. <code>UserName</code> is <code>x-token-auth</code> unless you give another, which GitHub accepts with any
+token; use what your server documents. Over SSH, git uses the keys of the account that the dashboard runs as, and the host must
+already be in its <code>known_hosts</code>.</p>
+<h3 id="run-mutation-tests-from-the-dashboard">Run mutation tests from the dashboard<a class="anchor" href="#run-mutation-tests-from-the-dashboard" aria-label="Link to this section">#</a></h3>
+<p>With <code>Runs:Enabled</code> set to <code>true</code>, an added project gets a <strong>Run mutation tests</strong> button. It runs <code>mutate run</code> in the project's folder,
+shows it live, and keeps the report. One project is handled at a time. Give arguments such as <code>--solution Bank.slnx</code> when you add it.</p>
+<p><strong>A run builds and executes the project's code with the dashboard's own rights.</strong> That code can do whatever the
+dashboard's account can: read its settings and database, and use its network. Turn it on only for code you trust, keep <code>AdminKeys</code>
+apart from the keys that CI uses, and give the dashboard an account of its own. The settings in its environment and the keys are not
+handed to the run, which gets a key of its own that ends with it.</p>
+<p>The machine needs what the project's tests need (the .NET SDK, Node.js and so on) and
+<a href="installation.html">mutate.net</a>, on the <code>PATH</code> of the dashboard's account or named in <code>Runs:Command</code>. In a folder project the build
+writes to <code>bin</code> and <code>obj</code> there. The machine-wide Linux service may write only to its own folder, so there use repositories, or
+install the dashboard <a href="#for-your-own-account">for your own account</a>.</p>
+<h2 id="watch-a-run-live">Watch a run live<a class="anchor" href="#watch-a-run-live" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>export MUTATE_DASHBOARD_API_KEY=&lt;key&gt;
+dotnet mutate run <span class="word">--dashboard-live</span> <span class="word">--dashboard-url</span> https://mutate.example.com</code></pre></div>
+<p>The dashboard's <strong>Live runs</strong> page shows the run at once: what it is doing, how many mutants are tested, the score so far, and each
+verdict as it falls, with the survivors on a tab of their own. The report is uploaded at the end, so <code>--dashboard-live</code> includes
+<code>--reporter dashboard</code>. It is off by default:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th><code>mutate.json</code></th>
+<th>Environment</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--dashboard-live</code></td>
+<td><code>&quot;dashboard&quot;: { &quot;live&quot;: true }</code></td>
+<td><code>MUTATE_DASHBOARD_LIVE=1</code></td>
+<td>Turns it on</td>
+</tr>
+<tr>
+<td><code>--no-dashboard-live</code></td>
+<td><code>&quot;dashboard&quot;: { &quot;live&quot;: false }</code></td>
+<td><code>MUTATE_DASHBOARD_LIVE=0</code></td>
+<td>Turns it off</td>
+</tr>
+<tr>
+<td><code>--dashboard-live-transport &lt;name&gt;</code></td>
+<td><code>&quot;dashboard&quot;: { &quot;liveTransport&quot;: &quot;auto&quot; }</code></td>
+<td></td>
+<td><code>auto</code> (SignalR picks: WebSocket, else HTTP), <code>websocket</code> only, or <code>http</code> only</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The command line wins over <code>mutate.json</code>, and that over the environment.</p>
+<p>The run never waits for the dashboard. When the dashboard cannot be reached, mutate.net prints one warning, tries again every 5 seconds and
+sends what is missing; the exit code does not change. At most four updates a second are sent. At the end of the run it waits up to 5 seconds
+for the last ones.</p>
+<p>Live runs are kept in memory, not in the database: after a restart of the dashboard only the uploaded reports are left. Whoever
+can read the dashboard can watch them; sending needs the upload key of the project.</p>
+<h2 id="upload-reports">Upload reports<a class="anchor" href="#upload-reports" aria-label="Link to this section">#</a></h2>
+<h3 id="from-mutatenet">From mutate.net<a class="anchor" href="#from-mutatenet" aria-label="Link to this section">#</a></h3>
+<p>Add the <code>dashboard</code> reporter and say where the dashboard is. The key is read from <code>MUTATE_DASHBOARD_API_KEY</code>
+only, never from a file, so it stays in your CI secrets:</p>
+<div class="code"><pre tabindex="0"><code>export MUTATE_DASHBOARD_API_KEY=&lt;key&gt;
+dotnet mutate run <span class="word">--reporter</span> json,html,dashboard <span class="word">--dashboard-url</span> https://mutate.example.com</code></pre></div>
+<p>or in <code>mutate.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;reporters&quot;</span>: [<span class="text">&quot;json&quot;</span>, <span class="text">&quot;html&quot;</span>, <span class="text">&quot;dashboard&quot;</span>],
+  <span class="text">&quot;dashboard&quot;</span>: {
+    <span class="text">&quot;baseUrl&quot;</span>: <span class="text">&quot;https://mutate.example.com&quot;</span>,
+    <span class="text">&quot;project&quot;</span>: <span class="text">&quot;github.com/rafsanulhasan/mutate.net&quot;</span>,
+    <span class="text">&quot;version&quot;</span>: <span class="text">&quot;main&quot;</span>,
+    <span class="text">&quot;module&quot;</span>: <span class="text">&quot;Mutate.Core&quot;</span>
+  }
+}</code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>mutate.json</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--dashboard-url &lt;url&gt;</code></td>
+<td><code>dashboard.baseUrl</code></td>
+<td><code>MUTATE_DASHBOARD_URL</code></td>
+</tr>
+<tr>
+<td><code>--dashboard-project &lt;name&gt;</code></td>
+<td><code>dashboard.project</code></td>
+<td>from CI variables, else the <code>origin</code> git remote</td>
+</tr>
+<tr>
+<td><code>--dashboard-version &lt;name&gt;</code></td>
+<td><code>dashboard.version</code></td>
+<td>from CI variables, else the current git branch (the commit on a detached HEAD)</td>
+</tr>
+<tr>
+<td><code>--dashboard-module &lt;name&gt;</code></td>
+<td><code>dashboard.module</code></td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The project and version are detected in this order: the command line, <code>mutate.json</code>, then the CI system, then git.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>CI</th>
+<th>Project</th>
+<th>Version</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GitHub Actions</td>
+<td><code>GITHUB_SERVER_URL</code> host + <code>GITHUB_REPOSITORY</code></td>
+<td><code>GITHUB_HEAD_REF</code> (pull requests), else <code>GITHUB_REF_NAME</code></td>
+</tr>
+<tr>
+<td>GitLab CI</td>
+<td><code>CI_SERVER_HOST</code> + <code>CI_PROJECT_PATH</code></td>
+<td><code>CI_MERGE_REQUEST_SOURCE_BRANCH_NAME</code>, else <code>CI_COMMIT_REF_NAME</code></td>
+</tr>
+<tr>
+<td>Bitbucket Pipelines</td>
+<td><code>bitbucket.org/</code> + <code>BITBUCKET_REPO_FULL_NAME</code></td>
+<td><code>BITBUCKET_BRANCH</code>, else <code>BITBUCKET_TAG</code></td>
+</tr>
+<tr>
+<td>Azure Pipelines</td>
+<td><code>BUILD_REPOSITORY_URI</code></td>
+<td><code>SYSTEM_PULLREQUEST_SOURCEBRANCH</code>, else <code>BUILD_SOURCEBRANCH</code> (without <code>refs/heads/</code> or <code>refs/tags/</code>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A git remote such as <code>git@github.com:rafsanulhasan/mutate.net.git</code> or <code>https://github.com/rafsanulhasan/mutate.net.git</code> becomes
+<code>github.com/rafsanulhasan/mutate.net</code>.</p>
+<p>The upload happens after the report files are written. It sends the report together with the text of every mutated
+file, so the report page can show the source as the local HTML report does. If the upload fails (no key, the
+dashboard is down, the key is refused) mutate.net prints a warning and the exit code does not change.</p>
+<p>A GitHub Actions step:</p>
+<div class="code"><pre tabindex="0"><code>- name: Mutation tests
+  run: dotnet mutate run <span class="word">--reporter</span> json,html,dashboard <span class="word">--dashboard-url</span> https://mutate.example.com
+  env:
+    MUTATE_DASHBOARD_API_KEY: ${{ secrets.MUTATE_DASHBOARD_API_KEY }}</code></pre></div>
+<h3 id="modules">Modules<a class="anchor" href="#modules" aria-label="Link to this section">#</a></h3>
+<p>A repository with several projects can upload one report per project, each as a module of the same version
+(<code>--dashboard-module Mutate.Core</code>). The version's page and badge without a module then combine the latest
+report of every module; <code>?module=&lt;name&gt;</code> picks one.</p>
+<h2 id="badges">Badges<a class="anchor" href="#badges" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>[![Mutation score](https://mutate.example.com/api/badges/github.com/rafsanulhasan/mutate.net/main)](https://mutate.example.com/reports/github.com%2Frafsanulhasan%2Fmutate.net/main)</code></pre></div>
+<p>The badge shows the latest score of the version, one decimal, green at or above the high threshold, orange between
+the thresholds, red below the low one, and grey &quot;unknown&quot; when there is no report. It is served with
+<code>Cache-Control: no-cache</code> so GitHub's image proxy picks up new scores. Each project's page shows the snippet for the
+selected branch, ready to copy. When <a href="#ask-for-a-sign-in">reading needs a sign-in</a>, badges do too unless <code>PublicBadges</code> is on.</p>
+<h2 id="api">API<a class="anchor" href="#api" aria-label="Link to this section">#</a></h2>
+<p>Projects and versions may contain slashes. In a URL either encode each as one path segment
+(<code>github.com%2Frafsanulhasan%2Fmutate.net/feature%2Flogin</code>, what the reporter sends), or, for a <code>host/owner/repo</code> project, write
+it out: the first three segments are the project and the rest is the version
+(<code>github.com/rafsanulhasan/mutate.net/feature/login</code>). A project without a dot in its first segment is one segment.</p>
+<p>When <a href="#ask-for-a-sign-in">reading needs a sign-in</a>, every <code>GET</code> except <code>/health</code> needs a key that may read in <code>X-Api-Key</code>, and answers <code>401</code> without one.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PUT /api/reports/{project}/{version}?module={module}</code></td>
+<td>Stores a report. Header <code>X-Api-Key</code>; body a <code>mutate-report.json</code>, optionally with a top-level <code>sources</code> object (<code>{ &quot;&lt;project path&gt;&quot;: { &quot;&lt;file&gt;&quot;: &quot;&lt;text&gt;&quot; } }</code>). Answers <code>200</code> with <code>{ href, project, version, module, score }</code>, <code>401</code> for a missing or wrong key, <code>400</code> for a body that is not a report, <code>413</code> when too large.</td>
+</tr>
+<tr>
+<td><code>GET /api/reports/{project}/{version}?module={module}</code></td>
+<td>The latest report, as uploaded (<code>404</code> when there is none). Without a module: the module-less report, else all modules' latest reports merged.</td>
+</tr>
+<tr>
+<td><code>GET /api/history/{project}/{version}?module={module}&amp;limit={n}</code></td>
+<td>Score history, oldest first: <code>uploadedAt</code>, <code>module</code>, <code>score</code>, <code>coveredScore</code>, <code>killed</code>, <code>survived</code>, <code>noCoverage</code>, <code>total</code> (the three together), <code>timeout</code>, <code>hitLimit</code>, <code>compileError</code> (not in <code>total</code> or the score), <code>toolVersion</code>. Default limit 200, at most 1,000.</td>
+</tr>
+<tr>
+<td><code>GET /api/projects</code></td>
+<td>Every project with its number of versions and uploads and its latest upload's version and score.</td>
+</tr>
+<tr>
+<td><code>GET /api/versions/{project}</code></td>
+<td>A project's versions and modules with their latest score.</td>
+</tr>
+<tr>
+<td><code>GET /api/badges/{project}/{version}?module={module}</code></td>
+<td>The SVG badge.</td>
+</tr>
+<tr>
+<td><code>GET /api/sources</code></td>
+<td>The added projects: where they are, when they were last checked, their problems.</td>
+</tr>
+<tr>
+<td><code>POST /api/sources</code></td>
+<td>Adds a project. Admin key in <code>X-Api-Key</code>; body <code>{ &quot;folder&quot; or &quot;repository&quot;, &quot;name&quot;, &quot;branch&quot;, &quot;directory&quot;, &quot;arguments&quot; }</code>. Answers <code>201</code> with <code>{ status, project, error }</code>, <code>400</code>, <code>401</code>, or <code>409</code> when it is there already.</td>
+</tr>
+<tr>
+<td><code>DELETE /api/sources/{project}?reports=true</code></td>
+<td>Removes an added project; its reports stay unless <code>reports=true</code>.</td>
+</tr>
+<tr>
+<td><code>POST /api/checks/{project}</code></td>
+<td>Looks for new reports now (<code>202</code>).</td>
+</tr>
+<tr>
+<td><code>POST /api/runs/{project}</code></td>
+<td>Runs its mutation tests (<code>202</code>), or <code>403</code> when runs are off.</td>
+</tr>
+<tr>
+<td><code>GET /api/live</code>, <code>GET /api/live/{id}</code></td>
+<td>The live runs, and one with its latest results.</td>
+</tr>
+<tr>
+<td><code>GET /report-html/{project}/{version}?module={module}</code></td>
+<td>The HTML report on its own.</td>
+</tr>
+<tr>
+<td><code>GET /health</code></td>
+<td><code>{ &quot;status&quot;: &quot;ok&quot;, &quot;version&quot;: &quot;...&quot; }</code>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Uploading with curl (the report page then lists the mutants without the source, which a plain
+<code>mutate-report.json</code> does not carry):</p>
+<div class="code"><pre tabindex="0"><code>curl <span class="word">-X</span> PUT <span class="word">-H</span> <span class="text">&quot;X-Api-Key: $MUTATE_DASHBOARD_API_KEY&quot;</span> <span class="word">-H</span> <span class="text">&quot;Content-Type: application/json&quot;</span> \
+  <span class="word">--data-binary</span> @.mutate/mutate-report.json \
+  https://mutate.example.com/api/reports/github.com/rafsanulhasan/mutate.net/main</code></pre></div>
+<h2 id="storage">Storage<a class="anchor" href="#storage" aria-label="Link to this section">#</a></h2>
+<p>Reports are in one table, one row per upload: the key (project, version, module), the time, the counts (so history, lists and
+badges never parse a report) and the uploaded JSON. SQLite runs in WAL mode, so pages stay responsive during an
+upload. Nothing is deleted; to prune, delete old rows with the <code>sqlite3</code> shell, for example
+<code>DELETE FROM reports WHERE uploaded_at &lt; strftime('%s','now','-180 days') * 1000;</code>.</p>
+<p>The storage sits behind a small interface (<code>IReportStore</code>), so another database can replace SQLite without touching
+the API or the pages.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/dashboard.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="agent-output.html"><span>Previous</span>Agents and CI</a><a rel="next" href="comparison.html"><span>Next</span>Next to other tools</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#run-it">Run it</a></li>
+<li class="level-3"><a href="#as-a-background-service">As a background service</a></li>
+<li class="level-3"><a href="#for-your-own-account">For your own account</a></li>
+<li class="level-3"><a href="#as-a-container">As a container</a></li>
+<li class="level-3"><a href="#from-source">From source</a></li>
+<li class="level-3"><a href="#behind-a-reverse-proxy">Behind a reverse proxy</a></li>
+<li class="level-2"><a href="#configuration">Configuration</a></li>
+<li class="level-3"><a href="#api-keys">API keys</a></li>
+<li class="level-3"><a href="#ask-for-a-sign-in">Ask for a sign-in</a></li>
+<li class="level-2"><a href="#add-projects">Add projects</a></li>
+<li class="level-3"><a href="#private-repositories">Private repositories</a></li>
+<li class="level-3"><a href="#run-mutation-tests-from-the-dashboard">Run mutation tests from the dashboard</a></li>
+<li class="level-2"><a href="#watch-a-run-live">Watch a run live</a></li>
+<li class="level-2"><a href="#upload-reports">Upload reports</a></li>
+<li class="level-3"><a href="#from-mutatenet">From mutate.net</a></li>
+<li class="level-3"><a href="#modules">Modules</a></li>
+<li class="level-2"><a href="#badges">Badges</a></li>
+<li class="level-2"><a href="#api">API</a></li>
+<li class="level-2"><a href="#storage">Storage</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

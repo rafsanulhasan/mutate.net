@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mutate.net on itself · mutate.net</title>
+<meta name="description" content="The whole mutate.net solution, all 20 projects with code, was mutated with mutate.net and tested with its own xUnit v3 tests on Microsoft.Testing.Platform. This …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/self-mutation.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="mutate.net on itself · mutate.net">
+<meta property="og:description" content="The whole mutate.net solution, all 20 projects with code, was mutated with mutate.net and tested with its own xUnit v3 tests on Microsoft.Testing.Platform. This …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/self-mutation.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details open><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html" aria-current="page">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutatenet-tested-by-itself">mutate.net tested by itself</h1>
+<p>The whole mutate.net solution, all 20 projects with code, was mutated with mutate.net and tested with its own xUnit v3 tests on
+Microsoft.Testing.Platform. This page has the result of each project, how to repeat it, and the mutants that are left, each with
+the reason. A mutant that is left is counted as survived, also when it is equivalent.</p>
+<h2 id="results">Results<a class="anchor" href="#results" aria-label="Link to this section">#</a></h2>
+<p>Mutants is killed + survived + not covered, and the score is killed ÷ mutants. Timeouts, hit limits, compile errors and runtime
+errors are not mutants, so they have columns of their own (<a href="benchmarks.html#how-mutants-are-counted">how mutants are counted</a>).</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+<th style="text-align: right;">No coverage</th>
+<th style="text-align: right;">Score</th>
+<th style="text-align: right;">Timeouts</th>
+<th style="text-align: right;">Hit limits</th>
+<th style="text-align: right;">Compile errors</th>
+<th style="text-align: right;">Runtime errors</th>
+<th>Ran on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Mutate.Core</code></td>
+<td style="text-align: right;">6,336</td>
+<td style="text-align: right;">6,324</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.81%</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">105</td>
+<td style="text-align: right;">34</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Mtp</code></td>
+<td style="text-align: right;">3,617</td>
+<td style="text-align: right;">3,558</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">98.37%</td>
+<td style="text-align: right;">144</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">22</td>
+<td style="text-align: right;">3</td>
+<td>PC</td>
+</tr>
+<tr>
+<td><code>Mutate.CSharp</code></td>
+<td style="text-align: right;">7,971</td>
+<td style="text-align: right;">7,955</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.80%</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">87</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.FSharp</code></td>
+<td style="text-align: right;">4,048</td>
+<td style="text-align: right;">4,042</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.85%</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">0</td>
+<td>PC</td>
+</tr>
+<tr>
+<td><code>Mutate.JavaScript</code></td>
+<td style="text-align: right;">515</td>
+<td style="text-align: right;">513</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.61%</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Rust</code></td>
+<td style="text-align: right;">637</td>
+<td style="text-align: right;">637</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Go</code></td>
+<td style="text-align: right;">480</td>
+<td style="text-align: right;">480</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Python</code></td>
+<td style="text-align: right;">744</td>
+<td style="text-align: right;">744</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Java</code></td>
+<td style="text-align: right;">994</td>
+<td style="text-align: right;">980</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">98.59%</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Compiled</code></td>
+<td style="text-align: right;">317</td>
+<td style="text-align: right;">312</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">98.42%</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Cpp</code></td>
+<td style="text-align: right;">950</td>
+<td style="text-align: right;">947</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.68%</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Php</code></td>
+<td style="text-align: right;">426</td>
+<td style="text-align: right;">426</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">100.00%</td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Assembly</code></td>
+<td style="text-align: right;">2,202</td>
+<td style="text-align: right;">2,201</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.95%</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Tree</code></td>
+<td style="text-align: right;">397</td>
+<td style="text-align: right;">396</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.75%</td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Testing</code></td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">90.00%</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">6</td>
+<td>cloud</td>
+</tr>
+<tr>
+<td><code>Mutate.Cli</code></td>
+<td style="text-align: right;">6,997</td>
+<td style="text-align: right;">6,967</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">99.57%</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">31</td>
+<td style="text-align: right;">60</td>
+<td style="text-align: right;">0</td>
+<td>PC</td>
+</tr>
+<tr>
+<td><code>Mutate.Tool</code></td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">61.54%</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td>PC</td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard</code></td>
+<td style="text-align: right;">2,563</td>
+<td style="text-align: right;">2,514</td>
+<td style="text-align: right;">21</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">98.09%</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">0</td>
+<td>PC</td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard.Client</code></td>
+<td style="text-align: right;">1,018</td>
+<td style="text-align: right;">1,014</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">99.61%</td>
+<td style="text-align: right;">15</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td>PC</td>
+</tr>
+<tr>
+<td><code>Mutate.Runtime</code></td>
+<td style="text-align: right;">491</td>
+<td style="text-align: right;">482</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">98.17%</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8</td>
+<td>PC</td>
+</tr>
+<tr>
+<td><strong>All</strong></td>
+<td style="text-align: right;">40,726</td>
+<td style="text-align: right;">40,509</td>
+<td style="text-align: right;">167</td>
+<td style="text-align: right;">50</td>
+<td style="text-align: right;">99.47%</td>
+<td style="text-align: right;">420</td>
+<td style="text-align: right;">373</td>
+<td style="text-align: right;">311</td>
+<td style="text-align: right;">17</td>
+<td></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Measured on 2026-12-26 with the code of pull request 126 (commit <code>1dda211</code>), before preview8.</li>
+<li>Cloud: Linux with 4 processors, 4 mutants at once. PC: Windows 11, held to 8 of its 16 logical processors, 8 at once. The slowest projects ran on the PC.</li>
+<li>The run before it, on 2026-12-25 with the code before those tests, killed 33,393 of 40,373 (82.7%). Preview7 had 24,109 of
+24,279 (99.3%), with fewer languages, fewer mutators and an easier <code>ConfigureAwait(false)</code> mutant
+(<a href="configure-await.html#what-a-kill-tells-you">why it is harder now</a>).</li>
+<li>Stryker.NET and Mutato were run on the same commit with the same tests: see
+<a href="comparison.html#three-tools-on-mutatenets-own-code">comparison.md</a>.</li>
+<li><code>Mutate.App</code> has no code of its own: it is <code>Mutate.Tool</code>'s <code>Program.cs</code> in another package. <code>Mutate.Tool</code> is only that start
+code; the tests that start it to look at that code run on Linux only.</li>
+<li>Tests that take over 5 seconds were left out of the runs, because each starts whole builds and a run would take days. They pass in
+the normal test runs, and can only add kills. For <code>Mutate.Dashboard.Client</code> and <code>Mutate.Tool</code> they were in.</li>
+<li>The <a href="architecture-tests.html#mutatenet-languages-that-do-not-know-each-other">architecture tests</a> of <code>Mutate.Architecture.Tests</code> came later, so no <code>arch.*</code>
+mutants are in the table.</li>
+<li>A run without a system's tools skips the tests that need them. The PC has no CMake, Clang, NASM, Java or PHP, so those projects
+ran in the cloud.</li>
+</ul>
+<h2 id="the-survivors-tested-again">The survivors, tested again<a class="anchor" href="#the-survivors-tested-again" aria-label="Link to this section">#</a></h2>
+<p>On 2026-12-27 only the 217 mutants that the run above left (167 survived, 50 not covered) were tested again with mutate.net, on
+Linux, with the code and the tests of that day and also with the tests that take over 5 seconds. 90 are killed now.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th style="text-align: right;">Left in the run</th>
+<th style="text-align: right;">Killed now</th>
+<th style="text-align: right;">Code is gone</th>
+<th style="text-align: right;">Still left</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Mutate.Core</code></td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td><code>Mutate.Mtp</code></td>
+<td style="text-align: right;">59</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">35</td>
+</tr>
+<tr>
+<td><code>Mutate.CSharp</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">15</td>
+</tr>
+<tr>
+<td><code>Mutate.FSharp</code></td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td><code>Mutate.JavaScript</code></td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>Mutate.Java</code></td>
+<td style="text-align: right;">14</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td><code>Mutate.Compiled</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">4</td>
+</tr>
+<tr>
+<td><code>Mutate.Cpp</code></td>
+<td style="text-align: right;">3</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td><code>Mutate.Assembly</code></td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>Mutate.Tree</code></td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>Mutate.Testing</code></td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">1</td>
+</tr>
+<tr>
+<td><code>Mutate.Cli</code></td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr>
+<td><code>Mutate.Tool</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard</code></td>
+<td style="text-align: right;">49</td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">26</td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard.Client</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">3</td>
+</tr>
+<tr>
+<td><code>Mutate.Runtime</code></td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td><strong>All</strong></td>
+<td style="text-align: right;">217</td>
+<td style="text-align: right;">90</td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">123</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>Killed also counts mutants that hang a test: a mutant that is only stopped by the time limit counts here when the same change,
+made by hand, fails a test. Five that ran out of time and one that ended the tests with an error fail no test by hand,
+so they count as left. So does one that a test of timing failed by chance.</li>
+<li>Some of these mutants change what only happens on Linux. The run on the PC could not kill them, and this one does.</li>
+<li>With them the score of the run would be 99.70%: 40,509 and 90 killed of 40,726 without the 4 whose code is gone. It was not
+measured that way, because the other mutants were not tested again.</li>
+<li>What is still left is listed, with the reason, <a href="#the-mutants-that-are-left">at the end</a>.</li>
+</ul>
+<h2 id="the-tests">The tests<a class="anchor" href="#the-tests" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Test project</th>
+<th style="text-align: right;">Tests</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Mutate.Core.Tests</code></td>
+<td style="text-align: right;">1,713</td>
+</tr>
+<tr>
+<td><code>Mutate.Cli.Tests</code></td>
+<td style="text-align: right;">1,528</td>
+</tr>
+<tr>
+<td><code>Mutate.CSharp.Tests</code></td>
+<td style="text-align: right;">1,182</td>
+</tr>
+<tr>
+<td><code>Mutate.Mtp.Tests</code></td>
+<td style="text-align: right;">789</td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard.Tests</code></td>
+<td style="text-align: right;">613</td>
+</tr>
+<tr>
+<td><code>Mutate.FSharp.Tests</code></td>
+<td style="text-align: right;">367</td>
+</tr>
+<tr>
+<td><code>Mutate.Assembly.Tests</code></td>
+<td style="text-align: right;">241</td>
+</tr>
+<tr>
+<td><code>Mutate.Cpp.Tests</code></td>
+<td style="text-align: right;">165</td>
+</tr>
+<tr>
+<td><code>Mutate.JavaScript.Tests</code></td>
+<td style="text-align: right;">164</td>
+</tr>
+<tr>
+<td><code>Mutate.Python.Tests</code></td>
+<td style="text-align: right;">142</td>
+</tr>
+<tr>
+<td><code>Mutate.Rust.Tests</code></td>
+<td style="text-align: right;">111</td>
+</tr>
+<tr>
+<td><code>Mutate.Java.Tests</code></td>
+<td style="text-align: right;">102</td>
+</tr>
+<tr>
+<td><code>Mutate.Go.Tests</code></td>
+<td style="text-align: right;">84</td>
+</tr>
+<tr>
+<td><code>Mutate.Tree.Tests</code></td>
+<td style="text-align: right;">68</td>
+</tr>
+<tr>
+<td><code>Mutate.Compiled.Tests</code></td>
+<td style="text-align: right;">68</td>
+</tr>
+<tr>
+<td><code>Mutate.Php.Tests</code></td>
+<td style="text-align: right;">54</td>
+</tr>
+<tr>
+<td><code>Mutate.Architecture.Tests</code></td>
+<td style="text-align: right;">14</td>
+</tr>
+<tr>
+<td><code>Mutate.Testing.Tests</code></td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr>
+<td><strong>All</strong></td>
+<td style="text-align: right;"><strong>7,410</strong></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>These are the tests of today, with a few that were added after the runs for mutants that were left. <code>Mutate.Dashboard.BrowserTests</code>
+needs a browser and is not in the table.</p>
+<ul>
+<li><strong>Integration tests</strong> start the real thing on the small projects in <code>tests/fixtures</code>: whole runs of the tool in several languages,
+MSBuild and fsc, a dashboard on a real port, and test applications on Microsoft.Testing.Platform and VSTest.</li>
+<li><strong>Property tests</strong> use CsCheck for C# (round trips, independence of order, agreement with a simple model) and FsCheck for the F#
+mutators. They also turn on the <code>property.*</code> mutators for the projects they test, so those mutants are in the numbers above.</li>
+<li><code>tests/FakeProgram</code> stands in for <code>go</code>, <code>cargo</code>, <code>python</code>, <code>node</code> and the engines, and <code>tests/FakeTestApp</code> for a test host, so that
+every answer they can give is tested without a toolchain.</li>
+</ul>
+<h3 id="which-system-the-tests-ran-on">Which system the tests ran on<a class="anchor" href="#which-system-the-tests-ran-on" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>System</th>
+<th>What ran</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Linux x64 (Ubuntu, .NET 11)</td>
+<td>Every test project, and the mutation runs marked &quot;cloud&quot;</td>
+<td>All pass, 3 skipped</td>
+</tr>
+<tr>
+<td>Windows 11 x64 (.NET 11)</td>
+<td>Every test project, and the mutation runs marked &quot;PC&quot;</td>
+<td>All pass, 59 skipped for tools that are not there and for other systems</td>
+</tr>
+<tr>
+<td>macOS</td>
+<td>Nothing: there was no Mac to run them on</td>
+<td>Not known</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The tests that were added after the runs ran on Linux only.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Tests for one system</th>
+<th>Ran on Linux</th>
+<th>Ran on Windows</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>How busy the machine is, read from the real system (<code>MachineLoadTests</code>, one test each for Linux, Windows and macOS)</td>
+<td>the Linux one</td>
+<td>the Windows one</td>
+</tr>
+<tr>
+<td>A full disk, with <code>/dev/full</code> (<code>DiskSpaceTests</code>)</td>
+<td>yes</td>
+<td>skipped</td>
+</tr>
+<tr>
+<td>Files without an execute bit (<code>ProcessTests</code>, 2 tests)</td>
+<td>yes</td>
+<td>skipped</td>
+</tr>
+<tr>
+<td>What a process holds open, from <code>/proc</code> (<code>RuntimeSwitchTests</code>)</td>
+<td>yes</td>
+<td>skipped</td>
+</tr>
+<tr>
+<td>The dashboard as a systemd service (<code>DashboardProgramTests</code>)</td>
+<td>yes</td>
+<td>skipped</td>
+</tr>
+<tr>
+<td>The dashboard's program behind a symbolic link (<code>ServiceCommandTests</code>)</td>
+<td>yes</td>
+<td>skipped, the user had no right to make one</td>
+</tr>
+<tr>
+<td>Ctrl+C stops a run (<code>ToolProcessTests</code>)</td>
+<td>yes</td>
+<td>skipped, it would reach the tests too</td>
+</tr>
+<tr>
+<td>Folders the user may not open (<code>StrykerImportTests</code>)</td>
+<td>yes, in a run of its own as an ordinary user; skipped for root</td>
+<td>skipped</td>
+</tr>
+<tr>
+<td>Hard links by the system's own call, file names with or without case, programs that end in <code>.exe</code>: one test for all, which expects what the system does</td>
+<td>the Linux side</td>
+<td>the Windows side</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>What differs between systems is passed in through <code>src/Mutate.Core/Platform.cs</code> where possible, so both answers are tested on every
+system. The tests that need the real system are skipped on the others.</p>
+<h2 id="code-that-no-test-reaches">Code that no test reaches<a class="anchor" href="#code-that-no-test-reaches" aria-label="Link to this section">#</a></h2>
+<p>The tests aim at every line, branch and method of <code>src</code>. What is left falls into these groups. &quot;Reached&quot; is about the container that
+the figures come from: Linux, .NET 11, run as root.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Why no test reaches it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Mutate.Dashboard.Client/Program.cs</code></td>
+<td>The start of the program in the browser. The browser tests run it, but there it is WebAssembly, and .NET's coverage tools do not count that.</td>
+</tr>
+<tr>
+<td><code>Mutate.Dashboard/Service/WindowsSignInManager.cs</code>: the registry and the running programs; <code>KeyFolder.cs</code>, <code>Program.cs</code> (event log): the Windows side</td>
+<td>Runs on Windows only. What decides anything is outside these lines and tested with stand-ins.</td>
+</tr>
+<tr>
+<td><code>Mutate.Python/PythonTestRunner.cs</code>: a pipe that breaks with an <code>IOException</code>; every <code>OperatingSystem.IsWindows() ? … : …</code></td>
+<td>The other side of a choice between systems.</td>
+</tr>
+<tr>
+<td><code>Mutate.Core/NativeBinaries.cs</code> and the <code>UnauthorizedAccessException</code> side of other <code>catch … when</code> filters</td>
+<td>Files the user may not open: root may open all. <code>StrykerImportTests</code> has such a test, which needs an ordinary user.</td>
+</tr>
+<tr>
+<td><code>Mutate.JavaScript/TestServerProcess.cs</code>: a server that ends between the check and the write</td>
+<td>A race of microseconds.</td>
+</tr>
+<tr>
+<td>The closing brace after an <code>await foreach</code> or <code>await using</code> that ends only by an exception (<code>LiveHub</code>, <code>ProjectWorker</code>, <code>ArchitectureTestRunner</code>)</td>
+<td>The compiler puts a counter there, and the loop ends only when the program is stopped.</td>
+</tr>
+<tr>
+<td>Branches without a decision in the source</td>
+<td>The compiler makes them: the search tree of a <code>switch</code> over strings, the filter of a <code>catch … when</code> (one way for each kind of exception), <code>?.</code> on something that is never null, and the state machine of an <code>await</code>.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="repeat-it">Repeat it<a class="anchor" href="#repeat-it" aria-label="Link to this section">#</a></h2>
+<p>From the root of the repository, one project at a time (two runs at once slow each other down until mutants time out):</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate run <span class="word">--project</span> src/Mutate.Core/Mutate.Core.csproj <span class="word">--test-project</span> tests/Mutate.Core.Tests/Mutate.Core.Tests.csproj \
+  <span class="word">--property</span> TargetFramework=net11.0 <span class="word">--output</span> .mutate/Core <span class="word">--reporter</span> json</code></pre></div>
+<p>Use a clone of its own, not the one you work in, and keep <code>--output</code> inside it: tests that look for <code>mutate.net.slnx</code> in the folders
+above them fail otherwise. Leave out <code>--property</code> for a project with one framework. The tests of <code>Mutate.Runtime</code> are in
+<code>Mutate.CSharp.Tests</code>, those of <code>Mutate.Tool</code> in <code>Mutate.Cli.Tests</code>, and those of <code>Mutate.Dashboard.Client</code> in
+<code>Mutate.Dashboard.Tests</code>.</p>
+<h2 id="the-mutants-that-are-left">The mutants that are left<a class="anchor" href="#the-mutants-that-are-left" aria-label="Link to this section">#</a></h2>
+<p>Most change nothing that a caller could see, only the time something takes, or something on a system the tests did not run on.
+&quot;Speed&quot; means that the result is the same. These are the mutants that were still left when they were
+<a href="#the-survivors-tested-again">tested again</a>, with the line numbers of that day.</p>
+<h3 id="mutatecore">Mutate.Core<a class="anchor" href="#mutatecore" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DiskSpace.cs:16, MachineLoad.cs:17</td>
+<td>property.algebra.swap-arguments (2)</td>
+<td><code>IsWindows()</code> and <code>IsMacOS()</code> swapped</td>
+<td>Both are false on Linux. Tests with given values check the code behind them.</td>
+</tr>
+<tr>
+<td>LlvmCoverage.cs:101</td>
+<td>property.stateful.other-end</td>
+<td><code>branches.Add(way)</code> =&gt; <code>Insert(0, way)</code></td>
+<td>The ways of a branch have no order in a report.</td>
+</tr>
+<tr>
+<td>NativeBinaries.cs:25</td>
+<td>conditional.to-true</td>
+<td><code>!OperatingSystem.IsWindows()</code> =&gt; <code>true</code></td>
+<td>Linux.</td>
+</tr>
+<tr>
+<td>PdfReport.cs:178</td>
+<td>rel.gt-to-ge</td>
+<td><code>x + width - 14 &gt; Right</code> =&gt; <code>&gt;=</code></td>
+<td>Differs only for an entry that ends exactly at the margin, which no sum of glyph widths gives.</td>
+</tr>
+<tr>
+<td>ToonDecoder.cs:34</td>
+<td>bool.false-to-true</td>
+<td><code>bool blank = false</code> =&gt; <code>true</code></td>
+<td>Only read after a first line, which sets it.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatecompiled-assembly-cpp-tree-and-testing">Mutate.Compiled, Assembly, Cpp, Tree and Testing<a class="anchor" href="#mutatecompiled-assembly-cpp-tree-and-testing" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compiled: CompiledKind.cs:9 (2), Cpp: CppLanguageModule.cs:155 (2)</td>
+<td>conditional.to-false</td>
+<td><code>IsWindows()</code>, <code>IsMacOS()</code> =&gt; <code>false</code></td>
+<td>Linux.</td>
+</tr>
+<tr>
+<td>Compiled: CompiledTestRunner.cs:216</td>
+<td>bool.true-to-false</td>
+<td><code>CreateNoWindow = true</code></td>
+<td>Windows only: whether a console window opens.</td>
+</tr>
+<tr>
+<td>Compiled: CompiledTestRunner.cs:277</td>
+<td>statement.remove-expression</td>
+<td><code>await _writing.WaitAsync(...)</code> =&gt; nothing</td>
+<td>Two requests written at the same instant could mix. No test can arrange that. Not equivalent.</td>
+</tr>
+<tr>
+<td>Tree: TestWorker.cs:95</td>
+<td>statement.remove-expression</td>
+<td><code>await</code> of the reader after the process was stopped =&gt; nothing</td>
+<td>The reader ends by itself a moment later.</td>
+</tr>
+<tr>
+<td>Assembly: AssemblySyntax.cs:206</td>
+<td>rel.lt-to-le</td>
+<td><code>i &lt; text.Length</code> =&gt; <code>&lt;=</code></td>
+<td>The loop has ended at the character before.</td>
+</tr>
+<tr>
+<td>Cpp: CppTestRunner.cs:283</td>
+<td>rel.le-to-lt</td>
+<td><code>left &lt;= TimeSpan.Zero</code> =&gt; <code>&lt;</code></td>
+<td>Differs only when the time left is exactly zero.</td>
+</tr>
+<tr>
+<td>Testing: CountingContext.cs:56</td>
+<td>bool.true-to-false</td>
+<td><code>return true</code> =&gt; <code>return false</code></td>
+<td>The value only fills a type parameter; nobody reads it.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatejava-and-mutatejavascript">Mutate.Java and Mutate.JavaScript<a class="anchor" href="#mutatejava-and-mutatejavascript" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Java: JavaEngine.cs:24</td>
+<td>string.isnullor-to-null-check</td>
+<td><code>IsNullOrEmpty(home)</code> =&gt; <code>home is null</code></td>
+<td>An empty JAVA_HOME then asks for <code>bin/java</code> in the current folder, which is not there.</td>
+</tr>
+<tr>
+<td>Java: JavaProject.cs:294 (8)</td>
+<td>several</td>
+<td><code>mvnw.cmd</code>, <code>gradlew.bat</code></td>
+<td>The names on Windows.</td>
+</tr>
+<tr>
+<td>JavaScript: TestServerProcess.cs:111</td>
+<td>statement.remove-expression</td>
+<td><code>await WaitForExitAsync</code> =&gt; nothing</td>
+<td>The output has ended, so the process is ending; the exit code is read a moment later.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatemtp">Mutate.Mtp<a class="anchor" href="#mutatemtp" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precompiler.cs:369 (3)</td>
+<td>conditional.to-false, conditional.to-true, string.to-empty</td>
+<td><code>IsMacOS()</code> =&gt; <code>false</code>, <code>IsLinux()</code> =&gt; <code>true</code>, <code>&quot;osx&quot;</code> =&gt; <code>&quot;&quot;</code></td>
+<td>macOS: the names of its compiler.</td>
+</tr>
+<tr>
+<td>CoverageInstrumenter.cs:49, 306, 318</td>
+<td>several</td>
+<td>a folder to look for references in; <code>All</code> =&gt; <code>Any</code>; <code>FirstOrDefault</code> =&gt; <code>LastOrDefault</code></td>
+<td>The first is only for assemblies of which the enum types must be known. For the second, overloads of one name of which only some are left out. At most one reference has the name.</td>
+</tr>
+<tr>
+<td>ControlPage.cs:64</td>
+<td>statement.remove-void-call</td>
+<td><code>Interlocked.MemoryBarrier()</code> =&gt; nothing</td>
+<td>Order between processes on x64, where the hardware keeps the order of writes.</td>
+</tr>
+<tr>
+<td>MtpHost.cs:276</td>
+<td>statement.remove-expression</td>
+<td><code>TestNodesUpdated -= Collect</code> =&gt; nothing</td>
+<td>The handler goes on filling a dictionary nobody reads: memory only.</td>
+</tr>
+<tr>
+<td>MtpHost.cs:315, 364</td>
+<td>statement.remove-void-call</td>
+<td><code>_quickAck.Arm()</code> =&gt; nothing</td>
+<td>Speed, on Linux only.</td>
+</tr>
+<tr>
+<td>MtpHost.cs:352, VsTestHost.cs:293</td>
+<td>async.configure-await-capture</td>
+<td><code>ConfigureAwait(false)</code></td>
+<td>The caller has left its context before.</td>
+</tr>
+<tr>
+<td>MtpTestRunner.cs:439</td>
+<td>conditional.to-true</td>
+<td><code>i == 0</code> =&gt; <code>true</code></td>
+<td>The same counts are then kept with every test; only the first is read.</td>
+</tr>
+<tr>
+<td>MtpTestRunner.cs:743, 813, Precompiler.cs:110, 152</td>
+<td>property.parallel.*</td>
+<td>a lock, <code>TryAdd</code>, <code>GetOrAdd</code></td>
+<td>Two threads would have to be there at the same instant. The lock is right, so not equivalent; the others give the same value twice.</td>
+</tr>
+<tr>
+<td>Precompiler.cs:125, 139, 161 (2), 177, 338</td>
+<td>several</td>
+<td>how many compilers at once, names of temporary files, cleaning up after a failure</td>
+<td>Speed, and files in the temporary folder.</td>
+</tr>
+<tr>
+<td>PropertyTestInputs.cs:213-215 (3)</td>
+<td>bit.shr-to-ushr</td>
+<td><code>z &gt;&gt; n</code> =&gt; <code>z &gt;&gt;&gt; n</code></td>
+<td>z is a ulong.</td>
+</tr>
+<tr>
+<td>TestHost.cs:123</td>
+<td>statement.remove-expression</td>
+<td><code>await timer.CancelAsync()</code> =&gt; nothing</td>
+<td>The delay's timer lives until the limit; the source is disposed right after.</td>
+</tr>
+<tr>
+<td>TestSandbox.cs:128</td>
+<td>conditional.to-true</td>
+<td>&quot;is read-only&quot; =&gt; <code>true</code></td>
+<td>Clearing the flag of a file that lacks it changes nothing.</td>
+</tr>
+<tr>
+<td>VsTestHost.cs:154, 155</td>
+<td>property.algebra.swap-arguments</td>
+<td><code>WhenAny(accept, exited)</code> =&gt; swapped</td>
+<td>Matters only when both end before the call.</td>
+</tr>
+<tr>
+<td>VsTestHost.cs:163 (2)</td>
+<td>statement.remove-expression, bool.true-to-false</td>
+<td><code>NoDelay = true</code></td>
+<td>Speed.</td>
+</tr>
+<tr>
+<td>VsTestHost.cs:313</td>
+<td>property.parallel.interlocked-to-plain</td>
+<td>disposing twice at the same instant</td>
+<td>No test can arrange that. Not equivalent.</td>
+</tr>
+<tr>
+<td>VsTestHost.cs:330</td>
+<td>statement.remove-expression</td>
+<td><code>await _reading</code> =&gt; nothing</td>
+<td>The reader ends by itself once the socket is closed.</td>
+</tr>
+<tr>
+<td>VsTestHost.cs:679</td>
+<td>pattern.gt-to-ge</td>
+<td><code>&gt; MaxMessageBytes</code> =&gt; <code>&gt;=</code></td>
+<td>Differs only for a message of exactly 1 GiB.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatecli">Mutate.Cli<a class="anchor" href="#mutatecli" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CliApp.cs:1397</td>
+<td>logic.remove-not</td>
+<td><code>!dotnet</code> =&gt; <code>dotnet</code></td>
+<td>Not equivalent: seen only where a language names the project file in another way than the command line and code coverage is measured.</td>
+</tr>
+<tr>
+<td>ConfigFiles.cs:365</td>
+<td>bool.false-to-true</td>
+<td><code>encoderShouldEmitUTF8Identifier: false</code></td>
+<td>This encoding only reads.</td>
+</tr>
+<tr>
+<td>FrameworkRun.cs:79</td>
+<td>conditional.to-true</td>
+<td><code>Any(IsProperty)</code> =&gt; <code>true</code></td>
+<td>Copies the properties without need; the copy has the same content.</td>
+</tr>
+<tr>
+<td>StepReporter.cs:77</td>
+<td>statement.remove-expression</td>
+<td><code>await heartbeat</code> =&gt; nothing</td>
+<td>It was just cancelled, so it ends at once.</td>
+</tr>
+<tr>
+<td>TestSuggestions.cs:325</td>
+<td>regex.quantifier-to-lazy</td>
+<td><code>\s+</code> =&gt; <code>\s+?</code></td>
+<td>A capital letter must follow, so both take all the white space.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatefsharp">Mutate.FSharp<a class="anchor" href="#mutatefsharp" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>CompilerCommand.cs:133</td>
+<td>async.configure-await-capture</td>
+<td><code>ProcessRunner.RunAsync(...).ConfigureAwait(false)</code></td>
+<td>The caller has left its context before.</td>
+</tr>
+<tr>
+<td>FSharpLanguageModule.cs:232</td>
+<td>bool.false-to-true</td>
+<td>ParseFile(..., cache: false) =&gt; true</td>
+<td>The compiler service's parse cache: it is keyed by the text, so the tree is the same. Memory only.</td>
+</tr>
+<tr>
+<td>FSharpMutantFinder.Lazy.cs:189, 262, FSharpMutantFinder.Store.cs:249</td>
+<td>initializer.empty-collection-expression-to-default</td>
+<td><code>[]</code> =&gt; a list with one default item</td>
+<td>The callers leave out what has no name.</td>
+</tr>
+<tr>
+<td>FSharpMutantFinder.Lazy.cs:318</td>
+<td>conditional.to-false</td>
+<td><code>IsTuple(type)</code> =&gt; <code>false</code></td>
+<td>Speed: which properties of a tuple are read is then looked up in the cache for syntax nodes.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatedashboard">Mutate.Dashboard<a class="anchor" href="#mutatedashboard" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>DashboardApp.cs:41</td>
+<td>string.to-empty</td>
+<td><code>&quot;wwwroot&quot;</code> =&gt; <code>&quot;&quot;</code></td>
+<td>Not equivalent: a dashboard that is published finds no style sheet then. The tests run a build, where ASP.NET Core finds the files in the projects.</td>
+</tr>
+<tr>
+<td>DashboardApp.cs:104, 134, 255</td>
+<td>statement.remove-*</td>
+<td><code>TryAddSingleton(TimeProvider.System)</code>, <code>UseAuthentication()</code>, <code>UseAntiforgery()</code></td>
+<td>ASP.NET Core adds the first by itself with authentication, and WebApplication adds the second. UseAntiforgery: the pages have no forms that are posted.</td>
+</tr>
+<tr>
+<td>KeyFolder.cs:27 (2)</td>
+<td>string.to-empty</td>
+<td><code>&quot;N&quot;</code>, <code>&quot;.tmp&quot;</code></td>
+<td>Names of a file that is moved away in the next line.</td>
+</tr>
+<tr>
+<td>Service/WindowsSignInManager.cs:91-149 (20)</td>
+<td>several</td>
+<td>the sign-in entry in the registry, the window of the started program, and ending the running dashboards</td>
+<td>They change the registry of the user who runs the tests and end that user's dashboards, so no test calls them.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatedashboardclient-and-mutateruntime">Mutate.Dashboard.Client and Mutate.Runtime<a class="anchor" href="#mutatedashboardclient-and-mutateruntime" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dashboard.Client: Program.cs:5, 6 (3)</td>
+<td>several</td>
+<td>the start of the program in the browser</td>
+<td>The browser tests run it as WebAssembly, where no mutant is switched on.</td>
+</tr>
+<tr>
+<td>Runtime: MutantControl.cs:487</td>
+<td>eq.eq-to-ne</td>
+<td><code>ConfigureAwait(context == null)</code> =&gt; <code>!=</code></td>
+<td>Killed as a hand edit by <code>ConfigureAwaitReleaseTests</code>. The run does not see it: that test compiles the source of the helper into a sample.</td>
+</tr>
+<tr>
+<td>Runtime: MutantControl.cs:596, 607, 633, 644</td>
+<td>async.whenall-to-whenany, whenany-to-whenall</td>
+<td>the case of fewer than two tasks</td>
+<td>With one task, or none, both are the same.</td>
+</tr>
+<tr>
+<td>Runtime: PropertyMutants.cs:51, 57</td>
+<td>statement.remove-expression, rel.lt-to-le</td>
+<td><code>Thread.Yield()</code>, <code>GetTimestamp() &lt; end</code> =&gt; <code>&lt;=</code></td>
+<td>How long threads are held up, by less than a microsecond.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="mutatecsharp">Mutate.CSharp<a class="anchor" href="#mutatecsharp" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>File:line</th>
+<th>Mutator</th>
+<th>Original =&gt; replacement</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Loading/InputsCache.cs:232</td>
+<td>async.configure-await-capture</td>
+<td><code>GetSourceGeneratedDocumentsAsync(...).ConfigureAwait(false)</code></td>
+<td>The method left the caller's context before.</td>
+</tr>
+<tr>
+<td>MutantGenerator.cs:104</td>
+<td>conditional.to-false</td>
+<td><code>candidate.Original == node</code> =&gt; <code>false</code></td>
+<td>Speed: the same is computed without the cached value.</td>
+</tr>
+<tr>
+<td>MutantKeys.cs:23</td>
+<td>conditional.to-true</td>
+<td>the <code>members</code> cache</td>
+<td>Speed.</td>
+</tr>
+<tr>
+<td>MutantKeys.cs:41</td>
+<td>arith.plus-to-minus</td>
+<td><code>same + 1</code> =&gt; <code>same - 1</code></td>
+<td>Counts down instead of up: the keys still differ from each other.</td>
+</tr>
+<tr>
+<td>MutationEngine.cs:61</td>
+<td>initializer.empty-collection-expression-to-default</td>
+<td><code>EquivalentMutants = []</code></td>
+<td>The only place that creates a result sets it.</td>
+</tr>
+<tr>
+<td>MutationEngine.cs:155</td>
+<td>statement.remove-expression</td>
+<td>warm-up of the references</td>
+<td>Moves the time to another phase of --timings.</td>
+</tr>
+<tr>
+<td>MutationEngine.cs:687, Mutators/Blazor/ComponentMutator.cs:72, Mutators/Store/FluxorTypes.cs:53</td>
+<td>linq.first-to-firstordefault, firstordefault-to-first (3)</td>
+<td>the function or member around a node</td>
+<td>There always is one.</td>
+</tr>
+<tr>
+<td>Mutators/Reactive/ReactiveUIMutator.cs:43</td>
+<td>string.to-empty</td>
+<td><code>StartsWith(&quot;Create&quot;)</code> =&gt; <code>&quot;&quot;</code></td>
+<td>Speed: a filter by name before the types are asked.</td>
+</tr>
+<tr>
+<td>Mutators/Reactive/RxMutator.cs:40</td>
+<td>logic.or-to-and</td>
+<td>the filter by name</td>
+<td>Speed, as above.</td>
+</tr>
+<tr>
+<td>Mutators/Reactive/RxMutator.cs:90</td>
+<td>conditional.to-true</td>
+<td><code>name == &quot;SelectMany&quot;</code> =&gt; <code>true</code></td>
+<td>The type check drops what is made of the other operators.</td>
+</tr>
+<tr>
+<td>Razor/RazorDocument.Views.cs:449</td>
+<td>arith.minus-to-plus</td>
+<td><code>statements.Count - 1</code> =&gt; <code>+ 1</code></td>
+<td>A safety net: the generator always writes the statement that is looked for.</td>
+</tr>
+<tr>
+<td>TestFingerprints.cs:35, 38</td>
+<td>property.parallel.check-then-act (2)</td>
+<td>GetOrAdd of a cache =&gt; check, then add</td>
+<td>Made twice, the value is the same (speed).</td>
+</tr>
+</tbody>
+</table>
+</div>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/self-mutation.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="performance.html"><span>Previous</span>Performance notes</a><a rel="next" href="milestones/index.html"><span>Next</span>Roadmap</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#results">Results</a></li>
+<li class="level-2"><a href="#the-survivors-tested-again">The survivors, tested again</a></li>
+<li class="level-2"><a href="#the-tests">The tests</a></li>
+<li class="level-3"><a href="#which-system-the-tests-ran-on">Which system the tests ran on</a></li>
+<li class="level-2"><a href="#code-that-no-test-reaches">Code that no test reaches</a></li>
+<li class="level-2"><a href="#repeat-it">Repeat it</a></li>
+<li class="level-2"><a href="#the-mutants-that-are-left">The mutants that are left</a></li>
+<li class="level-3"><a href="#mutatecore">Mutate.Core</a></li>
+<li class="level-3"><a href="#mutatecompiled-assembly-cpp-tree-and-testing">Mutate.Compiled, Assembly, Cpp, Tree and Testing</a></li>
+<li class="level-3"><a href="#mutatejava-and-mutatejavascript">Mutate.Java and Mutate.JavaScript</a></li>
+<li class="level-3"><a href="#mutatemtp">Mutate.Mtp</a></li>
+<li class="level-3"><a href="#mutatecli">Mutate.Cli</a></li>
+<li class="level-3"><a href="#mutatefsharp">Mutate.FSharp</a></li>
+<li class="level-3"><a href="#mutatedashboard">Mutate.Dashboard</a></li>
+<li class="level-3"><a href="#mutatedashboardclient-and-mutateruntime">Mutate.Dashboard.Client and Mutate.Runtime</a></li>
+<li class="level-3"><a href="#mutatecsharp">Mutate.CSharp</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

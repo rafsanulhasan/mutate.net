@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assembly · mutate.net</title>
+<meta name="description" content="Experimental. Support for hand-written assembly is new in preview 8. It was tried on Linux only: on x64, and on Arm64 through an emulator (QEMU). Check …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/assembly.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Assembly · mutate.net">
+<meta property="og:description" content="Experimental. Support for hand-written assembly is new in preview 8. It was tried on Linux only: on x64, and on Arm64 through an emulator (QEMU). Check …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/assembly.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html" aria-current="page">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="assembly">Assembly</h1>
+<p><strong>Experimental.</strong> Support for hand-written assembly is new in preview 8. It was tried on Linux only: on x64, and on Arm64 through an emulator
+(QEMU). Check surprising results, and please <a href="https://github.com/rafsanulhasan/mutate.net/issues">report them</a>.</p>
+<p>Assembly source files are mutated along with the C and C++ of a CMake project, with the same command:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> CMakeLists.txt                       <span class="comment"># C, C++ and assembly</span>
+dotnet mutate <span class="word">--project</span> . <span class="word">--mutate</span> <span class="text">&quot;**/*.S&quot;</span>                  <span class="comment"># the assembly alone</span></code></pre></div>
+<p>To mutate the machine code that a compiler made from C, C++, Rust or Go, see <a href="native.html">native.md</a>.</p>
+<h2 id="what-it-reads">What it reads<a class="anchor" href="#what-it-reads" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Assembler</th>
+<th>Files</th>
+<th>Processor</th>
+<th>Systems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>GNU assembler, as GCC and Clang have it (AT&amp;T and Intel syntax)</td>
+<td><code>.s</code>, <code>.S</code></td>
+<td>x64</td>
+<td>Linux; macOS not tried</td>
+</tr>
+<tr>
+<td>GNU assembler</td>
+<td><code>.s</code>, <code>.S</code></td>
+<td>Arm64</td>
+<td>Linux; macOS not tried</td>
+</tr>
+<tr>
+<td>NASM</td>
+<td><code>.asm</code>, <code>.nasm</code></td>
+<td>x64</td>
+<td>Linux; Windows and macOS not tried</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The project needs what <a href="c-and-cpp.html#what-it-needs">C and C++</a> need: CMake, a compiler, and tests that CTest lists. The tests can be in any language
+that calls the assembly. A project with <code>LANGUAGES ASM</code> or <code>ASM_NASM</code> alone works too.</p>
+<p>Files that the build does not use, such as those for another processor, are named in one warning and get no mutants. The processor is the one
+CMake builds for, so with a toolchain for Arm64 and an emulator you can mutate Arm64 code on an x64 computer:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> . <span class="word">--property</span> CMAKE_SYSTEM_NAME=Linux <span class="word">--property</span> CMAKE_SYSTEM_PROCESSOR=aarch64 \
+  <span class="word">--property</span> CMAKE_C_COMPILER=aarch64-linux-gnu-gcc <span class="word">--property</span> CMAKE_ASM_COMPILER=aarch64-linux-gnu-gcc \
+  <span class="word">--property</span> <span class="text">&quot;CMAKE_CROSSCOMPILING_EMULATOR=qemu-aarch64;-L;/usr/aarch64-linux-gnu&quot;</span></code></pre></div>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<p>All mutants of a file are assembled at once, in a copy. In front of each mutated instruction stands a jump through a place in memory, which leads
+either to the instruction or to its mutant. The jump changes no register, no flag and nothing on the stack, so the code around it
+notices nothing but the time and the size. Each mutant then runs in new processes, with only the tests that reach it, as in
+<a href="c-and-cpp.html#how-it-works">C and C++</a>. <a href="loop-detection.html">Endless loops</a> stop at the hit limit.</p>
+<p>mutate.net's own tests make the same changes by hand and compare the verdicts.</p>
+<h2 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h2>
+<p>26, listed in <a href="mutators.html#assembly">mutators.md</a> and by <code>dotnet mutate list-mutators --language assembly</code>:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arithmetic</td>
+<td><code>add</code> ↔ <code>sub</code>, <code>inc</code> ↔ <code>dec</code>, <code>imul</code> → <code>add</code>, <code>mulsd</code> ↔ <code>divsd</code>, <code>minsd</code> ↔ <code>maxsd</code>, <code>neg</code> removed</td>
+</tr>
+<tr>
+<td>Bits</td>
+<td><code>and</code> ↔ <code>or</code>, <code>xor</code> → <code>and</code>, <code>shl</code> ↔ <code>shr</code>, <code>sar</code> → <code>shr</code>, <code>rol</code> ↔ <code>ror</code>, <code>not</code> removed</td>
+</tr>
+<tr>
+<td>Conditions</td>
+<td><code>jl</code> → <code>jge</code> and <code>jle</code>, also for <code>setl</code>, and <code>b.lt</code>, <code>cset</code> on Arm64; only the opposite for <code>cmovl</code>, and <code>csel</code>, <code>cbz</code> on Arm64</td>
+</tr>
+<tr>
+<td>Numbers</td>
+<td>a loaded number + 1; <code>movsx</code> ↔ <code>movzx</code></td>
+</tr>
+<tr>
+<td>Effects</td>
+<td>a store (except to the stack) or a call removed</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A mutant that puts zeros where the sign belongs, or moves the boundary of a comparison that never meets it, often changes nothing the function
+promises. Expect more such equivalent mutants than in C.</p>
+<h2 id="samples">Samples<a class="anchor" href="#samples" aria-label="Link to this section">#</a></h2>
+<p>The <a href="samples.html#assembly">Calculator and the Bank in C</a> have part of their code in assembly too, and run the same tests on it:</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/c
+dotnet mutate <span class="word">--property</span> ASSEMBLY=ON <span class="word">--mutate</span> <span class="text">&quot;**/*.S&quot;</span>       <span class="comment"># GNU assembler; for the Bank &quot;**/*.asm&quot;, NASM</span></code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+<th style="text-align: right;">No coverage</th>
+<th style="text-align: right;">Score</th>
+<th style="text-align: right;">Not counted</th>
+<th style="text-align: right;">Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Calculator (GNU assembler)</td>
+<td style="text-align: right;">192</td>
+<td style="text-align: right;">168</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">87.5%</td>
+<td style="text-align: right;">9</td>
+<td style="text-align: right;">7 s</td>
+</tr>
+<tr>
+<td>Bank (NASM)</td>
+<td style="text-align: right;">256</td>
+<td style="text-align: right;">211</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">82.4%</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">18 s</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Measured once on 4 cores, with unit and integration tests. Not counted are hit limits and timeouts.</p>
+<h2 id="known-limits">Known limits<a class="anchor" href="#known-limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Only CMake with CTest.</li>
+<li>Not mutated, with a warning: files for Microsoft's assembler (MASM), GNU assembler files on Windows, and other processors, such as 32-bit x86.</li>
+<li>Not mutated, without a warning: NASM files when the build is for Arm64; code inside macros, <code>.rept</code> and <code>%rep</code>; 16-bit and 32-bit parts; instructions that use their own
+address (<code>.</code> or <code>$</code>); the numbers of system calls; stack pointer arithmetic.</li>
+<li>Not supported: assembly inside other languages (<code>asm</code> in C, <code>global_asm!</code> in Rust) and Go's own assembler.</li>
+<li>Code that measures its own size or timing sees the added jumps.</li>
+<li>With <code>--property</code>, a file that the build leaves out can still be C or C++: its mutants show as not covered. Use <code>--mutate</code> to leave them out.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/assembly.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="php.html"><span>Previous</span>PHP</a><a rel="next" href="wasm.html"><span>Next</span>WebAssembly</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#what-it-reads">What it reads</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#mutators">Mutators</a></li>
+<li class="level-2"><a href="#samples">Samples</a></li>
+<li class="level-2"><a href="#known-limits">Known limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

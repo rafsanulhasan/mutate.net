@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installer commands · mutate.net</title>
+<meta name="description" content="Every way to run the installers of mutate.net 1.0.0-preview8 from a command line, for scripts and for machines you manage. Which file is for whom is in …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/installer-commands.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Installer commands · mutate.net">
+<meta property="og:description" content="Every way to run the installers of mutate.net 1.0.0-preview8 from a command line, for scripts and for machines you manage. Which file is for whom is in …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/installer-commands.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details open><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html" aria-current="page">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="installer-commands">Installer commands</h1>
+<p>Every way to run the installers of mutate.net 1.0.0-preview8 from a command line, for scripts and for machines you manage.
+Which file is for whom is in <a href="installation-guide.html">installation_guide.md</a>.</p>
+<p>The examples use these names; run them in the folder that has the files:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Here</th>
+<th>File</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>setup.exe</code></td>
+<td><code>mutate-net-1.0.0-preview8-win-x64-setup.exe</code></td>
+</tr>
+<tr>
+<td><code>mutate.msi</code></td>
+<td><code>mutate-net-1.0.0-preview8-win-x64.msi</code></td>
+</tr>
+<tr>
+<td><code>dashboard-setup.exe</code></td>
+<td><code>mutate-dashboard-1.0.0-preview8-win-x64-setup.exe</code></td>
+</tr>
+<tr>
+<td><code>dashboard.msi</code></td>
+<td><code>mutate-dashboard-1.0.0-preview8-win-x64.msi</code></td>
+</tr>
+<tr>
+<td><code>mutate.deb</code></td>
+<td><code>mutate-net-standalone_1.0.0-preview8_amd64.deb</code> (or <code>_arm64</code>)</td>
+</tr>
+<tr>
+<td><code>dashboard.deb</code></td>
+<td><code>mutate-dashboard_1.0.0-preview8_amd64.deb</code> (or <code>_arm64</code>)</td>
+</tr>
+<tr>
+<td><code>mutate.pkg</code></td>
+<td><code>mutate-net-1.0.0-preview8-osx-arm64.pkg</code> (or <code>-osx-x64</code>)</td>
+</tr>
+<tr>
+<td><code>dashboard.pkg</code></td>
+<td><code>mutate-dashboard-1.0.0-preview8-osx-arm64.pkg</code> (or <code>-osx-x64</code>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="at-a-glance">At a glance<a class="anchor" href="#at-a-glance" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>To</th>
+<th>Windows .exe</th>
+<th>Windows .msi</th>
+<th>.deb</th>
+<th><code>install.sh</code></th>
+<th><code>install.ps1</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Install everything, no questions</td>
+<td><code>setup.exe /S</code></td>
+<td><code>msiexec /i mutate.msi /qn</code></td>
+<td><code>sudo DEBIAN_FRONTEND=noninteractive apt install -y ./mutate.deb</code></td>
+<td><code>sh install.sh</code></td>
+<td><code>./install.ps1</code></td>
+</tr>
+<tr>
+<td>Install with the dashboard</td>
+<td><code>setup.exe /S /DASHBOARD</code></td>
+<td><code>msiexec /i mutate.msi ADDLOCAL=ALL /qn</code></td>
+<td><a href="#debian-and-ubuntu-deb">Answer first</a></td>
+<td><code>sh install.sh --with-dashboard</code></td>
+<td><code>./install.ps1 -WithDashboard</code></td>
+</tr>
+<tr>
+<td>Only C# and JavaScript</td>
+<td><code>setup.exe /S /COMPONENTS=csharp,js</code></td>
+<td><a href="#choosing-features"><code>ADDLOCAL=</code></a></td>
+<td>Not possible</td>
+<td><code>sh install.sh --components csharp,js</code></td>
+<td><code>./install.ps1 -Components csharp,js</code></td>
+</tr>
+<tr>
+<td>Everything but Rust</td>
+<td><code>setup.exe /S /COMPONENTS=all,-rust</code></td>
+<td><code>msiexec /i mutate.msi ADDLOCAL=ALL REMOVE=rust,dashboard /qn</code></td>
+<td>Not possible</td>
+<td><code>sh install.sh --components all,-rust</code></td>
+<td><code>./install.ps1 -Components 'all,-rust'</code></td>
+</tr>
+<tr>
+<td>Leave the PATH alone</td>
+<td><code>/NOPATH</code></td>
+<td><code>REMOVE=path</code></td>
+<td><code>/usr/bin</code> is on it</td>
+<td><code>--no-path</code></td>
+<td><code>-NoPath</code></td>
+</tr>
+<tr>
+<td>Another folder</td>
+<td><code>/D=C:\Tools\mutate</code></td>
+<td>Not possible</td>
+<td>Not possible</td>
+<td><code>--prefix &lt;folder&gt;</code></td>
+<td>Not possible</td>
+</tr>
+<tr>
+<td>Only the dashboard</td>
+<td><code>dashboard-setup.exe /S</code></td>
+<td><code>msiexec /i dashboard.msi /qn</code></td>
+<td><code>sudo apt install ./dashboard.deb</code></td>
+<td><code>sh install.sh --dashboard</code></td>
+<td><code>./install-dashboard.ps1</code></td>
+</tr>
+<tr>
+<td>Remove mutate.net</td>
+<td><code>uninstall.exe /S</code></td>
+<td><code>msiexec /x mutate.msi /qn</code></td>
+<td><code>sudo apt remove mutate-net-standalone</code></td>
+<td><code>sh install.sh --uninstall</code></td>
+<td><code>./install.ps1 -Uninstall</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="the-names-of-the-parts">The names of the parts<a class="anchor" href="#the-names-of-the-parts" aria-label="Link to this section">#</a></h2>
+<p><code>/COMPONENTS</code>, <code>--components</code>, <code>--add</code>, <code>--remove</code> and <code>-Components</code> take these names, separated by commas and without spaces. The .msi takes
+the same names with <code>_</code> instead of <code>-</code>, in <code>ADDLOCAL</code> and <code>REMOVE</code>.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Names</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Languages</td>
+<td><code>csharp</code>, <code>fsharp</code> (brings C#), <code>js</code>, <code>python</code>, <code>go</code>, <code>rust</code>, <code>java</code>, <code>cpp</code> (C, C++ and assembly), <code>php</code>, <code>wasm</code> (compiled WebAssembly), <code>native</code> (machine code, Linux and macOS on x64 and Arm64, Windows on x64), <code>llvm</code> (LLVM IR, Linux and macOS)</td>
+</tr>
+<tr>
+<td>.NET test runners</td>
+<td><code>dotnet-runner-mtp</code>, <code>dotnet-runner-vstest</code></td>
+</tr>
+<tr>
+<td>.NET test frameworks</td>
+<td><code>dotnet-framework-xunit</code>, <code>-nunit</code>, <code>-mstest</code>, <code>-tunit</code>, <code>-bunit</code>, <code>-property</code> (FsCheck, CsCheck), <code>-architecture</code> (NetArchTest, ArchUnitNET), each after <code>dotnet-framework</code></td>
+</tr>
+<tr>
+<td>JavaScript test runners</td>
+<td><code>js-runner-vitest</code>, <code>js-runner-jest</code>, <code>js-runner-karma</code>, <code>js-runner-tap</code>, <code>js-runner-command</code></td>
+</tr>
+<tr>
+<td>JavaScript test frameworks</td>
+<td><code>js-framework-mocha</code>, <code>js-framework-jasmine</code>, <code>js-framework-cucumber</code></td>
+</tr>
+<tr>
+<td>Reporters</td>
+<td><code>reporter-html</code>, <code>reporter-markdown</code>, <code>reporter-pdf</code>, <code>reporter-stryker</code>, <code>reporter-toon</code>, <code>reporter-github</code>, <code>reporter-dashboard</code> (JSON is always there)</td>
+</tr>
+<tr>
+<td>Other tools</td>
+<td><code>tool-suggest-tests</code>, <code>tool-ts-checker</code></td>
+</tr>
+<tr>
+<td>Everything</td>
+<td><code>all</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>java</code>, <code>cpp</code>, <code>php</code>, <code>wasm</code>, <code>native</code> and <code>llvm</code> are new in preview8. Older files do not know these names and stop with an error.</p>
+<p>The rules for a list, everywhere but in the .msi:</p>
+<ul>
+<li>A group that you name nothing of is installed whole: <code>js</code> is JavaScript with every runner, framework, reporter and tool, and no
+other language.</li>
+<li>Naming a runner or a framework brings its language: <code>js-runner-vitest,reporter-html</code> is JavaScript with Vitest only, with the
+HTML and JSON reports.</li>
+<li>A minus leaves one part out: <code>all,-rust,-tool-suggest-tests</code>.</li>
+<li>Without a list an upgrade keeps the parts you have, and a first install takes them all.</li>
+<li>A name that does not exist stops the install with exit code 2, and nothing changes.</li>
+</ul>
+<h2 id="windows-exe">Windows: .exe<a class="anchor" href="#windows-exe" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>setup.exe [/S] [/COMPONENTS=&lt;names&gt;] [/DASHBOARD] [/NOPATH] [/D=&lt;folder&gt;]</code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/S</code></td>
+<td>Silent: no window, no questions</td>
+</tr>
+<tr>
+<td><code>/COMPONENTS=&lt;names&gt;</code></td>
+<td>Only these parts</td>
+</tr>
+<tr>
+<td><code>/DASHBOARD</code></td>
+<td>Install the dashboard too, for you only. An upgrade updates it without being told</td>
+</tr>
+<tr>
+<td><code>/NOPATH</code></td>
+<td>Do not add mutate.net to your PATH</td>
+</tr>
+<tr>
+<td><code>/D=&lt;folder&gt;</code></td>
+<td>Another folder. It must be the last argument, and without quotes even with spaces</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code"><pre tabindex="0"><code>.\setup.exe /S /COMPONENTS=csharp,dotnet-framework-xunit,reporter-html
+.\setup.exe /S /COMPONENTS=all,-rust /DASHBOARD /D=C:\Tools\mutate net</code></pre></div>
+<p>A console does not wait for a silent installer. To wait and see the exit code (0: installed; 1: refused, for example because the .msi
+is installed, or cancelled; 2: a wrong part name, or it failed):</p>
+<div class="code"><pre tabindex="0"><code>$setup = Start-Process .\setup.exe <span class="text">&#39;/S&#39;</span>, <span class="text">&#39;/COMPONENTS=csharp,js&#39;</span> <span class="word">-Wait</span> <span class="word">-PassThru</span>
+$setup.ExitCode</code></pre></div>
+<p>Remove it:</p>
+<div class="code"><pre tabindex="0"><code>&amp; <span class="text">&quot;$env:LOCALAPPDATA\Programs\mutate.net\uninstall.exe&quot;</span> /S          <span class="comment"># mutate.net</span>
+&amp; <span class="text">&quot;$env:LOCALAPPDATA\Programs\mutate-dashboard\uninstall.exe&quot;</span> /S    <span class="comment"># the dashboard; reports and settings stay</span></code></pre></div>
+<h3 id="the-dashboard">The dashboard<a class="anchor" href="#the-dashboard" aria-label="Link to this section">#</a></h3>
+<div class="code"><pre tabindex="0"><code>dashboard-setup.exe [/S] [/CURRENTUSER | /ALLUSERS] [/NOPATH] [/D=&lt;folder&gt;]</code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Argument</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>/CURRENTUSER</code></td>
+<td>For you only, started when you sign in. No administrator, no UAC prompt. The default</td>
+</tr>
+<tr>
+<td><code>/ALLUSERS</code></td>
+<td>For everyone, as a Windows service. Needs an administrator: run it from an elevated prompt, or Windows asks</td>
+</tr>
+<tr>
+<td><code>/S</code>, <code>/NOPATH</code>, <code>/D=</code></td>
+<td>As above</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code"><pre tabindex="0"><code>.\dashboard-setup.exe /S                                                   <span class="comment"># in user space</span>
+Start-Process .\dashboard-setup.exe <span class="text">&#39;/S&#39;</span>, <span class="text">&#39;/ALLUSERS&#39;</span> <span class="word">-Verb</span> RunAs <span class="word">-Wait</span>    <span class="comment"># as a Windows service</span>
+&amp; <span class="text">&quot;$env:ProgramFiles\mutate-dashboard\uninstall.exe&quot;</span> /S                    <span class="comment"># remove the service, as an administrator</span></code></pre></div>
+<h2 id="windows-msi">Windows: .msi<a class="anchor" href="#windows-msi" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>msiexec /i mutate.msi                 <span class="comment"># with windows</span>
+msiexec /i mutate.msi /qb             <span class="comment"># only a progress bar</span>
+msiexec /i mutate.msi /qn             <span class="comment"># silent</span>
+msiexec /i mutate.msi /qn /l*v log.txt   <span class="comment"># silent, with a log to find out why it failed</span>
+msiexec /x mutate.msi /qn             <span class="comment"># remove, with the dashboard if this .msi installed it</span></code></pre></div>
+<p>It installs for the current user, always in <code>%LocalAppData%\Programs\mutate.net</code>, so run it as that user and not as an administrator. In PowerShell,
+<code>Start-Process msiexec '/i mutate.msi /qn' -Wait</code> waits for it. Exit code 0 is done; 1603 is refused or failed, and the log has the reason.</p>
+<h3 id="choosing-features">Choosing features<a class="anchor" href="#choosing-features" aria-label="Link to this section">#</a></h3>
+<p><code>ADDLOCAL</code> installs exactly what it names, plus the groups above it. So unlike <code>/COMPONENTS</code> it needs <code>core</code> (the program), and
+every runner, framework and reporter that you want. The names are those <a href="#the-names-of-the-parts">above</a> with <code>_</code>, and <code>core</code>,
+<code>path</code> (add to PATH) and <code>dashboard</code>.</p>
+<div class="code"><pre tabindex="0"><code><span class="comment"># Everything but the dashboard: the default</span>
+msiexec /i mutate.msi /qn
+<span class="comment"># Everything, with the dashboard</span>
+msiexec /i mutate.msi ADDLOCAL=ALL /qn
+<span class="comment"># Everything but Rust and the dashboard</span>
+msiexec /i mutate.msi ADDLOCAL=ALL REMOVE=rust,dashboard /qn
+<span class="comment"># C# with xUnit on Microsoft.Testing.Platform, and the HTML report</span>
+msiexec /i mutate.msi ADDLOCAL=core,path,csharp,dotnet_runner_mtp,dotnet_framework_xunit,reporter_html /qn
+<span class="comment"># JavaScript with Vitest, and the dashboard</span>
+msiexec /i mutate.msi ADDLOCAL=core,path,js,js_runner_vitest,reporter_html,reporter_dashboard,dashboard /qn
+
+<span class="comment"># Later: add the dashboard, or remove Go, and keep the rest</span>
+msiexec /i mutate.msi ADDLOCAL=dashboard /qn
+msiexec /i mutate.msi REMOVE=go /qn</code></pre></div>
+<p>The dashboard has one feature, so there is nothing to choose:</p>
+<div class="code"><pre tabindex="0"><code>msiexec /i dashboard.msi /qn
+msiexec /x dashboard.msi /qn          <span class="comment"># reports and settings stay</span></code></pre></div>
+<h2 id="debian-and-ubuntu-deb">Debian and Ubuntu: .deb<a class="anchor" href="#debian-and-ubuntu-deb" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>sudo apt install ./mutate.deb                                          <span class="comment"># asks about the dashboard</span>
+sudo DEBIAN_FRONTEND=noninteractive apt install <span class="word">-y</span> ./mutate.deb        <span class="comment"># no question, no dashboard</span>
+
+<span class="comment"># No question, with the dashboard: answer it first</span>
+echo <span class="text">&quot;mutate-net-standalone mutate-net-standalone/dashboard boolean true&quot;</span> | sudo debconf-set-selections
+sudo DEBIAN_FRONTEND=noninteractive apt install <span class="word">-y</span> ./mutate.deb
+
+sudo dpkg-reconfigure mutate-net-standalone                            <span class="comment"># add or remove the dashboard later</span>
+sudo apt remove mutate-net-standalone                                  <span class="comment"># remove; the dashboard&#39;s reports and settings stay</span>
+sudo apt purge mutate-net-standalone                                   <span class="comment"># remove them too</span>
+
+sudo apt install ./dashboard.deb                                       <span class="comment"># only the dashboard, as a systemd service</span>
+sudo apt remove mutate-dashboard                                       <span class="comment"># or purge, to delete its reports and settings</span></code></pre></div>
+<p><code>apt</code> needs the <code>./</code> in front of a file. It also installs git, which <code>--since</code> uses; <code>--no-install-recommends</code> leaves that out.</p>
+<h2 id="linux-and-macos-installsh">Linux and macOS: install.sh<a class="anchor" href="#linux-and-macos-installsh" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>sh install.sh [options]
+curl <span class="word">-fsSL</span> https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8/install.sh | sh <span class="word">-s</span> -- [options]</code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--components &lt;names&gt;</code></td>
+<td>Only these parts</td>
+</tr>
+<tr>
+<td><code>--add &lt;names&gt;</code>, <code>--remove &lt;names&gt;</code></td>
+<td>Change the parts you have</td>
+</tr>
+<tr>
+<td><code>--list</code></td>
+<td>Show the names of the parts</td>
+</tr>
+<tr>
+<td><code>--with-dashboard</code></td>
+<td>Install the dashboard too. With <code>--uninstall</code>, remove both</td>
+</tr>
+<tr>
+<td><code>--dashboard</code></td>
+<td>Only the dashboard, to install or with <code>--uninstall</code> to remove</td>
+</tr>
+<tr>
+<td><code>--prefix &lt;folder&gt;</code></td>
+<td>Another folder than <code>~/.local</code>. Use the same one to upgrade or uninstall</td>
+</tr>
+<tr>
+<td><code>--no-path</code></td>
+<td>Leave your shell's start-up file alone</td>
+</tr>
+<tr>
+<td><code>--from &lt;folder or URL&gt;</code></td>
+<td>Take the archives and <code>SHA256SUMS</code> from there</td>
+</tr>
+<tr>
+<td><code>--uninstall</code></td>
+<td>Remove mutate.net</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code"><pre tabindex="0"><code>sh install.sh <span class="word">--components</span> csharp,js <span class="word">--with-dashboard</span>
+sh install.sh <span class="word">--add</span> python                           <span class="comment"># keep the rest</span>
+sh install.sh <span class="word">--remove</span> reporter-pdf,rust
+sh install.sh <span class="word">--uninstall</span> <span class="word">--with-dashboard</span>           <span class="comment"># both; reports and settings stay</span></code></pre></div>
+<p>The dashboard then runs while you are signed in. On Linux, <code>loginctl enable-linger</code> keeps it running from the start of the machine.</p>
+<h2 id="macos-pkg">macOS: .pkg<a class="anchor" href="#macos-pkg" aria-label="Link to this section">#</a></h2>
+<p>These commands follow Apple's documentation. They have not run on a Mac.</p>
+<div class="code"><pre tabindex="0"><code>xattr <span class="word">-d</span> com.apple.quarantine mutate.pkg                              <span class="comment"># only if a browser downloaded it: allow it to open</span>
+installer <span class="word">-pkg</span> mutate.pkg <span class="word">-target</span> CurrentUserHomeDirectory            <span class="comment"># everything but the dashboard</span>
+installer <span class="word">-pkg</span> dashboard.pkg <span class="word">-target</span> CurrentUserHomeDirectory         <span class="comment"># the dashboard</span>
+
+<span class="comment"># Choose the parts: write the choices to a file, set attributeSetting to 1 or 0 for &quot;selected&quot;, and install with it</span>
+installer <span class="word">-pkg</span> mutate.pkg <span class="word">-target</span> CurrentUserHomeDirectory <span class="word">-showChoiceChangesXML</span> &gt; choices.xml
+installer <span class="word">-pkg</span> mutate.pkg <span class="word">-target</span> CurrentUserHomeDirectory <span class="word">-applyChoiceChangesXML</span> choices.xml
+
+sh install.sh <span class="word">--uninstall</span> <span class="word">--with-dashboard</span>                            <span class="comment"># remove both: the package installs to the same place</span></code></pre></div>
+<h2 id="any-system-installps1-and-install-dashboardps1">Any system: install.ps1 and install-dashboard.ps1<a class="anchor" href="#any-system-installps1-and-install-dashboardps1" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>install.ps1 [-Components &lt;names&gt;] [-WithDashboard] [-NoPath] [-From &lt;folder or URL&gt;] [-Uninstall]
+install-dashboard.ps1 [-NoPath] [-From &lt;folder or URL&gt;] [-Uninstall]</code></pre></div>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>-Components &lt;names&gt;</code></td>
+<td>Only these parts. Quote a list with a minus in it: <code>'all,-rust'</code></td>
+</tr>
+<tr>
+<td><code>-WithDashboard</code></td>
+<td>Install the dashboard too. With <code>-Uninstall</code>, remove both</td>
+</tr>
+<tr>
+<td><code>-NoPath</code></td>
+<td>Leave your PATH alone</td>
+</tr>
+<tr>
+<td><code>-From &lt;folder or URL&gt;</code></td>
+<td>Take the files of the release from there</td>
+</tr>
+<tr>
+<td><code>-Uninstall</code></td>
+<td>Remove it. The dashboard's reports and settings stay</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code"><pre tabindex="0"><code>$release = <span class="text">&#39;https://github.com/rafsanulhasan/mutate.net/releases/download/v1.0.0-preview8&#39;</span>
+irm $release/install.ps1 | iex                                                                          <span class="comment"># without parameters</span>
+&amp; ([scriptblock]::Create((irm $release/install.ps1))) <span class="word">-Components</span> csharp,js <span class="word">-WithDashboard</span>              <span class="comment"># with parameters</span>
+
+./install.ps1 <span class="word">-Components</span> <span class="text">&#39;all,-rust&#39;</span> <span class="word">-NoPath</span>                                                           <span class="comment"># a downloaded script</span>
+powershell <span class="word">-ExecutionPolicy</span> Bypass <span class="word">-File</span> install.ps1 <span class="word">-WithDashboard</span>                                     <span class="comment"># when Windows blocks scripts</span>
+./install.ps1 <span class="word">-Uninstall</span> <span class="word">-WithDashboard</span></code></pre></div>
+<p>On Windows the scripts use the .exe installer and always its default folder; use <code>dashboard-setup.exe /ALLUSERS</code> for the Windows service.</p>
+<h2 id="without-internet-access">Without internet access<a class="anchor" href="#without-internet-access" aria-label="Link to this section">#</a></h2>
+<p>Copy the files to the machine, or to a web server that it can reach:</p>
+<div class="code"><pre tabindex="0"><code>sh install.sh <span class="word">--from</span> /media/usb/mutate.net                      <span class="comment"># needs the .tar.gz of its platform and SHA256SUMS</span>
+sh install.sh <span class="word">--from</span> https://files.example.com/mutate.net</code></pre></div>
+<div class="code"><pre tabindex="0"><code>./install.ps1 <span class="word">-From</span> D:\mutate.net                               <span class="comment"># needs the -setup.exe and SHA256SUMS</span></code></pre></div>
+<p>The .exe, .msi, .deb and .pkg files have everything in them and download nothing. <code>apt</code> can still want packages that the .deb depends on.</p>
+<h2 id="checksums">Checksums<a class="anchor" href="#checksums" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>sha256sum <span class="word">--check</span> <span class="word">--ignore-missing</span> SHA256SUMS                   <span class="comment"># Linux</span>
+shasum <span class="word">-a</span> 256 <span class="word">--check</span> <span class="word">--ignore-missing</span> SHA256SUMS               <span class="comment"># macOS</span></code></pre></div>
+<div class="code"><pre tabindex="0"><code>(Get-FileHash .\mutate-net-1.0.0-preview8-win-x64-setup.exe).Hash   <span class="comment"># Windows: compare with the line in SHA256SUMS</span></code></pre></div>
+<h2 id="the-dashboards-service">The dashboard's service<a class="anchor" href="#the-dashboards-service" aria-label="Link to this section">#</a></h2>
+<p>The installers do this for you; run it to change the address or when the dashboard does not start. With <code>--user</code> it is about the
+dashboard of your own account; without it, about the one for the whole machine, which needs an administrator or <code>sudo</code>.</p>
+<div class="code"><pre tabindex="0"><code>mutate-dashboard service status <span class="word">--user</span>
+mutate-dashboard service stop <span class="word">--user</span>
+mutate-dashboard service start <span class="word">--user</span>
+mutate-dashboard service install <span class="word">--user</span> <span class="word">--urls</span> http://localhost:6000    <span class="comment"># another address</span>
+mutate-dashboard service install <span class="word">--key-file</span> key.txt                     <span class="comment"># write the first upload key to a file, not to the screen</span></code></pre></div>
+<p>More on settings, keys and uploads: <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/docs/dashboard.md">docs/dashboard.md</a>.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/build/installers/commands.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="installation.html"><span>Previous</span>Every way to install</a><a rel="next" href="samples.html"><span>Next</span>The samples</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#at-a-glance">At a glance</a></li>
+<li class="level-2"><a href="#the-names-of-the-parts">The names of the parts</a></li>
+<li class="level-2"><a href="#windows-exe">Windows: .exe</a></li>
+<li class="level-3"><a href="#the-dashboard">The dashboard</a></li>
+<li class="level-2"><a href="#windows-msi">Windows: .msi</a></li>
+<li class="level-3"><a href="#choosing-features">Choosing features</a></li>
+<li class="level-2"><a href="#debian-and-ubuntu-deb">Debian and Ubuntu: .deb</a></li>
+<li class="level-2"><a href="#linux-and-macos-installsh">Linux and macOS: install.sh</a></li>
+<li class="level-2"><a href="#macos-pkg">macOS: .pkg</a></li>
+<li class="level-2"><a href="#any-system-installps1-and-install-dashboardps1">Any system: install.ps1 and install-dashboard.ps1</a></li>
+<li class="level-2"><a href="#without-internet-access">Without internet access</a></li>
+<li class="level-2"><a href="#checksums">Checksums</a></li>
+<li class="level-2"><a href="#the-dashboards-service">The dashboard&#39;s service</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

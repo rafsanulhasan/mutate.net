@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents and CI · mutate.net</title>
+<meta name="description" content="A mutation run is often read by a program: a CI job that gates a pull request, or a coding agent that wants the surviving mutants so it can write the missing …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/agent-output.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Agents and CI · mutate.net">
+<meta property="og:description" content="A mutation run is often read by a program: a CI job that gates a pull request, or a coding agent that wants the surviving mutants so it can write the missing …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/agent-output.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details open><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html" aria-current="page">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="output-for-agents-and-ci">Output for agents and CI</h1>
+<p>A mutation run is often read by a program: a CI job that gates a pull request, or a coding agent that wants the
+surviving mutants so it can write the missing tests. mutate.net gives such readers four things: a JSON summary on
+stdout, stable exit codes, a GitHub Actions reporter, and commands that query an existing report.</p>
+<h2 id="--format-json"><code>--format json</code><a class="anchor" href="#--format-json" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--format</span> json            <span class="comment"># or &quot;format&quot;: &quot;json&quot; in mutate.json; the command line wins</span></code></pre></div>
+<p>With <code>json</code>, every human line (steps, progress, the text summary, warnings) goes to <strong>stderr</strong>, and <strong>stdout</strong> carries
+exactly one line: a compact JSON object, printed when the run ends, whatever the outcome (even when the project is not
+found or the run is cancelled, with the fields it could fill). Only a command line that cannot be read, such as one with
+an unknown option, and a full disk end the run without it. The default, <code>text</code>, prints as before.</p>
+<div class="code"><pre tabindex="0"><code>{<span class="text">&quot;tool&quot;</span>:<span class="text">&quot;mutate.net&quot;</span>,<span class="text">&quot;version&quot;</span>:<span class="text">&quot;1.0.0-preview8&quot;</span>,<span class="text">&quot;exitCode&quot;</span>:5,<span class="text">&quot;result&quot;</span>:<span class="text">&quot;survivors&quot;</span>,<span class="text">&quot;complete&quot;</span>:<span class="word">true</span>,
+ <span class="text">&quot;incompleteReasons&quot;</span>:[],<span class="text">&quot;kind&quot;</span>:<span class="text">&quot;project&quot;</span>,<span class="text">&quot;target&quot;</span>:<span class="text">&quot;/repo/samples/Calculator/csharp/Calculator/Calculator.csproj&quot;</span>,
+ <span class="text">&quot;score&quot;</span>:59.46,<span class="text">&quot;coveredScore&quot;</span>:78.57,
+ <span class="text">&quot;thresholds&quot;</span>:{<span class="text">&quot;high&quot;</span>:80,<span class="text">&quot;low&quot;</span>:60,<span class="text">&quot;break&quot;</span>:0,<span class="text">&quot;level&quot;</span>:<span class="text">&quot;danger&quot;</span>,<span class="text">&quot;passed&quot;</span>:<span class="word">true</span>},
+ <span class="text">&quot;counts&quot;</span>:{<span class="text">&quot;total&quot;</span>:37,<span class="text">&quot;killed&quot;</span>:22,<span class="text">&quot;survived&quot;</span>:6,<span class="text">&quot;noCoverage&quot;</span>:9,<span class="text">&quot;pending&quot;</span>:0},
+ <span class="text">&quot;notCounted&quot;</span>:{<span class="text">&quot;timeout&quot;</span>:0,<span class="text">&quot;hitLimit&quot;</span>:2,<span class="text">&quot;compileError&quot;</span>:2,<span class="text">&quot;runtimeError&quot;</span>:0,<span class="text">&quot;ignored&quot;</span>:0},
+ <span class="text">&quot;tests&quot;</span>:7,<span class="text">&quot;tested&quot;</span>:30,<span class="text">&quot;reused&quot;</span>:0,<span class="text">&quot;durationMs&quot;</span>:12838,
+ <span class="text">&quot;reports&quot;</span>:[<span class="text">&quot;/repo/.mutate/mutate-report.json&quot;</span>],
+ <span class="text">&quot;survivors&quot;</span>:[{<span class="text">&quot;id&quot;</span>:4,<span class="text">&quot;project&quot;</span>:<span class="text">&quot;Calculator&quot;</span>,<span class="text">&quot;file&quot;</span>:<span class="text">&quot;Calculator.cs&quot;</span>,<span class="text">&quot;line&quot;</span>:9,<span class="text">&quot;column&quot;</span>:13,
+               <span class="text">&quot;mutator&quot;</span>:<span class="text">&quot;conditional.to-false&quot;</span>,<span class="text">&quot;original&quot;</span>:<span class="text">&quot;b == 0&quot;</span>,<span class="text">&quot;replacement&quot;</span>:<span class="text">&quot;false&quot;</span>}]}</code></pre></div>
+<p>(Shown wrapped here; it is printed on one line.)</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>exitCode</code>, <code>result</code></td>
+<td>The process exit code and its name: <code>passed</code>, <code>failed</code>, <code>usage-error</code>, <code>score-below-break</code>, <code>incomplete</code>, <code>survivors</code>.</td>
+</tr>
+<tr>
+<td><code>complete</code>, <code>incompleteReasons</code></td>
+<td>False, with the reasons, when the run stopped before testing every mutant.</td>
+</tr>
+<tr>
+<td><code>kind</code>, <code>target</code></td>
+<td><code>project</code> or <code>solution</code>, and its file. A run over a list of projects has the kind <code>projects</code> and no <code>target</code>.</td>
+</tr>
+<tr>
+<td><code>targets</code></td>
+<td>The project files of a run over several projects; for a solution run, only those named next to it.</td>
+</tr>
+<tr>
+<td><code>score</code>, <code>coveredScore</code></td>
+<td>Percentages rounded to two decimals; null when no mutant was tested (<code>--no-test</code>).</td>
+</tr>
+<tr>
+<td><code>thresholds</code></td>
+<td>High, low and break, the score's level (<code>good</code>, <code>warning</code>, <code>danger</code>) and whether it passed break.</td>
+</tr>
+<tr>
+<td><code>counts</code></td>
+<td>Mutants per outcome. <code>total</code> is their sum.</td>
+</tr>
+<tr>
+<td><code>notCounted</code></td>
+<td>What does not count as a mutant, in the total or in the score: timeouts, hit limits, compile errors, runtime errors and ignored mutants. Up to preview6 these were in <code>counts</code>, and <code>total</code> included them.</td>
+</tr>
+<tr>
+<td><code>tests</code>, <code>tested</code>, <code>reused</code></td>
+<td>Tests found, mutants tested, verdicts reused from the cache or incremental file (when tests ran).</td>
+</tr>
+<tr>
+<td><code>codeCoverage</code></td>
+<td>The <code>lines</code>, <code>branches</code> and <code>methods</code> the tests run, in percent; null when there are none. Missing when not measured. See <a href="code-coverage.html">code-coverage.md</a>.</td>
+</tr>
+<tr>
+<td><code>durationMs</code></td>
+<td>Wall time of the run.</td>
+</tr>
+<tr>
+<td><code>reports</code></td>
+<td>Every file the reporters wrote.</td>
+</tr>
+<tr>
+<td><code>survivors</code></td>
+<td>Up to 20 surviving mutants, by project, file and line. <code>report survivors</code> lists them all.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Apart from that move to <code>notCounted</code> in preview7, the fields are only added to, never renamed or removed, within a major
+version.</p>
+<h2 id="exit-codes">Exit codes<a class="anchor" href="#exit-codes" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Code</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>Success.</td>
+</tr>
+<tr>
+<td>1</td>
+<td>The run failed: the project did not load or build, the tests fail without any mutant, a project of a solution failed.</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Bad arguments or config.</td>
+</tr>
+<tr>
+<td>3</td>
+<td>The mutation score is below <code>--break-at</code> (<code>thresholds.break</code>).</td>
+</tr>
+<tr>
+<td>4</td>
+<td>The run is incomplete: cancelled (Ctrl+C), or stopped before testing every mutant it set out to test. The score is partial and is not judged against the thresholds.</td>
+</tr>
+<tr>
+<td>5</td>
+<td><code>--fail-on-survivors</code> (<code>&quot;failOnSurvivors&quot;: true</code>) is set and at least one mutant survived.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>When several apply, the first in this order wins: 1, 4, 3, 5. Code 2 is decided before the run starts.</p>
+<p>Code that stops a run early marks it incomplete through <code>RunCompletion.MarkIncomplete(reason)</code>
+(<code>SchedulerOptions.Completion</code>); the reason is printed and listed in <code>incompleteReasons</code>.</p>
+<h2 id="the-github-reporter">The <code>github</code> reporter<a class="anchor" href="#the-github-reporter" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>- name: Mutation testing
+  run: dotnet mutate <span class="word">--reporter</span> json,html,github <span class="word">--break-at</span> 60</code></pre></div>
+<ul>
+<li><strong>Job summary.</strong> A Markdown summary (the score against the thresholds, the outcome table, the top 20 survivors and,
+for a solution, a row per project; built on the <code>markdown</code> reporter) is appended to the file in
+<code>$GITHUB_STEP_SUMMARY</code>. Outside Actions it is written to <code>&lt;output&gt;/mutate-github-summary.md</code>.</li>
+<li><strong>Annotations.</strong> When <code>GITHUB_ACTIONS=true</code>, each survivor (at most 50, then a notice with the rest's count) is
+printed as a <code>::warning file=...,line=...,col=...::</code> workflow command, so it shows on the pull request's diff. Paths
+are relative to <code>$GITHUB_WORKSPACE</code>. With <code>--format json</code> they are printed on stderr with the other human lines; the
+runner reads workflow commands from both streams.</li>
+</ul>
+<h2 id="the-toon-reporter">The <code>toon</code> reporter<a class="anchor" href="#the-toon-reporter" aria-label="Link to this section">#</a></h2>
+<p><code>--reporter toon</code> writes the whole report to <code>&lt;output&gt;/mutate-report.toon</code> in TOON, a compact text form of JSON for
+language models (about a quarter of the tokens of <code>mutate-report.json</code> on our own code). See <a href="reports.html#toon">reports.md</a>.</p>
+<h2 id="settings-in-toon">Settings in TOON<a class="anchor" href="#settings-in-toon" aria-label="Link to this section">#</a></h2>
+<p>An agent can write the settings in TOON too: <code>mutate.toon</code> instead of <code>mutate.json</code>, with the same names. See
+<a href="configuration.html#toon-for-ai-agents">configuration.md</a>.</p>
+<h2 id="querying-a-report">Querying a report<a class="anchor" href="#querying-a-report" aria-label="Link to this section">#</a></h2>
+<p>These read <code>.mutate/mutate-report.json</code> (or <code>--report &lt;path&gt;</code>) and run nothing.</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate report survivors                            <span class="comment"># every surviving mutant: id, file:line:column, change, mutator</span>
+dotnet mutate report survivors <span class="word">--file</span> <span class="text">&quot;Savings/**&quot;</span> <span class="word">--file</span> <span class="text">&quot;**/CarLoanCalculator.cs&quot;</span> <span class="word">--format</span> json
+dotnet mutate report mutant 42                            <span class="comment"># by id, or by its 32-digit key</span>
+dotnet mutate report mutant 42 <span class="word">--format</span> json</code></pre></div>
+<p><code>--file</code> globs match the file's path relative to its project, or <code>project/path</code> for a solution's report. <code>report mutant</code> shows the status and its reason, the project, the location, the mutator, original → replacement, how many tests
+cover the mutant, the test that killed it and how long its tests ran, when the run recorded them. Both exit with 1
+when the report or the mutant is not found and 2 on bad arguments.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/agent-output.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="suggested-tests.html"><span>Previous</span>Suggested tests</a><a rel="next" href="dashboard.html"><span>Next</span>The dashboard</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#--format-json">--format json</a></li>
+<li class="level-2"><a href="#exit-codes">Exit codes</a></li>
+<li class="level-2"><a href="#the-github-reporter">The github reporter</a></li>
+<li class="level-2"><a href="#the-toon-reporter">The toon reporter</a></li>
+<li class="level-2"><a href="#settings-in-toon">Settings in TOON</a></li>
+<li class="level-2"><a href="#querying-a-report">Querying a report</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

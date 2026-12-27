@@ -1,0 +1,6772 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Every mutator · mutate.net</title>
+<meta name="description" content="Every mutator mutate.net has, by language. The Common Mutators are in every source language but assembly; each language&#39;s own section lists what it has on top …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/mutators.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Every mutator · mutate.net">
+<meta property="og:description" content="Every mutator mutate.net has, by language. The Common Mutators are in every source language but assembly; each language&#39;s own section lists what it has on top …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/mutators.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html" aria-current="page">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutators-by-language">Mutators by language</h1>
+<p>Every mutator mutate.net has, by language. The <a href="#common-mutators">Common Mutators</a> are in every source
+language but assembly; each language's own section lists what it has on top. A change has the same id in C# and F# (but for <code>number.*</code> and <code>collection.*</code> in F#), and mostly in the other languages.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th>Mutators</th>
+<th>Common</th>
+<th>Own section</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C#</td>
+<td>449</td>
+<td>22</td>
+<td><a href="#c">C#</a>, and <a href="#il-mutators">IL mutators</a> with <code>--il</code></td>
+</tr>
+<tr>
+<td>F#</td>
+<td>284</td>
+<td>22</td>
+<td><a href="#f">F#</a></td>
+</tr>
+<tr>
+<td>JavaScript and TypeScript</td>
+<td>130</td>
+<td>22</td>
+<td><a href="#javascript-and-typescript">JavaScript and TypeScript</a></td>
+</tr>
+<tr>
+<td>Rust</td>
+<td>72</td>
+<td>22</td>
+<td><a href="#rust">Rust</a></td>
+</tr>
+<tr>
+<td>Go</td>
+<td>78</td>
+<td>22</td>
+<td><a href="#go">Go</a></td>
+</tr>
+<tr>
+<td>Python</td>
+<td>123</td>
+<td>22</td>
+<td><a href="#python">Python</a></td>
+</tr>
+<tr>
+<td>Java</td>
+<td>127</td>
+<td>22</td>
+<td><a href="#java">Java</a>, and <a href="#java-bytecode-mutators">bytecode mutators</a> with <code>--bytecode</code></td>
+</tr>
+<tr>
+<td>C and C++</td>
+<td>51</td>
+<td>22</td>
+<td><a href="#c-and-c">C and C++</a></td>
+</tr>
+<tr>
+<td>PHP</td>
+<td>101</td>
+<td>22</td>
+<td><a href="#php">PHP</a></td>
+</tr>
+<tr>
+<td>Assembly</td>
+<td>26</td>
+<td>-</td>
+<td><a href="#assembly">Assembly</a></td>
+</tr>
+<tr>
+<td>WebAssembly</td>
+<td>26</td>
+<td>-</td>
+<td><a href="#webassembly">WebAssembly</a>, with <code>--wasm</code></td>
+</tr>
+<tr>
+<td>Machine code</td>
+<td>26</td>
+<td>-</td>
+<td><a href="#machine-code">Machine code</a>, with <code>--native</code></td>
+</tr>
+<tr>
+<td>LLVM IR</td>
+<td>26</td>
+<td>-</td>
+<td><a href="#llvm-ir">LLVM IR</a>, with <code>--llvm</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><code>dotnet mutate list-mutators --language &lt;csharp|fsharp|javascript|rust|go|python|java|cpp|assembly|php|wasm|native|llvm&gt;</code> prints the same lists.</li>
+<li><code>--exclude-mutator &lt;id or group.*&gt;</code> turns mutators off, in every language.</li>
+<li>C#'s 449 are 342 for any project, 37 for compiled code (<code>il.*</code>), and five sets that wait for what they are made for:
+17 for Blazor components (<code>blazor.*</code>, <a href="blazor.html">blazor.md</a>), 14 for Razor Pages and MVC views (<code>razorpages.*</code>,
+<a href="razor-pages.html">razor-pages.md</a>), 17 for FsCheck and CsCheck tests (<code>property.*</code>,
+<a href="property-testing.html">property-testing.md</a>), 13 for architecture tests (<code>arch.*</code>,
+<a href="architecture-tests.html">architecture-tests.md</a>) and 9 for Playwright tests (<code>playwright.page.*</code> and <code>playwright.server.*</code>,
+<a href="playwright.html">playwright.md</a>).</li>
+<li><code>store.*</code> are for Redux, Fluxor and other stores: <a href="stores.html">stores.md</a>.</li>
+<li><code>rx.*</code> and <code>reactiveui.*</code> are for Rx.NET, RxJS, ReactiveUI and other libraries of streams: <a href="reactive.html">reactive.md</a>.</li>
+<li><strong>Profile</strong> and <strong>Level</strong> say when a C# or F# mutator runs: <code>default</code> ones always, <code>strong</code> and <code>all</code> ones with
+<code>--mutator-profile</code> or <code>--include-mutator</code>; levels are for <code>--mutation-level</code>. See
+<a href="mutator-profiles.html">mutator-profiles.md</a>. The other languages run all of theirs.</li>
+<li>A row with two ids is a swap, one id for each direction.</li>
+</ul>
+<h2 id="common-mutators">Common Mutators<a class="anchor" href="#common-mutators" aria-label="Link to this section">#</a></h2>
+<p>Common to C#, F#, JavaScript and TypeScript, Rust, Go, Python, Java, C, C++ and PHP.</p>
+<!-- mutators:common -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Change</th>
+<th>Id</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arithmetic</td>
+<td><code>+</code> → <code>-</code></td>
+<td><code>arith.plus-to-minus</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>-</code> → <code>+</code></td>
+<td><code>arith.minus-to-plus</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>*</code> → <code>/</code></td>
+<td><code>arith.mul-to-div</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>/</code> → <code>*</code></td>
+<td><code>arith.div-to-mul</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>%</code> → <code>*</code>, or <code>/</code> in Rust and Python</td>
+<td><code>arith.mod-to-mul</code> (C#, F#, JS/TS, Go, Java, C and C++, PHP); <code>arith.mod-to-div</code> (Rust, Python)</td>
+</tr>
+<tr>
+<td>Relational</td>
+<td><code>&lt;</code> → <code>&lt;=</code></td>
+<td><code>rel.lt-to-le</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>&lt;=</code> → <code>&lt;</code></td>
+<td><code>rel.le-to-lt</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>&lt;=</code> → <code>&gt;</code></td>
+<td><code>rel.le-to-gt</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>&gt;</code> → <code>&gt;=</code></td>
+<td><code>rel.gt-to-ge</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>&gt;=</code> → <code>&gt;</code></td>
+<td><code>rel.ge-to-gt</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>&gt;=</code> → <code>&lt;</code></td>
+<td><code>rel.ge-to-lt</code></td>
+</tr>
+<tr>
+<td>Equality</td>
+<td><code>==</code> → <code>!=</code> (<code>=</code> → <code>&lt;&gt;</code> in F#)</td>
+<td><code>eq.eq-to-ne</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>!=</code> → <code>==</code> (<code>&lt;&gt;</code> → <code>=</code> in F#)</td>
+<td><code>eq.ne-to-eq</code></td>
+</tr>
+<tr>
+<td>Logical</td>
+<td><code>&amp;&amp;</code> → <code>\|\|</code> (<code>and</code> → <code>or</code> in Python)</td>
+<td><code>logic.and-to-or</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>\|\|</code> → <code>&amp;&amp;</code> (<code>or</code> → <code>and</code> in Python)</td>
+<td><code>logic.or-to-and</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>!x</code> → <code>x</code> (<code>not x</code> in F# and Python)</td>
+<td><code>logic.remove-not</code> (C#, F#); <code>unary.not-removal</code> (JS/TS, Rust, Go, Python, Java, C and C++, PHP)</td>
+</tr>
+<tr>
+<td>Bitwise</td>
+<td><code>&amp;</code> → <code>\|</code> (<code>&amp;&amp;&amp;</code> → <code>\|\|\|</code> in F#)</td>
+<td><code>bit.and-to-or</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>\|</code> → <code>&amp;</code> (<code>\|\|\|</code> → <code>&amp;&amp;&amp;</code> in F#)</td>
+<td><code>bit.or-to-and</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>^</code> → <code>&amp;</code> (<code>^^^</code> → <code>&amp;&amp;&amp;</code> in F#)</td>
+<td><code>bit.xor-to-and</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>&lt;&lt;</code> → <code>&gt;&gt;</code> (<code>&lt;&lt;&lt;</code> → <code>&gt;&gt;&gt;</code> in F#)</td>
+<td><code>bit.shl-to-shr</code></td>
+</tr>
+<tr>
+<td></td>
+<td><code>&gt;&gt;</code> → <code>&lt;&lt;</code> (<code>&gt;&gt;&gt;</code> → <code>&lt;&lt;&lt;</code> in F#)</td>
+<td><code>bit.shr-to-shl</code></td>
+</tr>
+<tr>
+<td>Unary</td>
+<td><code>-x</code> → <code>x</code> (<code>+x</code> in Python)</td>
+<td><code>unary.remove-negate</code> (C#, F#); <code>unary.negate-removal</code> (JS/TS, Rust, Go, Java, C and C++, PHP); <code>unary.minus-to-plus</code> (Python)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<p>Nearly common: <code>true</code> ↔ <code>false</code> (<code>bool.true-to-false</code>, <code>bool.false-to-true</code>) is in every language but Go. Compound
+assignments (<code>assign.*</code>, <code>+=</code> → <code>-=</code>) are in every language but F#, which has none.</p>
+<h2 id="c">C#<a class="anchor" href="#c" aria-label="Link to this section">#</a></h2>
+<p>The <a href="#common-mutators">Common Mutators</a>, and these.</p>
+<!-- mutators:csharp -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+<th>Profile</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arch</code></td>
+<td><code>arch.dependent-dependency</code></td>
+<td>a type uses a project that depends on its own project</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.drop-interface-prefix</code></td>
+<td>IContractRepository → ContractRepository</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.drop-suffix</code></td>
+<td>AccountService → Account, for a suffix that several types share</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.make-mutable</code></td>
+<td>a readonly field of an immutable type → not readonly</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.make-public</code></td>
+<td>internal type → public type</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.move-namespace</code></td>
+<td>a type with a shared suffix moves to the parent namespace</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.package-dependency</code></td>
+<td>a type uses a package that only other projects of the solution use</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.peer-dependency</code></td>
+<td>namespaces A and B both use C, but not each other → A uses B (two features or two adapters get tied)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.remove-attribute</code></td>
+<td>an attribute that several types carry is removed from one</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.reverse-dependency</code></td>
+<td>namespace B uses A → A also uses B (a layer depends on the one above it)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.sibling-dependency</code></td>
+<td>a type uses a project of the solution that is unrelated to its own project</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.skip-layer</code></td>
+<td>namespace A uses B and B uses C → A also uses C (a layer is skipped)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arch.unseal</code></td>
+<td>sealed class → class</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>argument</code></td>
+<td><code>argument.remove-optional</code></td>
+<td>drop an argument to an optional parameter: M(a, b) → M(a)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;= ↔ |=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-xor</code>, <code>assign.xor-to-and</code></td>
+<td>&amp;= ↔ ^=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.coalesce-to-plain</code></td>
+<td>??= → =</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-mul</code></td>
+<td>%= → *=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.or-to-xor</code>, <code>assign.xor-to-or</code></td>
+<td>|= ↔ ^=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-shr</code>, <code>assign.shr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-ushr</code>, <code>assign.ushr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;&gt;=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shr-to-ushr</code>, <code>assign.ushr-to-shr</code></td>
+<td>&gt;&gt;= ↔ &gt;&gt;&gt;=</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>async</code></td>
+<td><code>async.configure-await-capture</code></td>
+<td>ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>async.configure-await-release</code></td>
+<td>ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>async.whenall-to-whenany</code>, <code>async.whenany-to-whenall</code></td>
+<td>Task.WhenAll() ↔ Task.WhenAny()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>bit</code></td>
+<td><code>bit.shl-to-ushr</code>, <code>bit.ushr-to-shl</code></td>
+<td>&lt;&lt; ↔ &gt;&gt;&gt;</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bit.shr-to-ushr</code>, <code>bit.ushr-to-shr</code></td>
+<td>&gt;&gt; ↔ &gt;&gt;&gt;</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bit.xor-to-not</code></td>
+<td>a ^ b → ~(a ^ b)</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>blazor</code></td>
+<td><code>blazor.bind-one-way</code></td>
+<td>@bind keeps showing the value but no longer writes it back</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-attribute</code></td>
+<td>remove an attribute whose value is C#, or @attributes</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-child-content</code></td>
+<td>do not pass child content (a RenderFragment) to a component</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-event-handler</code></td>
+<td>remove an event handler: @onclick=&quot;Save&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-event-modifier</code></td>
+<td>remove @onclick:preventDefault or @onclick:stopPropagation</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-key</code></td>
+<td>remove @key</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-markup</code></td>
+<td>remove static text or elements</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-output</code></td>
+<td>do not render @expression</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-parameter</code></td>
+<td>do not pass a parameter to a component, so its default applies</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-ref</code></td>
+<td>do not set the @ref field</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-render-mode</code></td>
+<td>remove @rendermode</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.remove-static-attribute</code></td>
+<td>remove a plain HTML attribute: class=&quot;total&quot;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.should-render-false</code></td>
+<td>ShouldRender returns false</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.should-render-true</code></td>
+<td>ShouldRender returns true</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.skip-bind-after</code></td>
+<td>do not call the @bind:after callback</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.skip-callback</code></td>
+<td>do not raise an EventCallback: Changed.InvokeAsync(x) → Task.CompletedTask</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>blazor.skip-state-has-changed</code></td>
+<td>InvokeAsync(StateHasChanged) → InvokeAsync(() =&gt; { })</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>block</code></td>
+<td><code>block.remove</code></td>
+<td>{ body } → { } (or return default)</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>false ↔ true</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>checked</code></td>
+<td><code>checked.remove</code></td>
+<td>checked(x) → x</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>comparison</code></td>
+<td><code>comparison.culture-swap</code></td>
+<td>StringComparison.CurrentCulture ↔ InvariantCulture (with or without IgnoreCase)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>comparison.ignore-case</code></td>
+<td>StringComparison.Ordinal → OrdinalIgnoreCase (and every case-sensitive comparison)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>comparison.match-case</code></td>
+<td>StringComparison.OrdinalIgnoreCase → Ordinal (and every case-insensitive comparison)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>conditional</code></td>
+<td><code>conditional.negate</code></td>
+<td>condition → !(condition)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>conditional.to-false</code></td>
+<td>condition → false</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>conditional.to-true</code></td>
+<td>condition → true</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>constant</code></td>
+<td><code>constant.increment</code></td>
+<td>n → n + 1</td>
+<td>all</td>
+<td>Complete</td>
+</tr>
+<tr>
+<td></td>
+<td><code>constant.negate</code></td>
+<td>n → -n</td>
+<td>all</td>
+<td>Complete</td>
+</tr>
+<tr>
+<td></td>
+<td><code>constant.to-zero</code></td>
+<td>n → 0</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>constant.zero-to-one</code></td>
+<td>0 → 1</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>culture</code></td>
+<td><code>culture.current-to-invariant</code>, <code>culture.invariant-to-current</code></td>
+<td>CultureInfo.CurrentCulture ↔ CultureInfo.InvariantCulture</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>culture.remove-provider</code></td>
+<td>drop an IFormatProvider argument: x.ToString(c) → x.ToString()</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>eq</code></td>
+<td><code>eq.eq-to-ge</code></td>
+<td>== → &gt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.eq-to-gt</code></td>
+<td>== → &gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.eq-to-le</code></td>
+<td>== → &lt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.eq-to-lt</code></td>
+<td>== → &lt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-ge</code></td>
+<td>!= → &gt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-gt</code></td>
+<td>!= → &gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-le</code></td>
+<td>!= → &lt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-lt</code></td>
+<td>!= → &lt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>exception</code></td>
+<td><code>exception.to-base</code></td>
+<td>throw new XException(m) → throw new Exception(m)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>initializer</code></td>
+<td><code>initializer.array-to-empty</code></td>
+<td>new T[] { 1, 2 } → new T[] { }</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>initializer.collection-expression-to-empty</code></td>
+<td>[1, 2] → []</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>initializer.collection-to-empty</code></td>
+<td>new T { 1, 2 } → new T { }</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>initializer.empty-collection-expression-to-default</code></td>
+<td>[] → [default]</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>initializer.object-to-empty</code></td>
+<td>new T { A = 1 } → new T { }</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>linq</code></td>
+<td><code>linq.all-to-any</code>, <code>linq.any-to-all</code></td>
+<td>All() ↔ Any()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.append-to-prepend</code>, <code>linq.prepend-to-append</code></td>
+<td>Append() ↔ Prepend()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.average-to-min</code></td>
+<td>Average() → Min()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.concat-to-except</code>, <code>linq.except-to-concat</code></td>
+<td>Concat() ↔ Except()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.count-to-sum</code></td>
+<td>Count() → Sum()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.elementat-to-elementatordefault</code>, <code>linq.elementatordefault-to-elementat</code></td>
+<td>ElementAt() ↔ ElementAtOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.first-to-firstordefault</code>, <code>linq.firstordefault-to-first</code></td>
+<td>First() ↔ FirstOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.first-to-last</code>, <code>linq.last-to-first</code></td>
+<td>First() ↔ Last()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.firstordefault-to-lastordefault</code>, <code>linq.lastordefault-to-firstordefault</code></td>
+<td>FirstOrDefault() ↔ LastOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.intersect-to-union</code>, <code>linq.union-to-intersect</code></td>
+<td>Intersect() ↔ Union()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.intersectby-to-unionby</code>, <code>linq.unionby-to-intersectby</code></td>
+<td>IntersectBy() ↔ UnionBy()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.last-to-lastordefault</code>, <code>linq.lastordefault-to-last</code></td>
+<td>Last() ↔ LastOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.max-to-min</code>, <code>linq.min-to-max</code></td>
+<td>Max() ↔ Min()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.maxby-to-minby</code>, <code>linq.minby-to-maxby</code></td>
+<td>MaxBy() ↔ MinBy()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.order-to-orderdescending</code>, <code>linq.orderdescending-to-order</code></td>
+<td>Order() ↔ OrderDescending()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.orderby-to-orderbydescending</code>, <code>linq.orderbydescending-to-orderby</code></td>
+<td>OrderBy() ↔ OrderByDescending()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.remove-distinct</code></td>
+<td>remove Distinct()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.remove-reverse</code></td>
+<td>remove Reverse()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.single-to-singleordefault</code>, <code>linq.singleordefault-to-single</code></td>
+<td>Single() ↔ SingleOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.skip-to-take</code>, <code>linq.take-to-skip</code></td>
+<td>Skip() ↔ Take()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.skiplast-to-takelast</code>, <code>linq.takelast-to-skiplast</code></td>
+<td>SkipLast() ↔ TakeLast()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.skipwhile-to-takewhile</code>, <code>linq.takewhile-to-skipwhile</code></td>
+<td>SkipWhile() ↔ TakeWhile()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.sum-to-max</code></td>
+<td>Sum() → Max()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.thenby-to-thenbydescending</code>, <code>linq.thenbydescending-to-thenby</code></td>
+<td>ThenBy() ↔ ThenByDescending()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>logic</code></td>
+<td><code>logic.xor-to-eq</code></td>
+<td>^ → ==</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>math</code></td>
+<td><code>math.acos-to-acosh</code>, <code>math.acosh-to-acos</code></td>
+<td>Acos() ↔ Acosh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acos-to-asin</code>, <code>math.asin-to-acos</code></td>
+<td>Acos() ↔ Asin()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acos-to-atan</code>, <code>math.atan-to-acos</code></td>
+<td>Acos() ↔ Atan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acosh-to-asinh</code>, <code>math.asinh-to-acosh</code></td>
+<td>Acosh() ↔ Asinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acosh-to-atanh</code>, <code>math.atanh-to-acosh</code></td>
+<td>Acosh() ↔ Atanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.asin-to-asinh</code>, <code>math.asinh-to-asin</code></td>
+<td>Asin() ↔ Asinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.asin-to-atan</code>, <code>math.atan-to-asin</code></td>
+<td>Asin() ↔ Atan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.asinh-to-atanh</code>, <code>math.atanh-to-asinh</code></td>
+<td>Asinh() ↔ Atanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.atan-to-atanh</code>, <code>math.atanh-to-atan</code></td>
+<td>Atan() ↔ Atanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.bitdecrement-to-bitincrement</code>, <code>math.bitincrement-to-bitdecrement</code></td>
+<td>BitDecrement() ↔ BitIncrement()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.ceiling-to-floor</code>, <code>math.floor-to-ceiling</code></td>
+<td>Ceiling() ↔ Floor()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cos-to-cosh</code>, <code>math.cosh-to-cos</code></td>
+<td>Cos() ↔ Cosh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cos-to-sin</code>, <code>math.sin-to-cos</code></td>
+<td>Cos() ↔ Sin()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cos-to-tan</code>, <code>math.tan-to-cos</code></td>
+<td>Cos() ↔ Tan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cosh-to-sinh</code>, <code>math.sinh-to-cosh</code></td>
+<td>Cosh() ↔ Sinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cosh-to-tanh</code>, <code>math.tanh-to-cosh</code></td>
+<td>Cosh() ↔ Tanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.exp-to-log</code>, <code>math.log-to-exp</code></td>
+<td>Exp() ↔ Log()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.log-to-pow</code>, <code>math.pow-to-log</code></td>
+<td>Log() ↔ Pow()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.max-to-min</code>, <code>math.min-to-max</code></td>
+<td>Max() ↔ Min()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.maxmagnitude-to-minmagnitude</code>, <code>math.minmagnitude-to-maxmagnitude</code></td>
+<td>MaxMagnitude() ↔ MinMagnitude()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.reciprocalestimate-to-reciprocalsqrtestimate</code>, <code>math.reciprocalsqrtestimate-to-reciprocalestimate</code></td>
+<td>ReciprocalEstimate() ↔ ReciprocalSqrtEstimate()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.reciprocalsqrtestimate-to-sqrt</code></td>
+<td>ReciprocalSqrtEstimate() → Sqrt()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.sin-to-sinh</code>, <code>math.sinh-to-sin</code></td>
+<td>Sin() ↔ Sinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.sin-to-tan</code>, <code>math.tan-to-sin</code></td>
+<td>Sin() ↔ Tan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.sinh-to-tanh</code>, <code>math.tanh-to-sinh</code></td>
+<td>Sinh() ↔ Tanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.tan-to-tanh</code>, <code>math.tanh-to-tan</code></td>
+<td>Tan() ↔ Tanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>null</code></td>
+<td><code>null.coalesce-left</code></td>
+<td>a ?? b → a</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>null.coalesce-right</code></td>
+<td>a ?? b → b</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>null.coalesce-swap</code></td>
+<td>a ?? b → b ?? a</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>parallel</code></td>
+<td><code>parallel.first-item-only</code></td>
+<td>Parallel.ForEach and Parallel.ForEachAsync handle only the first item</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>parallel.ignore-failures</code></td>
+<td>the exceptions of Parallel.ForEachAsync are lost</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>parallel.one-at-a-time</code></td>
+<td>Parallel.ForEach and Parallel.ForEachAsync run one item at a time</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>pattern</code></td>
+<td><code>pattern.and-to-or</code>, <code>pattern.or-to-and</code></td>
+<td>P and Q ↔ P or Q</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pattern.ge-to-gt</code>, <code>pattern.gt-to-ge</code></td>
+<td>is &gt;= x ↔ is &gt; x</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pattern.ge-to-lt</code>, <code>pattern.lt-to-ge</code></td>
+<td>is &gt;= x ↔ is &lt; x</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pattern.gt-to-le</code>, <code>pattern.le-to-gt</code></td>
+<td>is &gt; x ↔ is &lt;= x</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pattern.le-to-lt</code>, <code>pattern.lt-to-le</code></td>
+<td>is &lt;= x ↔ is &lt; x</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pattern.negate</code></td>
+<td>x is P → x is not P</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pattern.remove-not</code></td>
+<td>x is not P → x is P</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>playwright.api</code></td>
+<td><code>playwright.api.drop-filter</code></td>
+<td>locator.Filter(...), locator.And(x) and locator.Or(x) → locator</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.api.negate-assertion</code></td>
+<td>Expect(x).ToBeVisibleAsync() ↔ Expect(x).Not.ToBeVisibleAsync()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.api.opposite-action</code></td>
+<td>CheckAsync() ↔ UncheckAsync()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.api.opposite-state</code></td>
+<td>IsVisibleAsync() ↔ IsHiddenAsync(), IsEnabledAsync() ↔ IsDisabledAsync()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.api.other-element</code></td>
+<td>locator.First ↔ locator.Last</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.api.skip-action</code></td>
+<td>do not do an action that is returned or passed on: button.ClickAsync() → Task.CompletedTask</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>playwright.page</code></td>
+<td><code>playwright.page.break-link</code></td>
+<td>a link leads nowhere: href=&quot;/functions&quot;</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.page.change-label</code></td>
+<td>change an attribute that names an element: aria-label, role, data-testid, placeholder, alt, title, for</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.page.disable-control</code></td>
+<td>a button or input is disabled</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.page.hide-element</code></td>
+<td>an element is in the page but not visible</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.page.lose-role</code></td>
+<td>a button or heading only looks like one: &lt;button&gt; → &lt;span&gt;, &lt;h1&gt; → &lt;div&gt;</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>playwright.server</code></td>
+<td><code>playwright.server.allow-anonymous</code></td>
+<td>endpoint.RequireAuthorization() → endpoint</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.server.fail-response</code></td>
+<td>a successful answer becomes status 500: Results.Ok(x), View(), Page()</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.server.hide-error</code></td>
+<td>an error answer becomes an empty 200: Results.NotFound(), BadRequest(), Forbid()</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>playwright.server.redirect-home</code></td>
+<td>NavigateTo(target) → NavigateTo(&quot;/&quot;), Redirect(target) → Redirect(&quot;/&quot;)</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.algebra</code></td>
+<td><code>property.algebra.reverse-compare</code></td>
+<td>a.CompareTo(b) → b.CompareTo(a)</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.algebra.swap-arguments</code></td>
+<td>f(a, b) → f(b, a), for two arguments of one type</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.algebra.swap-operands</code></td>
+<td>a - b → b - a (also /, % and string +)</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.equality</code></td>
+<td><code>property.equality.identity-hash</code></td>
+<td>GetHashCode returns the object's identity hash: equal values get different hash codes</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.equality.ignore-member</code></td>
+<td>Equals ignores one of the members it compares: a &amp;&amp; b → a &amp;&amp; true</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.equality.reference-equals</code></td>
+<td>Equals compares references instead of values</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.metamorphic</code></td>
+<td><code>property.metamorphic.swap-statements</code></td>
+<td>swap two neighbouring statements that use the same state</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.parallel</code></td>
+<td><code>property.parallel.check-then-act</code></td>
+<td>ConcurrentDictionary GetOrAdd, AddOrUpdate and TryAdd → a lookup, then a write</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.parallel.interlocked-to-plain</code></td>
+<td>Interlocked.Increment(ref x) and the like → a plain read, then a write</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.parallel.remove-lock</code></td>
+<td>lock (x) { ... } → { ... }, for a section that changes something (fails when two threads are inside)</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.performance</code></td>
+<td><code>property.performance.slow-down</code></td>
+<td>a method with a loop takes ten times as long</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.regression</code></td>
+<td><code>property.regression.midpoint-rounding</code></td>
+<td>MidpointRounding.ToEven ↔ AwayFromZero</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.regression.remove-rounding</code></td>
+<td>Math.Round(x, n) → x</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.regression.single-precision</code></td>
+<td>return a double → return it rounded to a float</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.specification</code></td>
+<td><code>property.specification.wrong-state</code></td>
+<td>State.A → State.B where a state is assigned, returned or passed on</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>property.stateful</code></td>
+<td><code>property.stateful.keep-first-value</code></td>
+<td>d[key] = value → d.TryAdd(key, value): a second write to a key is lost</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td></td>
+<td><code>property.stateful.other-end</code></td>
+<td>add or remove at the other end of a list: Add(x) ↔ Insert(0, x), RemoveAt(0) → RemoveAt(Count - 1), AddFirst ↔ AddLast</td>
+<td>tests</td>
+<td>tests</td>
+</tr>
+<tr>
+<td><code>razorpages</code></td>
+<td><code>razorpages.encode-raw</code></td>
+<td>@Html.Raw(x) → @x, which encodes the HTML in x</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.page-instead-of-error</code></td>
+<td>NotFound(), Forbid(), BadRequest() → Page()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.redirect-instead-of-page</code></td>
+<td>Page() → RedirectToPage(): the form's values and errors are lost</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-attribute</code></td>
+<td>remove an HTML attribute whose value has C# in it</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-output</code></td>
+<td>do not render @expression</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-partial</code></td>
+<td>do not render a partial view or a view component</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-route-values</code></td>
+<td>RedirectToPage(&quot;Edit&quot;, new { id }) → RedirectToPage(&quot;Edit&quot;)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-section</code></td>
+<td>do not define @section Name { ... }</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-static-attribute</code></td>
+<td>remove a plain HTML attribute: class=&quot;total&quot;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-tag-helper-attribute</code></td>
+<td>do not pass an attribute to a tag helper: asp-route-id=&quot;@Model.Id&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.remove-text</code></td>
+<td>remove static text</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.skip-encoding</code></td>
+<td>@text → @Html.Raw(text), which lets HTML in the text through</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.skip-redirect</code></td>
+<td>RedirectToPage(&quot;Index&quot;) → Page(): no redirect after a post</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>razorpages.skip-tag-helper</code></td>
+<td>render an element without its tag helper: &lt;input asp-for=&quot;Name&quot;&gt; → &lt;input&gt;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>reactiveui</code></td>
+<td><code>reactiveui.bind-to-one-way</code></td>
+<td>this.Bind(...) → this.OneWayBind(...): the view model does not get what the user types</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>reactiveui.drop-can-execute</code></td>
+<td>ReactiveCommand.Create(run, canExecute) → ReactiveCommand.Create(run)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>reactiveui.negate-can-execute</code></td>
+<td>ReactiveCommand.Create(run, canExecute) → ReactiveCommand.Create(run, !canExecute)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>reactiveui.no-initial-value</code></td>
+<td>WhenAnyValue(...) → WhenAnyValue(...).Skip(1): the current value is not sent</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>reactiveui.only-initial-value</code></td>
+<td>WhenAnyValue(...) → WhenAnyValue(...).Take(1): later changes are not sent</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>reactiveui.remove-suppress</code></td>
+<td>SuppressChangeNotifications() and DelayChangeNotifications() → nothing is held back</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>reactiveui.skip-notification</code></td>
+<td>this.RaiseAndSetIfChanged(ref f, v) → f = v: PropertyChanged is not raised</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>regex</code></td>
+<td><code>regex.anchor-removal</code></td>
+<td>remove an anchor (^, $, \b, ...)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-child-removal</code></td>
+<td>remove one member of a character class ([abc] → [bc])</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-negation</code></td>
+<td>[abc] ↔ [^abc]</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-range</code></td>
+<td>narrow or widen a range ([a-z] → [b-z])</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-to-any</code></td>
+<td>[abc] → [\w\W]</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.group-to-noncapturing</code></td>
+<td>(a) → (?:a)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.lookaround-negation</code></td>
+<td>(?=a) ↔ (?!a), (?&lt;=a) ↔ (?&lt;!a)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-quantity</code></td>
+<td>change a quantifier's bounds (a{1,3} → a{2,3}, a+ → a{2,})</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-removal</code></td>
+<td>remove a quantifier (a+ → a)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-to-lazy</code></td>
+<td>greedy quantifier → lazy (a+ → a+?)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-negation</code></td>
+<td>\d ↔ \D, \w ↔ \W, \s ↔ \S</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-nullification</code></td>
+<td>\d → d</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-to-any</code></td>
+<td>\d → [\d\D]</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.unicode-negation</code></td>
+<td>\p{L} ↔ \P{L}</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.ge-to-eq</code></td>
+<td>&gt;= → ==</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.ge-to-le</code>, <code>rel.le-to-ge</code></td>
+<td>&gt;= ↔ &lt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.ge-to-ne</code></td>
+<td>&gt;= → !=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-eq</code></td>
+<td>&gt; → ==</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-lt</code>, <code>rel.lt-to-gt</code></td>
+<td>&gt; ↔ &lt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-ne</code></td>
+<td>&gt; → !=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.le-to-eq</code></td>
+<td>&lt;= → ==</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.le-to-ne</code></td>
+<td>&lt;= → !=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-eq</code></td>
+<td>&lt; → ==</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ne</code></td>
+<td>&lt; → !=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>return</code></td>
+<td><code>return.default</code></td>
+<td>return x → return default(T) (0, false, null)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.empty-collection</code></td>
+<td>return xs → return an empty array or collection</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.empty-string</code></td>
+<td>return s → return &quot;&quot;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.all-to-any</code>, <code>rx.any-to-all</code></td>
+<td>All(p) ↔ Any(p)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>CombineLatest(a, b) ↔ Zip(a, b)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.concat-to-merge</code>, <code>rx.merge-to-concat</code></td>
+<td>Concat(a, b) ↔ Merge(a, b)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.debounce-to-throttle</code>, <code>rx.throttle-to-debounce</code></td>
+<td>Throttle(t) ↔ Sample(t): send while values keep coming</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-completed-handler</code></td>
+<td>Subscribe(onNext, onCompleted) → Subscribe(onNext)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-error-handler</code></td>
+<td>Subscribe(onNext, onError) → Subscribe(onNext)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.error-to-completed</code></td>
+<td>OnError(e) → OnCompleted()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.first-to-last</code>, <code>rx.last-to-first</code></td>
+<td>FirstAsync() ↔ LastAsync()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.leak-subscription</code></td>
+<td>subscription.DisposeWith(d) → subscription: it is never disposed</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.max-to-min</code>, <code>rx.min-to-max</code></td>
+<td>Max() ↔ Min()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-switch</code></td>
+<td>Merge() → Switch(), SelectMany(f) → Select(f).Switch(): drop the older inner streams</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.race-to-merge</code></td>
+<td>Amb(a, b) → Merge(a, b)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.reduce-to-scan</code>, <code>rx.scan-to-reduce</code></td>
+<td>Aggregate(f) ↔ Scan(f): every result on the way</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-append</code></td>
+<td>remove Append(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-catch</code></td>
+<td>remove Catch(f) and OnErrorResumeNext(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>remove Throttle(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-default-if-empty</code></td>
+<td>remove DefaultIfEmpty(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>remove Delay(t) and DelaySubscription(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-distinct</code></td>
+<td>remove Distinct() and DistinctUntilChanged()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>remove Where(p)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>remove Finally(f)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-repeat</code></td>
+<td>remove Repeat(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>remove Retry(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-scheduler</code></td>
+<td>remove ObserveOn(s), SubscribeOn(s) and Synchronize()</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-share</code></td>
+<td>remove Publish().RefCount(), Replay().RefCount() and Share(): every subscriber starts the source again</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>remove StartWith(x) and Prepend(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>remove Take(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take-until</code></td>
+<td>remove TakeUntil(other)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>remove Do(f)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>remove Sample(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-timeout</code></td>
+<td>remove Timeout(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.replay-to-publish</code></td>
+<td>Replay() → Publish(): late subscribers miss the earlier values</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-last-to-take-last</code>, <code>rx.take-last-to-skip-last</code></td>
+<td>SkipLast(n) ↔ TakeLast(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-to-take</code>, <code>rx.take-to-skip</code></td>
+<td>Skip(n) ↔ Take(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-until-to-take-until</code>, <code>rx.take-until-to-skip-until</code></td>
+<td>SkipUntil(other) ↔ TakeUntil(other)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-while-to-take-while</code>, <code>rx.take-while-to-skip-while</code></td>
+<td>SkipWhile(p) ↔ TakeWhile(p)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.switch-to-merge</code></td>
+<td>Switch() → Merge(): keep the older inner streams too</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.with-latest-from-to-combine-latest</code></td>
+<td>a.WithLatestFrom(b) → a.CombineLatest(b): b sends values too</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>statement</code></td>
+<td><code>statement.break-to-continue</code>, <code>statement.continue-to-break</code></td>
+<td>break ↔ continue</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-break</code></td>
+<td>remove break in a loop</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-continue</code></td>
+<td>remove continue</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-expression</code></td>
+<td>remove an assignment, increment, await or call whose value is unused</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-goto</code></td>
+<td>remove goto</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-return</code></td>
+<td>remove return;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-throw</code></td>
+<td>remove throw</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-void-call</code></td>
+<td>remove a call to a void method</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-yield-break</code></td>
+<td>remove yield break</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-yield-return</code></td>
+<td>remove yield return</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>store.dispatch</code></td>
+<td><code>store.dispatch.skip</code></td>
+<td>do not dispatch: () =&gt; dispatcher.Dispatch(action) → () =&gt; { }</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.dispatch.twice</code></td>
+<td>dispatch an action two times</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>store.effect</code></td>
+<td><code>store.effect.ignore-action</code></td>
+<td>an effect does nothing: =&gt; api.LoadAsync() → =&gt; Task.CompletedTask</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>store.middleware</code></td>
+<td><code>store.middleware.allow-action</code></td>
+<td>MayDispatchAction returns true</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.middleware.block-action</code></td>
+<td>MayDispatchAction returns false</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>store.reducer</code></td>
+<td><code>store.reducer.drop-update</code></td>
+<td>a reducer keeps the old value of one member of the state</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.reducer.ignore-action</code></td>
+<td>a reducer returns the state it was given</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>string</code></td>
+<td><code>string.elementat-to-nul</code></td>
+<td>s.ElementAt(i) → '\0'</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.empty-field-to-filled</code></td>
+<td>string.Empty → &quot;mutate.net&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.empty-to-filled</code></td>
+<td>&quot;&quot; → &quot;mutate.net&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.endswith-to-startswith</code>, <code>string.startswith-to-endswith</code></td>
+<td>EndsWith() ↔ StartsWith()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.indexof-to-lastindexof</code>, <code>string.lastindexof-to-indexof</code></td>
+<td>IndexOf() ↔ LastIndexOf()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.indexofany-to-lastindexofany</code>, <code>string.lastindexofany-to-indexofany</code></td>
+<td>IndexOfAny() ↔ LastIndexOfAny()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.interpolated-to-empty</code></td>
+<td>$&quot;...&quot; → &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullor-to-null-check</code></td>
+<td>string.IsNullOrEmpty(s) → s is null</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullorempty-to-empty-check</code></td>
+<td>string.IsNullOrEmpty(s) → s == &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullorwhitespace-to-blank-check</code></td>
+<td>string.IsNullOrWhiteSpace(s) → s?.Trim() == &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullorwhitespace-to-isnullorempty</code></td>
+<td>string.IsNullOrWhiteSpace(s) → string.IsNullOrEmpty(s)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.padleft-to-padright</code>, <code>string.padright-to-padleft</code></td>
+<td>PadLeft() ↔ PadRight()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.substring-to-empty</code></td>
+<td>s.Substring(i) → &quot;&quot;</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.to-empty</code></td>
+<td>&quot;text&quot; → &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.tolower-to-toupper</code>, <code>string.toupper-to-tolower</code></td>
+<td>ToLower() ↔ ToUpper()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.tolowerinvariant-to-toupperinvariant</code>, <code>string.toupperinvariant-to-tolowerinvariant</code></td>
+<td>ToLowerInvariant() ↔ ToUpperInvariant()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.trim-to-empty</code></td>
+<td>s.Trim() → &quot;&quot;</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.trimend-to-trimstart</code>, <code>string.trimstart-to-trimend</code></td>
+<td>TrimEnd() ↔ TrimStart()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>switch</code></td>
+<td><code>switch.remove-arm</code></td>
+<td>remove a switch expression arm (not the discard arm)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>switch.remove-section</code></td>
+<td>remove a switch statement section (not the default section)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td><code>time.add-negate</code></td>
+<td>d.AddDays(n) → d.AddDays(-n)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>time.add-to-subtract</code>, <code>time.subtract-to-add</code></td>
+<td>d.Add(t) ↔ d.Subtract(t)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>unary</code></td>
+<td><code>unary.plus-to-minus</code></td>
+<td>+x → -x</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>unary.postdec-to-postinc</code>, <code>unary.postinc-to-postdec</code></td>
+<td>x-- ↔ x++</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>unary.predec-to-preinc</code>, <code>unary.preinc-to-predec</code></td>
+<td>--x ↔ ++x</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>unary.remove-bitwise-not</code></td>
+<td>~x → x</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>with</code></td>
+<td><code>with.remove</code></td>
+<td>x with { A = 1 } → x</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h3 id="il-mutators">IL mutators<a class="anchor" href="#il-mutators" aria-label="Link to this section">#</a></h3>
+<p>With <code>--il generated</code>, code that has no C# source to change (source-generated code) is mutated in the compiled assembly.
+With <code>--il all</code>, every method is mutated there instead of in source.</p>
+<!-- mutators:il -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>il.arith</code></td>
+<td><code>il.arith.add-to-sub</code>, <code>il.arith.sub-to-add</code></td>
+<td>IL: add ↔ sub (also the overflow-checked forms)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.arith.div-to-mul</code>, <code>il.arith.mul-to-div</code></td>
+<td>IL: div ↔ mul</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.arith.rem-to-mul</code></td>
+<td>IL: rem → mul</td>
+</tr>
+<tr>
+<td><code>il.bitwise</code></td>
+<td><code>il.bitwise.and-to-or</code>, <code>il.bitwise.or-to-and</code></td>
+<td>IL: and ↔ or</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.bitwise.shl-to-shr</code>, <code>il.bitwise.shr-to-shl</code></td>
+<td>IL: shl ↔ shr</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.bitwise.xor-to-and</code></td>
+<td>IL: xor → and</td>
+</tr>
+<tr>
+<td><code>il.boolean</code></td>
+<td><code>il.boolean.false-to-true</code>, <code>il.boolean.true-to-false</code></td>
+<td>IL: a false constant ↔ true</td>
+</tr>
+<tr>
+<td><code>il.branch</code></td>
+<td><code>il.branch.eq-to-ne</code>, <code>il.branch.ne-to-eq</code></td>
+<td>IL conditional branch (beq, bne, blt, ble, bgt, bge): == ↔ !=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.branch.false-to-true</code>, <code>il.branch.true-to-false</code></td>
+<td>IL: brfalse ↔ brtrue (the branch's condition negated)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.branch.ge-to-gt</code>, <code>il.branch.gt-to-ge</code></td>
+<td>IL conditional branch (beq, bne, blt, ble, bgt, bge): &gt;= ↔ &gt;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.branch.ge-to-lt</code>, <code>il.branch.lt-to-ge</code></td>
+<td>IL conditional branch (beq, bne, blt, ble, bgt, bge): &gt;= ↔ &lt;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.branch.gt-to-le</code>, <code>il.branch.le-to-gt</code></td>
+<td>IL conditional branch (beq, bne, blt, ble, bgt, bge): &gt; ↔ &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.branch.le-to-lt</code>, <code>il.branch.lt-to-le</code></td>
+<td>IL conditional branch (beq, bne, blt, ble, bgt, bge): &lt;= ↔ &lt;</td>
+</tr>
+<tr>
+<td><code>il.compare</code></td>
+<td><code>il.compare.eq-to-ne</code>, <code>il.compare.ne-to-eq</code></td>
+<td>IL comparison (ceq, cgt, clt and their negations): == ↔ !=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.compare.ge-to-gt</code>, <code>il.compare.gt-to-ge</code></td>
+<td>IL comparison (ceq, cgt, clt and their negations): &gt;= ↔ &gt;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.compare.ge-to-lt</code>, <code>il.compare.lt-to-ge</code></td>
+<td>IL comparison (ceq, cgt, clt and their negations): &gt;= ↔ &lt;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.compare.gt-to-le</code>, <code>il.compare.le-to-gt</code></td>
+<td>IL comparison (ceq, cgt, clt and their negations): &gt; ↔ &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.compare.le-to-lt</code>, <code>il.compare.lt-to-le</code></td>
+<td>IL comparison (ceq, cgt, clt and their negations): &lt;= ↔ &lt;</td>
+</tr>
+<tr>
+<td><code>il.number</code></td>
+<td><code>il.number.increment</code></td>
+<td>IL: a number constant n → n + 1</td>
+</tr>
+<tr>
+<td><code>il.string</code></td>
+<td><code>il.string.empty-to-text</code></td>
+<td>IL: &quot;&quot; → &quot;mutate.net&quot;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>il.string.to-empty</code></td>
+<td>IL: a string constant → &quot;&quot;</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="f">F#<a class="anchor" href="#f" aria-label="Link to this section">#</a></h2>
+<p>The <a href="#common-mutators">Common Mutators</a>, and these. F# has every C# mutator whose syntax exists in F#, under the same
+id: <code>List.head</code> → <code>List.last</code> is <code>linq.first-to-last</code>, as <code>First()</code> → <code>Last()</code> is. How they are placed and what is left
+alone is in <a href="fsharp.html">fsharp.md</a>.</p>
+<!-- mutators:fsharp -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+<th>Profile</th>
+<th>Level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>argument</code></td>
+<td><code>argument.remove-optional</code></td>
+<td>drop an argument to an optional parameter: M(a, b) → M(a)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>async</code></td>
+<td><code>async.configure-await-capture</code></td>
+<td>ConfigureAwait(false) → resume on the caller's context (always, when a context is captured)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>async.configure-await-release</code></td>
+<td>ConfigureAwait(true) → resume off the caller's context (always on the thread pool when a context is captured)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>async.whenall-to-whenany</code>, <code>async.whenany-to-whenall</code></td>
+<td>Task.WhenAll() ↔ Task.WhenAny()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>bit</code></td>
+<td><code>bit.xor-to-not</code></td>
+<td>a ^^^ b → ~~~(a ^^^ b)</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>block</code></td>
+<td><code>block.remove</code></td>
+<td>{ body } → () (or the default value)</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>false ↔ true</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>checked</code></td>
+<td><code>checked.remove</code></td>
+<td>Checked.int x → int x (and the Checked operators)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>collection</code></td>
+<td><code>collection.array-to-empty</code></td>
+<td>[| a; b |] → [||]</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>collection.empty-array-to-default</code></td>
+<td>[||] → [| Unchecked.defaultof&lt;_&gt; |]</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>collection.empty-list-to-default</code></td>
+<td>[] → [ Unchecked.defaultof&lt;_&gt; ]</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>collection.list-to-empty</code></td>
+<td>[ a; b ] → []</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>comparison</code></td>
+<td><code>comparison.culture-swap</code></td>
+<td>StringComparison.CurrentCulture ↔ InvariantCulture (with or without IgnoreCase)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>comparison.ignore-case</code></td>
+<td>StringComparison.Ordinal → OrdinalIgnoreCase (and every case-sensitive comparison)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>comparison.match-case</code></td>
+<td>StringComparison.OrdinalIgnoreCase → Ordinal (and every case-insensitive comparison)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>conditional</code></td>
+<td><code>conditional.negate</code></td>
+<td>if c then → if not (c) then</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>conditional.to-false</code></td>
+<td>condition → false</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>conditional.to-true</code></td>
+<td>condition → true</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>constant</code></td>
+<td><code>constant.increment</code></td>
+<td>n → n + 1</td>
+<td>all</td>
+<td>Complete</td>
+</tr>
+<tr>
+<td></td>
+<td><code>constant.negate</code></td>
+<td>n → -n</td>
+<td>all</td>
+<td>Complete</td>
+</tr>
+<tr>
+<td><code>culture</code></td>
+<td><code>culture.current-to-invariant</code>, <code>culture.invariant-to-current</code></td>
+<td>CultureInfo.CurrentCulture ↔ CultureInfo.InvariantCulture</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>culture.remove-provider</code></td>
+<td>drop an IFormatProvider argument: x.ToString(c) → x.ToString()</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>eq</code></td>
+<td><code>eq.eq-to-ge</code></td>
+<td>= → &gt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.eq-to-gt</code></td>
+<td>= → &gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.eq-to-le</code></td>
+<td>= → &lt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.eq-to-lt</code></td>
+<td>= → &lt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-ge</code></td>
+<td>&lt;&gt; → &gt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-gt</code></td>
+<td>&lt;&gt; → &gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-le</code></td>
+<td>&lt;&gt; → &lt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.ne-to-lt</code></td>
+<td>&lt;&gt; → &lt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>exception</code></td>
+<td><code>exception.to-base</code></td>
+<td>raise (XException m) → raise (Exception m), invalidOp m → failwith m</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>initializer</code></td>
+<td><code>initializer.object-to-empty</code></td>
+<td>T(A = 1) → T(), where A is a property</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>linq</code></td>
+<td><code>linq.all-to-any</code>, <code>linq.any-to-all</code></td>
+<td>List.forall, All() ↔ List.exists, Any()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.append-to-prepend</code>, <code>linq.prepend-to-append</code></td>
+<td>Append() ↔ Prepend()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.average-to-min</code></td>
+<td>List.average, Average() → Min()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.concat-to-except</code>, <code>linq.except-to-concat</code></td>
+<td>List.append, Concat() ↔ Except()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.count-to-sum</code></td>
+<td>List.length, Count() → Sum()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.elementat-to-elementatordefault</code>, <code>linq.elementatordefault-to-elementat</code></td>
+<td>List.item, ElementAt() ↔ ElementAtOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.first-to-firstordefault</code>, <code>linq.firstordefault-to-first</code></td>
+<td>List.head, First() ↔ FirstOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.first-to-last</code>, <code>linq.last-to-first</code></td>
+<td>List.head, First() ↔ List.last, Last()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.firstordefault-to-lastordefault</code>, <code>linq.lastordefault-to-firstordefault</code></td>
+<td>List.tryHead, FirstOrDefault() ↔ List.tryLast, LastOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.intersect-to-union</code>, <code>linq.union-to-intersect</code></td>
+<td>Set.intersect, Intersect() ↔ Set.union, Union()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.intersectby-to-unionby</code>, <code>linq.unionby-to-intersectby</code></td>
+<td>IntersectBy() ↔ UnionBy()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.last-to-lastordefault</code>, <code>linq.lastordefault-to-last</code></td>
+<td>List.last, Last() ↔ LastOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.max-to-min</code>, <code>linq.min-to-max</code></td>
+<td>List.max, Max() ↔ List.min, Min()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.maxby-to-minby</code>, <code>linq.minby-to-maxby</code></td>
+<td>List.maxBy, MaxBy() ↔ List.minBy, MinBy()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.order-to-orderdescending</code>, <code>linq.orderdescending-to-order</code></td>
+<td>List.sort, Order() ↔ List.sortDescending, OrderDescending()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.orderby-to-orderbydescending</code>, <code>linq.orderbydescending-to-orderby</code></td>
+<td>List.sortBy, OrderBy() ↔ List.sortByDescending, OrderByDescending()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.remove-distinct</code></td>
+<td>remove List.distinct, Distinct()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.remove-reverse</code></td>
+<td>remove List.rev, Reverse()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.single-to-singleordefault</code>, <code>linq.singleordefault-to-single</code></td>
+<td>List.exactlyOne, Single() ↔ SingleOrDefault()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.skip-to-take</code>, <code>linq.take-to-skip</code></td>
+<td>List.skip, Skip() ↔ List.take, Take()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.skiplast-to-takelast</code>, <code>linq.takelast-to-skiplast</code></td>
+<td>SkipLast() ↔ TakeLast()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.skipwhile-to-takewhile</code>, <code>linq.takewhile-to-skipwhile</code></td>
+<td>List.skipWhile, SkipWhile() ↔ List.takeWhile, TakeWhile()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.sum-to-max</code></td>
+<td>List.sum, Sum() → Max()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>linq.thenby-to-thenbydescending</code>, <code>linq.thenbydescending-to-thenby</code></td>
+<td>ThenBy() ↔ ThenByDescending()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>math</code></td>
+<td><code>math.acos-to-acosh</code>, <code>math.acosh-to-acos</code></td>
+<td>Acos() ↔ Acosh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acos-to-asin</code>, <code>math.asin-to-acos</code></td>
+<td>acos, Math.Acos() ↔ asin, Math.Asin()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acos-to-atan</code>, <code>math.atan-to-acos</code></td>
+<td>acos, Math.Acos() ↔ atan, Math.Atan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acosh-to-asinh</code>, <code>math.asinh-to-acosh</code></td>
+<td>Acosh() ↔ Asinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.acosh-to-atanh</code>, <code>math.atanh-to-acosh</code></td>
+<td>Acosh() ↔ Atanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.asin-to-asinh</code>, <code>math.asinh-to-asin</code></td>
+<td>Asin() ↔ Asinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.asin-to-atan</code>, <code>math.atan-to-asin</code></td>
+<td>asin, Math.Asin() ↔ atan, Math.Atan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.asinh-to-atanh</code>, <code>math.atanh-to-asinh</code></td>
+<td>Asinh() ↔ Atanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.atan-to-atanh</code>, <code>math.atanh-to-atan</code></td>
+<td>Atan() ↔ Atanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.bitdecrement-to-bitincrement</code>, <code>math.bitincrement-to-bitdecrement</code></td>
+<td>BitDecrement() ↔ BitIncrement()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.ceiling-to-floor</code>, <code>math.floor-to-ceiling</code></td>
+<td>ceil, Math.Ceiling() ↔ floor, Math.Floor()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cos-to-cosh</code>, <code>math.cosh-to-cos</code></td>
+<td>cos, Math.Cos() ↔ cosh, Math.Cosh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cos-to-sin</code>, <code>math.sin-to-cos</code></td>
+<td>cos, Math.Cos() ↔ sin, Math.Sin()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cos-to-tan</code>, <code>math.tan-to-cos</code></td>
+<td>cos, Math.Cos() ↔ tan, Math.Tan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cosh-to-sinh</code>, <code>math.sinh-to-cosh</code></td>
+<td>cosh, Math.Cosh() ↔ sinh, Math.Sinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.cosh-to-tanh</code>, <code>math.tanh-to-cosh</code></td>
+<td>cosh, Math.Cosh() ↔ tanh, Math.Tanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.exp-to-log</code>, <code>math.log-to-exp</code></td>
+<td>exp, Math.Exp() ↔ log, Math.Log()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.log-to-pow</code>, <code>math.pow-to-log</code></td>
+<td>Log() ↔ Pow()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.max-to-min</code>, <code>math.min-to-max</code></td>
+<td>max, Math.Max() ↔ min, Math.Min()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.maxmagnitude-to-minmagnitude</code>, <code>math.minmagnitude-to-maxmagnitude</code></td>
+<td>MaxMagnitude() ↔ MinMagnitude()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.reciprocalestimate-to-reciprocalsqrtestimate</code>, <code>math.reciprocalsqrtestimate-to-reciprocalestimate</code></td>
+<td>ReciprocalEstimate() ↔ ReciprocalSqrtEstimate()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.reciprocalsqrtestimate-to-sqrt</code></td>
+<td>ReciprocalSqrtEstimate() → Sqrt()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.sin-to-sinh</code>, <code>math.sinh-to-sin</code></td>
+<td>sin, Math.Sin() ↔ sinh, Math.Sinh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.sin-to-tan</code>, <code>math.tan-to-sin</code></td>
+<td>sin, Math.Sin() ↔ tan, Math.Tan()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.sinh-to-tanh</code>, <code>math.tanh-to-sinh</code></td>
+<td>sinh, Math.Sinh() ↔ tanh, Math.Tanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>math.tan-to-tanh</code>, <code>math.tanh-to-tan</code></td>
+<td>tan, Math.Tan() ↔ tanh, Math.Tanh()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>null</code></td>
+<td><code>null.coalesce-left</code></td>
+<td>defaultArg a b, Option.defaultValue b a → Option.get a</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>null.coalesce-right</code></td>
+<td>defaultArg a b, Option.defaultValue b a → b</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>number</code></td>
+<td><code>number.to-zero</code></td>
+<td>a number literal → 0</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>number.zero-to-one</code></td>
+<td>0 → 1</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>parallel</code></td>
+<td><code>parallel.first-item-only</code></td>
+<td>Parallel.ForEach and Parallel.ForEachAsync handle only the first item</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>parallel.ignore-failures</code></td>
+<td>the exceptions of Parallel.ForEachAsync are lost</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>parallel.one-at-a-time</code></td>
+<td>Parallel.ForEach and Parallel.ForEachAsync run one item at a time</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>pattern</code></td>
+<td><code>pattern.and-to-or</code>, <code>pattern.or-to-and</code></td>
+<td>| P &amp; Q ↔ | P | Q</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>pattern.negate</code></td>
+<td>x :? T → not (x :? T)</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td><code>regex</code></td>
+<td><code>regex.anchor-removal</code></td>
+<td>remove an anchor (^, $, \b, ...)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-child-removal</code></td>
+<td>remove one member of a character class ([abc] → [bc])</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-negation</code></td>
+<td>[abc] ↔ [^abc]</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-range</code></td>
+<td>narrow or widen a range ([a-z] → [b-z])</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-to-any</code></td>
+<td>[abc] → [\w\W]</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.group-to-noncapturing</code></td>
+<td>(a) → (?:a)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.lookaround-negation</code></td>
+<td>(?=a) ↔ (?!a), (?&lt;=a) ↔ (?&lt;!a)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-quantity</code></td>
+<td>change a quantifier's bounds (a{1,3} → a{2,3}, a+ → a{2,})</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-removal</code></td>
+<td>remove a quantifier (a+ → a)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-to-lazy</code></td>
+<td>greedy quantifier → lazy (a+ → a+?)</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-negation</code></td>
+<td>\d ↔ \D, \w ↔ \W, \s ↔ \S</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-nullification</code></td>
+<td>\d → d</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-to-any</code></td>
+<td>\d → [\d\D]</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.unicode-negation</code></td>
+<td>\p{L} ↔ \P{L}</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.ge-to-eq</code></td>
+<td>&gt;= → =</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.ge-to-le</code>, <code>rel.le-to-ge</code></td>
+<td>&gt;= ↔ &lt;=</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.ge-to-ne</code></td>
+<td>&gt;= → &lt;&gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-eq</code></td>
+<td>&gt; → =</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-lt</code>, <code>rel.lt-to-gt</code></td>
+<td>&gt; ↔ &lt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-ne</code></td>
+<td>&gt; → &lt;&gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.le-to-eq</code></td>
+<td>&lt;= → =</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.le-to-ne</code></td>
+<td>&lt;= → &lt;&gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-eq</code></td>
+<td>&lt; → =</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+<td>default</td>
+<td>Basic</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ne</code></td>
+<td>&lt; → &lt;&gt;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>return</code></td>
+<td><code>return.default</code></td>
+<td>the returned value → the default of its type (0, false, None)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.empty-collection</code></td>
+<td>a returned list, array, seq, set, map or .NET collection → an empty one</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.empty-string</code></td>
+<td>a returned string → &quot;&quot;</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.all-to-any</code>, <code>rx.any-to-all</code></td>
+<td>All(p) ↔ Any(p)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>CombineLatest(a, b) ↔ Zip(a, b)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.concat-to-merge</code>, <code>rx.merge-to-concat</code></td>
+<td>Concat(a, b) ↔ Merge(a, b)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.debounce-to-throttle</code>, <code>rx.throttle-to-debounce</code></td>
+<td>Throttle(t) ↔ Sample(t): send while values keep coming</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-completed-handler</code></td>
+<td>Subscribe(onNext, onCompleted) → Subscribe(onNext)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-error-handler</code></td>
+<td>Subscribe(onNext, onError) → Subscribe(onNext)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.error-to-completed</code></td>
+<td>OnError(e) → OnCompleted()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.first-to-last</code>, <code>rx.last-to-first</code></td>
+<td>FirstAsync() ↔ LastAsync()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.leak-subscription</code></td>
+<td>subscription.DisposeWith(d) → subscription: it is never disposed</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.max-to-min</code>, <code>rx.min-to-max</code></td>
+<td>Max() ↔ Min()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-switch</code></td>
+<td>Merge() → Switch(), SelectMany(f) → Select(f).Switch(): drop the older inner streams</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.race-to-merge</code></td>
+<td>Amb(a, b) → Merge(a, b)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.reduce-to-scan</code>, <code>rx.scan-to-reduce</code></td>
+<td>Aggregate(f) ↔ Scan(f): every result on the way</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-append</code></td>
+<td>remove Append(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-catch</code></td>
+<td>remove Catch(f) and OnErrorResumeNext(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>remove Throttle(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-default-if-empty</code></td>
+<td>remove DefaultIfEmpty(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>remove Delay(t) and DelaySubscription(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-distinct</code></td>
+<td>remove Distinct() and DistinctUntilChanged()</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>remove Where(p)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>remove Finally(f)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-repeat</code></td>
+<td>remove Repeat(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>remove Retry(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-scheduler</code></td>
+<td>remove ObserveOn(s), SubscribeOn(s) and Synchronize()</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-share</code></td>
+<td>remove Publish().RefCount(), Replay().RefCount() and Share(): every subscriber starts the source again</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>remove StartWith(x) and Prepend(x)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>remove Take(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take-until</code></td>
+<td>remove TakeUntil(other)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>remove Do(f)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>remove Sample(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-timeout</code></td>
+<td>remove Timeout(t)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.replay-to-publish</code></td>
+<td>Replay() → Publish(): late subscribers miss the earlier values</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-last-to-take-last</code>, <code>rx.take-last-to-skip-last</code></td>
+<td>SkipLast(n) ↔ TakeLast(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-to-take</code>, <code>rx.take-to-skip</code></td>
+<td>Skip(n) ↔ Take(n)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-until-to-take-until</code>, <code>rx.take-until-to-skip-until</code></td>
+<td>SkipUntil(other) ↔ TakeUntil(other)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-while-to-take-while</code>, <code>rx.take-while-to-skip-while</code></td>
+<td>SkipWhile(p) ↔ TakeWhile(p)</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.switch-to-merge</code></td>
+<td>Switch() → Merge(): keep the older inner streams too</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.with-latest-from-to-combine-latest</code></td>
+<td>a.WithLatestFrom(b) → a.CombineLatest(b): b sends values too</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>statement</code></td>
+<td><code>statement.remove-expression</code></td>
+<td>remove an assignment, a do! or a call piped to ignore</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-throw</code></td>
+<td>remove a raise, failwith, invalidArg, invalidOp or nullArg in statement position</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-void-call</code></td>
+<td>remove a call that returns unit</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.remove-yield-return</code></td>
+<td>remove a yield or yield!</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>store.dispatch</code></td>
+<td><code>store.dispatch.twice</code></td>
+<td>dispatch an action two times</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>store.effect</code></td>
+<td><code>store.effect.drop-command</code></td>
+<td>model, Cmd.ofMsg m → model, Cmd.none</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.effect.ignore-action</code></td>
+<td>an effect does nothing: it returns Task.CompletedTask</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>store.middleware</code></td>
+<td><code>store.middleware.allow-action</code></td>
+<td>MayDispatchAction returns true</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.middleware.block-action</code></td>
+<td>MayDispatchAction returns false</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>store.reducer</code></td>
+<td><code>store.reducer.drop-update</code></td>
+<td>a reducer or an Elmish update keeps the old value of one field of the state</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.reducer.ignore-action</code></td>
+<td>a reducer or an Elmish update returns the state it was given</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>string</code></td>
+<td><code>string.elementat-to-nul</code></td>
+<td>s.ElementAt i → '\000'</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.empty-field-to-filled</code></td>
+<td>String.Empty → &quot;mutate.net&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.empty-to-filled</code></td>
+<td>&quot;&quot; → &quot;mutate.net&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.endswith-to-startswith</code>, <code>string.startswith-to-endswith</code></td>
+<td>EndsWith() ↔ StartsWith()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.indexof-to-lastindexof</code>, <code>string.lastindexof-to-indexof</code></td>
+<td>IndexOf() ↔ LastIndexOf()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.indexofany-to-lastindexofany</code>, <code>string.lastindexofany-to-indexofany</code></td>
+<td>IndexOfAny() ↔ LastIndexOfAny()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.interpolated-to-empty</code></td>
+<td>$&quot;...&quot; → &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullor-to-null-check</code></td>
+<td>String.IsNullOrEmpty s → isNull s</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullorempty-to-empty-check</code></td>
+<td>String.IsNullOrEmpty s → s = &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullorwhitespace-to-blank-check</code></td>
+<td>String.IsNullOrWhiteSpace s → s is not null and s.Trim() = &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.isnullorwhitespace-to-isnullorempty</code></td>
+<td>String.IsNullOrWhiteSpace s → String.IsNullOrEmpty s</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.padleft-to-padright</code>, <code>string.padright-to-padleft</code></td>
+<td>PadLeft() ↔ PadRight()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.substring-to-empty</code></td>
+<td>s.Substring i → &quot;&quot;</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.to-empty</code></td>
+<td>&quot;text&quot; → &quot;&quot;</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.tolower-to-toupper</code>, <code>string.toupper-to-tolower</code></td>
+<td>ToLower() ↔ ToUpper()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.tolowerinvariant-to-toupperinvariant</code>, <code>string.toupperinvariant-to-tolowerinvariant</code></td>
+<td>ToLowerInvariant() ↔ ToUpperInvariant()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.trim-to-empty</code></td>
+<td>s.Trim() → &quot;&quot;</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.trimend-to-trimstart</code>, <code>string.trimstart-to-trimend</code></td>
+<td>TrimEnd() ↔ TrimStart()</td>
+<td>default</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>switch</code></td>
+<td><code>switch.remove-arm</code></td>
+<td>remove a match arm (not the _ arm)</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>time</code></td>
+<td><code>time.add-negate</code></td>
+<td>d.AddDays n → d.AddDays -n</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td></td>
+<td><code>time.add-to-subtract</code>, <code>time.subtract-to-add</code></td>
+<td>d.Add t ↔ d.Subtract t</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+<tr>
+<td><code>unary</code></td>
+<td><code>unary.plus-to-minus</code></td>
+<td>+x → -x</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td></td>
+<td><code>unary.remove-bitwise-not</code></td>
+<td>~~~x → x</td>
+<td>default</td>
+<td>Standard</td>
+</tr>
+<tr>
+<td><code>with</code></td>
+<td><code>with.remove</code></td>
+<td>{ x with A = 1 } → x</td>
+<td>strong</td>
+<td>Advanced</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h3 id="c-mutators-f-does-not-have">C# mutators F# does not have<a class="anchor" href="#c-mutators-f-does-not-have" aria-label="Link to this section">#</a></h3>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>C# mutators</th>
+<th>Why F# has none</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assign.*</code></td>
+<td>F# has no compound assignment. The operator in <code>x &lt;- x + 1</code> is mutated by <code>arith.*</code> and <code>bit.*</code>.</td>
+</tr>
+<tr>
+<td><code>unary.preinc-to-predec</code>, <code>unary.predec-to-preinc</code>, <code>unary.postinc-to-postdec</code>, <code>unary.postdec-to-postinc</code></td>
+<td>F# has no <code>++</code> or <code>--</code>.</td>
+</tr>
+<tr>
+<td><code>bit.shl-to-ushr</code>, <code>bit.shr-to-ushr</code>, <code>bit.ushr-to-shl</code>, <code>bit.ushr-to-shr</code></td>
+<td>F# has no unsigned shift: its <code>&gt;&gt;&gt;</code> is C#'s <code>&gt;&gt;</code>.</td>
+</tr>
+<tr>
+<td><code>logic.xor-to-eq</code></td>
+<td>F# has no <code>^</code> on booleans. People write <code>a &lt;&gt; b</code>, which <code>eq.ne-to-eq</code> changes.</td>
+</tr>
+<tr>
+<td><code>null.coalesce-swap</code></td>
+<td>In <code>defaultArg a b</code> the two sides have different types (<code>'T option</code> and <code>'T</code>), so they cannot trade places.</td>
+</tr>
+<tr>
+<td><code>statement.remove-return</code>, <code>statement.remove-break</code>, <code>statement.remove-continue</code>, <code>statement.remove-goto</code>, <code>statement.remove-yield-break</code>, <code>statement.break-to-continue</code>, <code>statement.continue-to-break</code></td>
+<td>F# has none of these statements.</td>
+</tr>
+<tr>
+<td><code>pattern.lt-to-le</code>, <code>pattern.lt-to-ge</code>, <code>pattern.le-to-lt</code>, <code>pattern.le-to-gt</code>, <code>pattern.gt-to-ge</code>, <code>pattern.gt-to-le</code>, <code>pattern.ge-to-gt</code>, <code>pattern.ge-to-lt</code></td>
+<td>F# has no relational patterns. A <code>when</code> guard does their work, and <code>rel.*</code> changes it.</td>
+</tr>
+<tr>
+<td><code>pattern.remove-not</code></td>
+<td>F# has no <code>not</code> pattern. <code>not (x :? T)</code> is changed by <code>logic.remove-not</code>.</td>
+</tr>
+<tr>
+<td><code>switch.remove-section</code></td>
+<td>F# has one <code>match</code>, not two kinds of switch: <code>switch.remove-arm</code> covers it.</td>
+</tr>
+<tr>
+<td><code>initializer.array-to-empty</code>, <code>initializer.collection-to-empty</code>, <code>initializer.collection-expression-to-empty</code>, <code>initializer.empty-collection-expression-to-default</code></td>
+<td>F# writes collections as <code>[ ... ]</code> and <code>[\| ... \|]</code>: the <code>collection.*</code> mutators change those the same way.</td>
+</tr>
+<tr>
+<td><code>constant.zero-to-one</code>, <code>constant.to-zero</code></td>
+<td>F# has the same changes as <code>number.zero-to-one</code> and <code>number.to-zero</code>, in the default profile.</td>
+</tr>
+<tr>
+<td><code>il.*</code></td>
+<td><code>--il</code> reads C# projects only.</td>
+</tr>
+<tr>
+<td><code>blazor.*</code></td>
+<td>Razor components (<code>.razor</code> files) are C#.</td>
+</tr>
+<tr>
+<td><code>razorpages.*</code></td>
+<td>Razor Pages and views (<code>.cshtml</code> files) are C#.</td>
+</tr>
+<tr>
+<td><code>arch.*</code></td>
+<td>Finding the source of a type uses Roslyn, which reads C# only. In a run over an F# project architecture tests are left out.</td>
+</tr>
+<tr>
+<td><code>playwright.*</code></td>
+<td>Razor components, ASP.NET Core endpoints and Playwright calls are read from C# syntax. The shorter wait of <code>--playwright-timeout-ms</code> works for Playwright tests of an F# project too.</td>
+</tr>
+<tr>
+<td><code>store.dispatch.skip</code></td>
+<td><code>statement.remove-void-call</code> covers it: in F# the call in <code>fun () -&gt; dispatcher.Dispatch action</code> is one it removes.</td>
+</tr>
+<tr>
+<td><code>reactiveui.*</code></td>
+<td>ReactiveUI's view models are written with attributes and overloads made for C#, and its source generators run in C# projects only. The <code>rx.*</code> mutators work on the streams of an F# view model.</td>
+</tr>
+<tr>
+<td><code>property.*</code></td>
+<td>Written for C# syntax. FsCheck tests of an F# project run, with the ordinary F# mutators.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="javascript-and-typescript">JavaScript and TypeScript<a class="anchor" href="#javascript-and-typescript" aria-label="Link to this section">#</a></h2>
+<p>The <a href="#common-mutators">Common Mutators</a>, and these.</p>
+<!-- mutators:javascript -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>array</code></td>
+<td><code>array.empty-to-filled</code></td>
+<td>[] → [&quot;mutate.net&quot;]</td>
+</tr>
+<tr>
+<td></td>
+<td><code>array.to-empty</code></td>
+<td>[a, b] → []</td>
+</tr>
+<tr>
+<td><code>arrow</code></td>
+<td><code>arrow.to-undefined</code></td>
+<td>() =&gt; x → () =&gt; undefined</td>
+</tr>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;&amp;= ↔ ||=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.coalesce-to-and</code></td>
+<td>??= → &amp;&amp;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-mul</code></td>
+<td>%= → *=</td>
+</tr>
+<tr>
+<td><code>block</code></td>
+<td><code>block.removal</code></td>
+<td>empty a function, if, else, loop or try body</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>cond</code></td>
+<td><code>cond.to-false</code></td>
+<td>condition → false</td>
+</tr>
+<tr>
+<td></td>
+<td><code>cond.to-true</code></td>
+<td>condition → true</td>
+</tr>
+<tr>
+<td><code>eq</code></td>
+<td><code>eq.strict-eq-to-ne</code></td>
+<td>=== → !==</td>
+</tr>
+<tr>
+<td></td>
+<td><code>eq.strict-ne-to-eq</code></td>
+<td>!== → ===</td>
+</tr>
+<tr>
+<td><code>logic</code></td>
+<td><code>logic.coalesce-to-and</code></td>
+<td>?? → &amp;&amp;</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>method.filter-removal</code></td>
+<td>xs.filter(f) → xs</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.removal</code></td>
+<td>xs.sort(), s.trim(), xs.slice(1), ... to the receiver</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.swap</code></td>
+<td>some/every, startsWith/endsWith, min/max, ... swapped</td>
+</tr>
+<tr>
+<td><code>object</code></td>
+<td><code>object.to-empty</code></td>
+<td>{ a: 1 } → {}</td>
+</tr>
+<tr>
+<td><code>optional</code></td>
+<td><code>optional.removal</code></td>
+<td>a?.b → a.b</td>
+</tr>
+<tr>
+<td><code>regex</code></td>
+<td><code>regex.anchor-removal</code></td>
+<td>remove an anchor (^, $, \b, \B)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-child-removal</code></td>
+<td>remove one member of a character class ([abc] → [bc])</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-negation</code></td>
+<td>[abc] → [^abc] and back</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-range</code></td>
+<td>narrow or widen a range ([a-z] → [b-z])</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.class-to-any</code></td>
+<td>[abc] → [\w\W]</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.group-to-noncapturing</code></td>
+<td>(a) → (?:a)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.lookaround-negation</code></td>
+<td>(?=a) → (?!a), (?&lt;=a) → (?&lt;!a) and back</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-quantity</code></td>
+<td>change a quantifier's bounds (a{1,3} to a{2,3}, a+ to a{2,})</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-removal</code></td>
+<td>remove a quantifier (a+ to a)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.quantifier-to-lazy</code></td>
+<td>greedy quantifier → lazy (a+ to a+?)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-negation</code></td>
+<td>\d → \D, \w → \W, \s → \S and back</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-nullification</code></td>
+<td>\d → d</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.shorthand-to-any</code></td>
+<td>\d → [\d\D]</td>
+</tr>
+<tr>
+<td></td>
+<td><code>regex.unicode-negation</code></td>
+<td>\p{L} → \P{L} and back (u and v flags)</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>combineLatest([a, b]) ↔ zip([a, b])</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.concat-to-merge</code></td>
+<td>concat(a, b) → merge(a, b), concatMap(f) → mergeMap(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.debounce-to-throttle</code>, <code>rx.throttle-to-debounce</code></td>
+<td>debounceTime(t) ↔ throttleTime(t): send while values keep coming</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-completed-handler</code></td>
+<td>subscribe({ next, complete }) → subscribe({ next })</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-error-handler</code></td>
+<td>subscribe({ next, error }) → subscribe({ next })</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.error-to-completed</code></td>
+<td>subject.error(e) → subject.complete()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.exhaust-to-merge</code></td>
+<td>exhaustMap(f) → mergeMap(f): do not skip values while an inner stream runs</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.first-to-last</code>, <code>rx.last-to-first</code></td>
+<td>first() ↔ last()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.max-to-min</code>, <code>rx.min-to-max</code></td>
+<td>max() ↔ min()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-concat</code></td>
+<td>merge(a, b) → concat(a, b), mergeMap(f) → concatMap(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-switch</code>, <code>rx.switch-to-merge</code></td>
+<td>mergeMap(f) ↔ switchMap(f): drop the older inner streams</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.race-to-merge</code></td>
+<td>race(a, b) → merge(a, b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.reduce-to-scan</code>, <code>rx.scan-to-reduce</code></td>
+<td>reduce(f) ↔ scan(f): every result on the way</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-append</code></td>
+<td>remove endWith(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-catch</code></td>
+<td>remove catchError(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>remove debounceTime(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-default-if-empty</code></td>
+<td>remove defaultIfEmpty(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>remove delay(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-distinct</code></td>
+<td>remove distinct() and distinctUntilChanged()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>remove filter(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>remove finalize(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-repeat</code></td>
+<td>remove repeat(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>remove retry(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-share</code></td>
+<td>remove share() and shareReplay(): every subscriber starts the source again</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>remove startWith(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>remove take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take-until</code></td>
+<td>remove takeUntil(other) and takeUntilDestroyed()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>remove tap(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>remove throttleTime(t), auditTime(t) and sampleTime(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-timeout</code></td>
+<td>remove timeout(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.replay-to-publish</code></td>
+<td>shareReplay() → share(): late subscribers miss the earlier values</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-last-to-take-last</code>, <code>rx.take-last-to-skip-last</code></td>
+<td>skipLast(n) ↔ takeLast(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-to-take</code>, <code>rx.take-to-skip</code></td>
+<td>skip(n) ↔ take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-until-to-take-until</code>, <code>rx.take-until-to-skip-until</code></td>
+<td>skipUntil(other) ↔ takeUntil(other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-while-to-take-while</code>, <code>rx.take-while-to-skip-while</code></td>
+<td>skipWhile(p) ↔ takeWhile(p)</td>
+</tr>
+<tr>
+<td><code>statement</code></td>
+<td><code>statement.call-removal</code></td>
+<td>remove a call statement</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.expression-removal</code></td>
+<td>remove an assignment or increment statement</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.jump-removal</code></td>
+<td>remove return;, throw, break or continue</td>
+</tr>
+<tr>
+<td><code>store.dispatch</code></td>
+<td><code>store.dispatch.drop-unwrap</code></td>
+<td>dispatch(thunk()).unwrap() → dispatch(thunk())</td>
+</tr>
+<tr>
+<td><code>store.effect</code></td>
+<td><code>store.effect.ignore-action</code></td>
+<td>an effect does not react to an action: ofType(a, b) → ofType(b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.effect.reject-to-fulfill</code></td>
+<td>a failed thunk succeeds: rejectWithValue(error) → error</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.effect.skip</code></td>
+<td>a saga does not run an effect: yield put(action) → yield undefined</td>
+</tr>
+<tr>
+<td><code>store.entity</code></td>
+<td><code>store.entity.other-operation</code></td>
+<td>an entity adapter adds instead of upserting or setting, or the other way round</td>
+</tr>
+<tr>
+<td><code>store.middleware</code></td>
+<td><code>store.middleware.block-action</code></td>
+<td>middleware does not pass an action on: next(action) → undefined</td>
+</tr>
+<tr>
+<td><code>store.reducer</code></td>
+<td><code>store.reducer.drop-case</code></td>
+<td>remove addCase, addMatcher or addDefaultCase, or an action of an on(...)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.reducer.drop-slice</code></td>
+<td>remove a reducer from combineReducers, configureStore or provideStore</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.reducer.drop-state-spread</code></td>
+<td>{ ...state, a: 1 } → { a: 1 }</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.reducer.drop-update</code></td>
+<td>{ ...state, a: 1, b: 2 } → { ...state, b: 2 }</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.reducer.ignore-action</code></td>
+<td>a reducer returns the state it was given</td>
+</tr>
+<tr>
+<td></td>
+<td><code>store.reducer.mutate-state</code></td>
+<td>{ ...state, a: 1 } → Object.assign(state, { a: 1 }), which changes the old state</td>
+</tr>
+<tr>
+<td><code>store.selector</code></td>
+<td><code>store.selector.no-memo</code></td>
+<td>a createSelector that builds an object or array builds a new one on every call</td>
+</tr>
+<tr>
+<td><code>string</code></td>
+<td><code>string.empty-to-text</code></td>
+<td>&quot;&quot; → &quot;mutate.net&quot;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.template-to-empty</code></td>
+<td>`text` → ``</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.to-empty</code></td>
+<td>&quot;text&quot; → &quot;&quot;</td>
+</tr>
+<tr>
+<td><code>unary</code></td>
+<td><code>unary.bitwise-not-removal</code></td>
+<td>~x → x</td>
+</tr>
+<tr>
+<td></td>
+<td><code>unary.plus-to-minus</code></td>
+<td>+x → -x</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td><code>update.dec-to-inc</code>, <code>update.inc-to-dec</code></td>
+<td>-- ↔ ++</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="rust">Rust<a class="anchor" href="#rust" aria-label="Link to this section">#</a></h2>
+<p>The <a href="#common-mutators">Common Mutators</a>, and these.</p>
+<!-- mutators:rust -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arith</code></td>
+<td><code>arith.div-to-mod</code></td>
+<td>/ → %</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arith.minus-to-div</code></td>
+<td>- → /</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arith.mod-to-plus</code></td>
+<td>% → +</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arith.mul-to-plus</code>, <code>arith.plus-to-mul</code></td>
+<td>* ↔ +</td>
+</tr>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-mul</code>, <code>assign.mul-to-add</code></td>
+<td>+= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;= ↔ |=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-xor</code>, <code>assign.xor-to-and</code></td>
+<td>&amp;= ↔ ^=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mod</code>, <code>assign.mod-to-div</code></td>
+<td>/= ↔ %=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-add</code></td>
+<td>%= → +=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.or-to-xor</code>, <code>assign.xor-to-or</code></td>
+<td>|= ↔ ^=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-shr</code>, <code>assign.shr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.sub-to-div</code></td>
+<td>-= → /=</td>
+</tr>
+<tr>
+<td><code>bit</code></td>
+<td><code>bit.and-to-xor</code></td>
+<td>&amp; → ^</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bit.or-to-xor</code>, <code>bit.xor-to-or</code></td>
+<td>| ↔ ^</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>fn</code></td>
+<td><code>fn.body-to-value</code></td>
+<td>replace a function body with a value of its return type</td>
+</tr>
+<tr>
+<td><code>match</code></td>
+<td><code>match.arm-removal</code></td>
+<td>remove a match arm when a wildcard arm follows</td>
+</tr>
+<tr>
+<td></td>
+<td><code>match.guard-to-false</code></td>
+<td>match guard → false</td>
+</tr>
+<tr>
+<td></td>
+<td><code>match.guard-to-true</code></td>
+<td>match guard → true</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.gt-to-eq</code></td>
+<td>&gt; → ==</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.gt-to-lt</code>, <code>rel.lt-to-gt</code></td>
+<td>&gt; ↔ &lt;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-eq</code></td>
+<td>&lt; → ==</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.drop-completed-handler</code></td>
+<td>on_complete(f) does nothing (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-error-handler</code></td>
+<td>on_error(f) does nothing (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.error-to-completed</code></td>
+<td>observer.error(e) → observer.complete() (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>debounce(t) to a pause of zero (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>delay(t) to a delay of zero (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>filter(p) lets every value through</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>finalize(f) does nothing (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>retry(n) → retry(0) (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-skip</code></td>
+<td>skip(n) → skip(0)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>start_with(vec![x]) → start_with(Vec::new()) (rxrust)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>take(n) → take(usize::MAX)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>tap(f) and inspect(f) do nothing</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>throttle_time(t) to a time of zero (rxrust)</td>
+</tr>
+<tr>
+<td><code>store.reducer</code></td>
+<td><code>store.reducer.ignore-action</code></td>
+<td>a Yew or Yewdux reducer returns the state it was given</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="go">Go<a class="anchor" href="#go" aria-label="Link to this section">#</a></h2>
+<p>The <a href="#common-mutators">Common Mutators</a>, and these.</p>
+<!-- mutators:go -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-not-to-and</code></td>
+<td>&amp;^= → &amp;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;= ↔ |=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-mul</code></td>
+<td>%= → *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-shr</code>, <code>assign.shr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.to-plain</code></td>
+<td>x += y → x = y (any compound assignment)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.xor-to-and</code></td>
+<td>^= → &amp;=</td>
+</tr>
+<tr>
+<td><code>bit</code></td>
+<td><code>bit.and-not-to-and</code></td>
+<td>&amp;^ → &amp;</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td><code>loop.break-to-continue</code></td>
+<td>break → continue in a loop</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>CombineLatest2(a, b) ↔ Zip2(a, b) (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.concat-to-merge</code>, <code>rx.merge-to-concat</code></td>
+<td>Concat(a, b) ↔ Merge(a, b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.first-to-last</code>, <code>rx.last-to-first</code></td>
+<td>First() ↔ Last()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.max-to-min</code>, <code>rx.min-to-max</code></td>
+<td>Max() ↔ Min()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.race-to-merge</code></td>
+<td>Amb(a, b) and Race(a, b) → Merge(a, b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.reduce-to-scan</code>, <code>rx.scan-to-reduce</code></td>
+<td>Reduce(f, seed) ↔ Scan(f, seed): every result on the way (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-append</code></td>
+<td>remove EndWith(x) (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-catch</code></td>
+<td>remove OnErrorReturn(f) and Catch(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>remove Debounce(t) (RxGo)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-default-if-empty</code></td>
+<td>remove DefaultIfEmpty(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>remove Delay(t) (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-distinct</code></td>
+<td>remove Distinct() and DistinctUntilChanged()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>remove Filter(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>remove TapOnFinalize(f) (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-repeat</code></td>
+<td>remove Repeat(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>remove Retry(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-share</code></td>
+<td>remove Share(): every subscriber starts the source again (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>remove StartWith(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>remove Take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take-until</code></td>
+<td>remove TakeUntil(other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>remove Tap(f) (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>remove Sample(t) and ThrottleTime(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-timeout</code></td>
+<td>remove Timeout(t) (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-last-to-take-last</code>, <code>rx.take-last-to-skip-last</code></td>
+<td>SkipLast(n) ↔ TakeLast(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-to-take</code>, <code>rx.take-to-skip</code></td>
+<td>Skip(n) ↔ Take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-until-to-take-until</code>, <code>rx.take-until-to-skip-until</code></td>
+<td>SkipUntil(other) ↔ TakeUntil(other) (ro)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-while-to-take-while</code>, <code>rx.take-while-to-skip-while</code></td>
+<td>SkipWhile(p) ↔ TakeWhile(p)</td>
+</tr>
+<tr>
+<td><code>store.effect</code></td>
+<td><code>store.effect.drop-command</code></td>
+<td>a returned tea.Cmd → nil</td>
+</tr>
+<tr>
+<td><code>store.reducer</code></td>
+<td><code>store.reducer.ignore-action</code></td>
+<td>a case of a Bubble Tea Update returns the model it was given</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td><code>update.dec-to-inc</code>, <code>update.inc-to-dec</code></td>
+<td>x-- ↔ x++</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="python">Python<a class="anchor" href="#python" aria-label="Link to this section">#</a></h2>
+<p>The <a href="#common-mutators">Common Mutators</a>, and these.</p>
+<!-- mutators:python -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arith</code></td>
+<td><code>arith.floordiv-to-div</code></td>
+<td>// → /</td>
+</tr>
+<tr>
+<td></td>
+<td><code>arith.pow-to-mul</code></td>
+<td>** → *</td>
+</tr>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;= ↔ |=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.floordiv-to-div</code></td>
+<td>//= → /=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-div</code></td>
+<td>%= → /=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.pow-to-mul</code></td>
+<td>**= → *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-shr</code>, <code>assign.shr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.to-plain</code></td>
+<td>a += b → a = b (any augmented assignment)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.value-to-none</code></td>
+<td>a = b → a = None (a = None → a = &quot;&quot;)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.xor-to-and</code></td>
+<td>^= → &amp;=</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>False ↔ True</td>
+</tr>
+<tr>
+<td><code>call</code></td>
+<td><code>call.arg-removal</code></td>
+<td>remove a call argument</td>
+</tr>
+<tr>
+<td></td>
+<td><code>call.arg-to-none</code></td>
+<td>a call argument → None</td>
+</tr>
+<tr>
+<td></td>
+<td><code>call.dict-keyword</code></td>
+<td>dict(a=b) → dict(aXX=b)</td>
+</tr>
+<tr>
+<td><code>identity</code></td>
+<td><code>identity.is-not-to-is</code>, <code>identity.is-to-is-not</code></td>
+<td>is not ↔ is</td>
+</tr>
+<tr>
+<td><code>lambda</code></td>
+<td><code>lambda.body-to-none</code></td>
+<td>lambda: x → lambda: None</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td><code>loop.break-to-continue</code>, <code>loop.continue-to-break</code></td>
+<td>break ↔ continue</td>
+</tr>
+<tr>
+<td></td>
+<td><code>loop.break-to-return</code></td>
+<td>break → return</td>
+</tr>
+<tr>
+<td><code>match</code></td>
+<td><code>match.case-removal</code></td>
+<td>remove a case of a match</td>
+</tr>
+<tr>
+<td><code>membership</code></td>
+<td><code>membership.in-to-not-in</code>, <code>membership.not-in-to-in</code></td>
+<td>in ↔ not in</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>method.find-to-rfind</code>, <code>method.rfind-to-find</code></td>
+<td>.find() ↔ .rfind()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.index-to-rindex</code>, <code>method.rindex-to-index</code></td>
+<td>.index() ↔ .rindex()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.ljust-to-rjust</code>, <code>method.rjust-to-ljust</code></td>
+<td>.ljust() ↔ .rjust()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.lower-to-upper</code>, <code>method.upper-to-lower</code></td>
+<td>.lower() ↔ .upper()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.lstrip-to-rstrip</code>, <code>method.rstrip-to-lstrip</code></td>
+<td>.lstrip() ↔ .rstrip()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.partition-to-rpartition</code>, <code>method.rpartition-to-partition</code></td>
+<td>.partition() ↔ .rpartition()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.removeprefix-to-removesuffix</code>, <code>method.removesuffix-to-removeprefix</code></td>
+<td>.removeprefix() ↔ .removesuffix()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.rsplit-to-split</code>, <code>method.split-to-rsplit</code></td>
+<td>.rsplit() ↔ .split()</td>
+</tr>
+<tr>
+<td><code>name</code></td>
+<td><code>name.deepcopy-to-copy</code></td>
+<td>deepcopy → copy</td>
+</tr>
+<tr>
+<td><code>number</code></td>
+<td><code>number.increment</code></td>
+<td>a number to that number plus one</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.all-to-any</code>, <code>rx.any-to-all</code></td>
+<td>all(p) ↔ some(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>combine_latest(a, b) ↔ zip(a, b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.concat-to-merge</code></td>
+<td>concat(a, b) → merge(a, b), concat_map(f) → flat_map(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.debounce-to-throttle</code>, <code>rx.throttle-to-debounce</code></td>
+<td>debounce(t) ↔ throttle_first(t): send while values keep coming</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.error-to-completed</code></td>
+<td>observer.on_error(e) → observer.on_completed()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.first-to-last</code>, <code>rx.last-to-first</code></td>
+<td>first() ↔ last()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.max-to-min</code>, <code>rx.min-to-max</code></td>
+<td>max() ↔ min()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-concat</code></td>
+<td>merge(a, b) → concat(a, b), flat_map(f) → concat_map(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-switch</code>, <code>rx.switch-to-merge</code></td>
+<td>flat_map(f) ↔ flat_map_latest(f): drop the older inner streams</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.race-to-merge</code></td>
+<td>amb(a, b) → merge(a, b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.reduce-to-scan</code>, <code>rx.scan-to-reduce</code></td>
+<td>reduce(f) ↔ scan(f): every result on the way</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-catch</code></td>
+<td>remove catch(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>remove debounce(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-default-if-empty</code></td>
+<td>remove default_if_empty(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>remove delay(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-distinct</code></td>
+<td>remove distinct() and distinct_until_changed()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>remove filter(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>remove finally_action(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-repeat</code></td>
+<td>remove repeat(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>remove retry(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-share</code></td>
+<td>remove share(): every subscriber starts the source again</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>remove start_with(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>remove take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take-until</code></td>
+<td>remove take_until(other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>remove do_action(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>remove throttle_first(t) and sample(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-timeout</code></td>
+<td>remove timeout(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.replay-to-publish</code></td>
+<td>replay() → publish(): late subscribers miss the earlier values</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-last-to-take-last</code>, <code>rx.take-last-to-skip-last</code></td>
+<td>skip_last(n) ↔ take_last(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-to-take</code>, <code>rx.take-to-skip</code></td>
+<td>skip(n) ↔ take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-until-to-take-until</code>, <code>rx.take-until-to-skip-until</code></td>
+<td>skip_until(other) ↔ take_until(other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-while-to-take-while</code>, <code>rx.take-while-to-skip-while</code></td>
+<td>skip_while(p) ↔ take_while(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.with-latest-from-to-combine-latest</code></td>
+<td>with_latest_from(b) → combine_latest(b)</td>
+</tr>
+<tr>
+<td><code>string</code></td>
+<td><code>string.lower</code></td>
+<td>a string literal → lower case</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.upper</code></td>
+<td>a string literal → upper case</td>
+</tr>
+<tr>
+<td></td>
+<td><code>string.wrap</code></td>
+<td>&quot;s&quot; → &quot;XXsXX&quot;</td>
+</tr>
+<tr>
+<td><code>ternary</code></td>
+<td><code>ternary.condition-to-false</code></td>
+<td>a if c else b → a if (c) and False else b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>ternary.condition-to-true</code></td>
+<td>a if c else b → a if (c) or True else b</td>
+</tr>
+<tr>
+<td><code>unary</code></td>
+<td><code>unary.invert-removal</code></td>
+<td>~x → x</td>
+</tr>
+<tr>
+<td></td>
+<td><code>unary.plus-to-minus</code></td>
+<td>+x → -x</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="java">Java<a class="anchor" href="#java" aria-label="Link to this section">#</a></h2>
+<p>Java has <code>&gt;&gt;&gt;</code> too, and the arithmetic of <code>BigDecimal</code> and <code>BigInteger</code>, which is in methods. Support for Java is
+experimental (<a href="java.html">java.md</a>).</p>
+<!-- mutators:java -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;= ↔ |=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-mul</code></td>
+<td>%= → *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-shr</code>, <code>assign.shr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.to-plain</code></td>
+<td>x += y → x = y (any compound assignment)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.ushr-to-shl</code></td>
+<td>&gt;&gt;&gt;= → &lt;&lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.xor-to-and</code></td>
+<td>^= → &amp;=</td>
+</tr>
+<tr>
+<td><code>bit</code></td>
+<td><code>bit.ushr-to-shl</code></td>
+<td>&gt;&gt;&gt; → &lt;&lt;</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>conditional</code></td>
+<td><code>conditional.negate</code></td>
+<td>condition → !(condition), when it has no operator of its own to swap</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td><code>loop.break-to-continue</code>, <code>loop.continue-to-break</code></td>
+<td>break ↔ continue in a loop</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>method.add-to-subtract</code>, <code>method.subtract-to-add</code></td>
+<td>a.add(b) ↔ a.subtract(b) (BigDecimal, BigInteger)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.divide-to-multiply</code>, <code>method.multiply-to-divide</code></td>
+<td>a.divide(b) ↔ a.multiply(b) (BigDecimal, BigInteger)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>method.max-to-min</code>, <code>method.min-to-max</code></td>
+<td>max() ↔ min()</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+</tr>
+<tr>
+<td><code>return</code></td>
+<td><code>return.to-empty</code></td>
+<td>return x → return an empty string, list, set, map, stream or Optional</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-false</code></td>
+<td>return x → return false</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-null</code></td>
+<td>return x → return null</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-true</code></td>
+<td>return x → return true</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-zero</code></td>
+<td>return x → return 0</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.all-to-any</code>, <code>rx.any-to-all</code></td>
+<td>all(p) ↔ any(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>combineLatest(a, b, f) ↔ zip(a, b, f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.concat-to-merge</code></td>
+<td>concat(a, b) → merge(a, b), concatMap(f) → flatMap(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.debounce-to-throttle</code>, <code>rx.throttle-to-debounce</code></td>
+<td>debounce(t, unit) ↔ throttleLast(t, unit): send while values keep coming (RxJava)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-completed-handler</code></td>
+<td>subscribe(next, error, complete) → subscribe(next, error)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-error-handler</code></td>
+<td>subscribe(next, error) → subscribe(next)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.error-to-completed</code></td>
+<td>observer.onError(e) → observer.onComplete()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.first-to-last</code></td>
+<td>first(x) → last(x), blockFirst() → blockLast()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.last-to-first</code></td>
+<td>last(x) → first(x), blockLast() → blockFirst()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-concat</code></td>
+<td>merge(a, b) → concat(a, b), flatMap(f) → concatMap(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-switch</code>, <code>rx.switch-to-merge</code></td>
+<td>flatMap(f) ↔ switchMap(f): drop the older inner streams</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.race-to-merge</code></td>
+<td>ambWith(b) → mergeWith(b), Flux.firstWithSignal(a, b) → Flux.merge(a, b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-append</code></td>
+<td>remove concatWith(b)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-catch</code></td>
+<td>remove onErrorReturn(f) and onErrorResume(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>remove debounce(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-default-if-empty</code></td>
+<td>remove defaultIfEmpty(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>remove delay(t) and delayElements(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-distinct</code></td>
+<td>remove distinct() and distinctUntilChanged()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>remove filter(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>remove doFinally(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-repeat</code></td>
+<td>remove repeat(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>remove retry(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-share</code></td>
+<td>remove share(): every subscriber starts the source again</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>remove startWith(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>remove take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take-until</code></td>
+<td>remove takeUntil(other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>remove doOnNext(f), doOnError(f) and the like</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>remove throttleFirst(t), throttleLast(t) and sample(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-timeout</code></td>
+<td>remove timeout(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.replay-to-publish</code></td>
+<td>replay() → publish(), cache() → share(): late subscribers miss the earlier values</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-last-to-take-last</code>, <code>rx.take-last-to-skip-last</code></td>
+<td>skipLast(n) ↔ takeLast(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-to-take</code>, <code>rx.take-to-skip</code></td>
+<td>skip(n) ↔ take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-until-to-take-until</code>, <code>rx.take-until-to-skip-until</code></td>
+<td>skipUntil(other) ↔ takeUntil(other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-while-to-take-while</code>, <code>rx.take-while-to-skip-while</code></td>
+<td>skipWhile(p) ↔ takeWhile(p)</td>
+</tr>
+<tr>
+<td><code>statement</code></td>
+<td><code>statement.call-removal</code></td>
+<td>remove a call statement</td>
+</tr>
+<tr>
+<td><code>unary</code></td>
+<td><code>unary.bitwise-not-removal</code></td>
+<td>~x → x</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td><code>update.dec-to-inc</code>, <code>update.inc-to-dec</code></td>
+<td>x-- ↔ x++</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h3 id="java-bytecode-mutators">Java bytecode mutators<a class="anchor" href="#java-bytecode-mutators" aria-label="Link to this section">#</a></h3>
+<p>With <a href="java.html#mutating-the-compiled-classes"><code>--bytecode generated</code></a>, code that the source mutants do not reach (Lombok's and other generated
+code, Kotlin, Scala and Groovy) is mutated in the compiled classes. With <code>--bytecode all</code>, every class is mutated there instead of in source.</p>
+<!-- mutators:bytecode -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bytecode.arith</code></td>
+<td><code>bytecode.arith.add-to-sub</code></td>
+<td>Compiled classes: a + b → a - b, x++ → x--</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.arith.div-to-mul</code>, <code>bytecode.arith.mul-to-div</code></td>
+<td>Compiled classes: a / b ↔ a * b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.arith.rem-to-mul</code></td>
+<td>Compiled classes: a % b → a * b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.arith.sub-to-add</code></td>
+<td>Compiled classes: a - b → a + b, x-- → x++</td>
+</tr>
+<tr>
+<td><code>bytecode.bitwise</code></td>
+<td><code>bytecode.bitwise.and-to-or</code>, <code>bytecode.bitwise.or-to-and</code></td>
+<td>Compiled classes: a &amp; b ↔ a | b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.bitwise.shl-to-shr</code>, <code>bytecode.bitwise.shr-to-shl</code></td>
+<td>Compiled classes: a &lt;&lt; b ↔ a &gt;&gt; b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.bitwise.xor-to-and</code></td>
+<td>Compiled classes: a ^ b → a &amp; b</td>
+</tr>
+<tr>
+<td><code>bytecode.boolean</code></td>
+<td><code>bytecode.boolean.false-to-true</code>, <code>bytecode.boolean.true-to-false</code></td>
+<td>Compiled classes: false ↔ true</td>
+</tr>
+<tr>
+<td><code>bytecode.call</code></td>
+<td><code>bytecode.call.remove-void</code></td>
+<td>Compiled classes: Removes the call of one of the project's methods that return nothing</td>
+</tr>
+<tr>
+<td><code>bytecode.compare</code></td>
+<td><code>bytecode.compare.eq-to-ne</code>, <code>bytecode.compare.ne-to-eq</code></td>
+<td>Compiled classes: a == b ↔ a != b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.compare.ge-to-gt</code>, <code>bytecode.compare.gt-to-ge</code></td>
+<td>Compiled classes: a &gt;= b ↔ a &gt; b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.compare.ge-to-lt</code>, <code>bytecode.compare.lt-to-ge</code></td>
+<td>Compiled classes: a &gt;= b ↔ a &lt; b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.compare.gt-to-le</code>, <code>bytecode.compare.le-to-gt</code></td>
+<td>Compiled classes: a &gt; b ↔ a &lt;= b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.compare.le-to-lt</code>, <code>bytecode.compare.lt-to-le</code></td>
+<td>Compiled classes: a &lt;= b ↔ a &lt; b</td>
+</tr>
+<tr>
+<td><code>bytecode.condition</code></td>
+<td><code>bytecode.condition.negate</code></td>
+<td>Compiled classes: Generated methods: a condition → its opposite</td>
+</tr>
+<tr>
+<td><code>bytecode.number</code></td>
+<td><code>bytecode.number.increment</code></td>
+<td>Compiled classes: 10 → 11, -10 → -11</td>
+</tr>
+<tr>
+<td><code>bytecode.string</code></td>
+<td><code>bytecode.string.empty-to-text</code></td>
+<td>Compiled classes: &quot;&quot; → &quot;mutate.net&quot;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>bytecode.string.to-empty</code></td>
+<td>Compiled classes: &quot;text&quot; → &quot;&quot;</td>
+</tr>
+<tr>
+<td><code>bytecode.unary</code></td>
+<td><code>bytecode.unary.negate-removal</code></td>
+<td>Compiled classes: -x → x</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="c-and-c">C and C++<a class="anchor" href="#c-and-c" aria-label="Link to this section">#</a></h2>
+<p><code>--language c</code> and <code>--language cpp</code> list the same ids. In C, <code>return.to-empty</code> never applies, <code>method.*</code> swaps <code>fmin()</code> and
+<code>fmax()</code>, and <code>return.to-null</code> returns a null pointer. Support for C and C++ is
+experimental (<a href="c-and-cpp.html">c-and-cpp.md</a>).</p>
+<!-- mutators:cpp -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;= ↔ |=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-mul</code></td>
+<td>%= → *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-shr</code>, <code>assign.shr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.to-plain</code></td>
+<td>x += y → x = y (any compound assignment)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.xor-to-and</code></td>
+<td>^= → &amp;=</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>conditional</code></td>
+<td><code>conditional.negate</code></td>
+<td>condition → !(condition), when it has no operator of its own to swap</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td><code>loop.break-to-continue</code>, <code>loop.continue-to-break</code></td>
+<td>break ↔ continue in a loop</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>method.max-to-min</code>, <code>method.min-to-max</code></td>
+<td>std::max() ↔ std::min()</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+</tr>
+<tr>
+<td><code>return</code></td>
+<td><code>return.to-empty</code></td>
+<td>return x → return {}, for strings, containers and std::optional</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-false</code></td>
+<td>return x → return false</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-null</code></td>
+<td>return x → return nullptr</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-true</code></td>
+<td>return x → return true</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-zero</code></td>
+<td>return x → return 0</td>
+</tr>
+<tr>
+<td><code>statement</code></td>
+<td><code>statement.call-removal</code></td>
+<td>remove a call statement</td>
+</tr>
+<tr>
+<td><code>unary</code></td>
+<td><code>unary.bitwise-not-removal</code></td>
+<td>~x → x</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td><code>update.dec-to-inc</code>, <code>update.inc-to-dec</code></td>
+<td>x-- ↔ x++</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="php">PHP<a class="anchor" href="#php" aria-label="Link to this section">#</a></h2>
+<p>Support for PHP is experimental (<a href="php.html">php.md</a>).</p>
+<!-- mutators:php -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>arith</code></td>
+<td><code>arith.pow-to-mul</code></td>
+<td>** → *</td>
+</tr>
+<tr>
+<td><code>assign</code></td>
+<td><code>assign.add-to-sub</code>, <code>assign.sub-to-add</code></td>
+<td>+= ↔ -=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.and-to-or</code>, <code>assign.or-to-and</code></td>
+<td>&amp;= ↔ |=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.div-to-mul</code>, <code>assign.mul-to-div</code></td>
+<td>/= ↔ *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.mod-to-mul</code></td>
+<td>%= → *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.pow-to-mul</code></td>
+<td>**= → *=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.shl-to-shr</code>, <code>assign.shr-to-shl</code></td>
+<td>&lt;&lt;= ↔ &gt;&gt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.to-plain</code></td>
+<td>x += y → x = y (any compound assignment)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>assign.xor-to-and</code></td>
+<td>^= → &amp;=</td>
+</tr>
+<tr>
+<td><code>bool</code></td>
+<td><code>bool.false-to-true</code>, <code>bool.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>call</code></td>
+<td><code>call.unwrap</code></td>
+<td>trim(x) → x, for functions that change their argument and return it</td>
+</tr>
+<tr>
+<td><code>cast</code></td>
+<td><code>cast.removal</code></td>
+<td>(int) x → x (any cast)</td>
+</tr>
+<tr>
+<td><code>coalesce</code></td>
+<td><code>coalesce.to-default</code></td>
+<td>a ?? b → b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>coalesce.to-value</code></td>
+<td>a ?? b → a</td>
+</tr>
+<tr>
+<td><code>concat</code></td>
+<td><code>concat.remove-left</code></td>
+<td>a . b → b</td>
+</tr>
+<tr>
+<td></td>
+<td><code>concat.remove-right</code></td>
+<td>a . b → a</td>
+</tr>
+<tr>
+<td><code>conditional</code></td>
+<td><code>conditional.negate</code></td>
+<td>condition → !(condition), when it has no operator of its own to swap</td>
+</tr>
+<tr>
+<td><code>identity</code></td>
+<td><code>identity.identical-to-not-identical</code>, <code>identity.not-identical-to-identical</code></td>
+<td>=== ↔ !==</td>
+</tr>
+<tr>
+<td><code>loop</code></td>
+<td><code>loop.break-to-continue</code>, <code>loop.continue-to-break</code></td>
+<td>break ↔ continue in a loop</td>
+</tr>
+<tr>
+<td></td>
+<td><code>loop.foreach-to-empty</code></td>
+<td>foreach over x → foreach over []</td>
+</tr>
+<tr>
+<td><code>method</code></td>
+<td><code>method.max-to-min</code>, <code>method.min-to-max</code></td>
+<td>max() ↔ min()</td>
+</tr>
+<tr>
+<td><code>number</code></td>
+<td><code>number.increment</code></td>
+<td>an integer to that integer plus one</td>
+</tr>
+<tr>
+<td><code>rel</code></td>
+<td><code>rel.gt-to-le</code></td>
+<td>&gt; → &lt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.lt-to-ge</code></td>
+<td>&lt; → &gt;=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rel.spaceship-swap</code></td>
+<td>a &lt;=&gt; b → b &lt;=&gt; a</td>
+</tr>
+<tr>
+<td><code>return</code></td>
+<td><code>return.to-empty</code></td>
+<td>return x → return '' or []</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-false</code></td>
+<td>return x → return false</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-null</code></td>
+<td>return x → return null</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-true</code></td>
+<td>return x → return true</td>
+</tr>
+<tr>
+<td></td>
+<td><code>return.to-zero</code></td>
+<td>return x → return 0</td>
+</tr>
+<tr>
+<td><code>rx</code></td>
+<td><code>rx.combine-latest-to-zip</code>, <code>rx.zip-to-combine-latest</code></td>
+<td>combineLatest([$other], f) ↔ zip([$other], f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.concat-to-merge</code></td>
+<td>concat($other) → merge($other), concatMap(f) → flatMap(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-completed-handler</code></td>
+<td>subscribe(next, error, complete) → subscribe(next, error)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.drop-error-handler</code></td>
+<td>subscribe(next, error) → subscribe(next)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.error-to-completed</code></td>
+<td>$observer-&gt;onError($e) → $observer-&gt;onCompleted()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-concat</code></td>
+<td>merge($other) → concat($other), flatMap(f) → concatMap(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.merge-to-switch</code>, <code>rx.switch-to-merge</code></td>
+<td>flatMap(f) ↔ flatMapLatest(f): drop the older inner streams</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.reduce-to-scan</code>, <code>rx.scan-to-reduce</code></td>
+<td>reduce(f) ↔ scan(f): every result on the way</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-catch</code></td>
+<td>remove catch(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-debounce</code></td>
+<td>remove debounce(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-default-if-empty</code></td>
+<td>remove defaultIfEmpty(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-delay</code></td>
+<td>remove delay(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-distinct</code></td>
+<td>remove distinct() and distinctUntilChanged()</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-filter</code></td>
+<td>remove filter(p)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-finally</code></td>
+<td>remove finally(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-repeat</code></td>
+<td>remove repeat(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-retry</code></td>
+<td>remove retry(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-share</code></td>
+<td>remove share(): every subscriber starts the source again</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-start-with</code></td>
+<td>remove startWith(x)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take</code></td>
+<td>remove take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-take-until</code></td>
+<td>remove takeUntil(other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-tap</code></td>
+<td>remove do(f)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-throttle</code></td>
+<td>remove throttle(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.remove-timeout</code></td>
+<td>remove timeout(t)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.replay-to-publish</code></td>
+<td>shareReplay(n) → share(): late subscribers miss the earlier values</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-last-to-take-last</code>, <code>rx.take-last-to-skip-last</code></td>
+<td>skipLast(n) ↔ takeLast(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-to-take</code>, <code>rx.take-to-skip</code></td>
+<td>skip(n) ↔ take(n)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-until-to-take-until</code>, <code>rx.take-until-to-skip-until</code></td>
+<td>skipUntil($other) ↔ takeUntil($other)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>rx.skip-while-to-take-while</code>, <code>rx.take-while-to-skip-while</code></td>
+<td>skipWhile(p) ↔ takeWhile(p)</td>
+</tr>
+<tr>
+<td><code>statement</code></td>
+<td><code>statement.call-removal</code></td>
+<td>remove a call statement</td>
+</tr>
+<tr>
+<td></td>
+<td><code>statement.throw-removal</code></td>
+<td>remove a throw statement</td>
+</tr>
+<tr>
+<td><code>unary</code></td>
+<td><code>unary.bitwise-not-removal</code></td>
+<td>~x → x</td>
+</tr>
+<tr>
+<td><code>update</code></td>
+<td><code>update.dec-to-inc</code>, <code>update.inc-to-dec</code></td>
+<td>x-- ↔ x++</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="assembly">Assembly<a class="anchor" href="#assembly" aria-label="Link to this section">#</a></h2>
+<p>For hand-written assembly: GNU assembler on x64 and Arm64, and NASM on x64. <code>asm.*</code> ids run along with those of C and C++ in a CMake project.
+Support for assembly is experimental (<a href="assembly.html">assembly.md</a>).</p>
+<!-- mutators:assembly -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>asm</code></td>
+<td><code>asm.add-to-sub</code></td>
+<td>Replace an addition with a subtraction (x64 add, Arm64 fadd, vectors too)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.and-to-or</code></td>
+<td>Replace a bitwise and with an or</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.call-removal</code></td>
+<td>Remove a call</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.condition-boundary</code></td>
+<td>Move the boundary of a comparison (jl → jle)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.condition-negate</code></td>
+<td>Turn the condition of a jump, a set or a conditional move around (jl → jge)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.dec-to-inc</code></td>
+<td>Replace dec with inc</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.div-to-mul</code></td>
+<td>Replace a division with a multiplication</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.inc-to-dec</code></td>
+<td>Replace inc with dec</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.max-to-min</code></td>
+<td>Replace a maximum with a minimum</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.min-to-max</code></td>
+<td>Replace a minimum with a maximum</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.mul-to-add</code></td>
+<td>Replace an integer multiplication with an addition</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.mul-to-div</code></td>
+<td>Replace a floating-point multiplication with a division</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.neg-removal</code></td>
+<td>Remove a negation</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.not-removal</code></td>
+<td>Remove a bitwise not</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.number-increment</code></td>
+<td>Add 1 to a number that is loaded, multiplied by or added in an address calculation</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.or-to-and</code></td>
+<td>Replace a bitwise or with an and</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.rol-to-ror</code></td>
+<td>Replace a rotation to the left with one to the right</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.ror-to-rol</code></td>
+<td>Replace a rotation to the right with one to the left</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.sar-to-shr</code></td>
+<td>Replace an arithmetic shift to the right, which keeps the sign, with a logical one</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.shl-to-shr</code></td>
+<td>Replace a shift to the left with a logical shift to the right</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.shr-to-shl</code></td>
+<td>Replace a logical shift to the right with a shift to the left</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.sign-to-zero-extend</code></td>
+<td>Fill the upper bits with zeros instead of the sign (movsx → movzx)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.store-removal</code></td>
+<td>Remove a store in memory, except to the stack</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.sub-to-add</code></td>
+<td>Replace a subtraction with an addition</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.xor-to-and</code></td>
+<td>Replace a bitwise exclusive or with an and</td>
+</tr>
+<tr>
+<td></td>
+<td><code>asm.zero-to-sign-extend</code></td>
+<td>Fill the upper bits with the sign instead of zeros (movzx → movsx)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="webassembly">WebAssembly<a class="anchor" href="#webassembly" aria-label="Link to this section">#</a></h2>
+<p>For compiled modules, with <a href="wasm.html"><code>--wasm</code></a>. The change is shown as the operator in the source; what changes is the instruction it was
+compiled to.</p>
+<!-- mutators:wasm -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>wasm.arith</code></td>
+<td><code>wasm.arith.add-to-sub</code></td>
+<td>a + compiled to an add or sub instruction: the other one</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.arith.div-to-mul</code>, <code>wasm.arith.mul-to-div</code></td>
+<td>div ↔ mul</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.arith.rem-to-mul</code></td>
+<td>rem → mul</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.arith.sub-to-add</code></td>
+<td>a - compiled to an add or sub instruction: the other one</td>
+</tr>
+<tr>
+<td><code>wasm.bitwise</code></td>
+<td><code>wasm.bitwise.and-to-or</code>, <code>wasm.bitwise.or-to-and</code></td>
+<td>and ↔ or</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.bitwise.shl-to-shr</code>, <code>wasm.bitwise.shr-to-shl</code></td>
+<td>shl ↔ shr</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.bitwise.xor-to-and</code></td>
+<td>xor → and</td>
+</tr>
+<tr>
+<td><code>wasm.boolean</code></td>
+<td><code>wasm.boolean.false-to-true</code>, <code>wasm.boolean.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>wasm.call</code></td>
+<td><code>wasm.call.remove-void</code></td>
+<td>remove a call of a function in the project that returns nothing</td>
+</tr>
+<tr>
+<td><code>wasm.compare</code></td>
+<td><code>wasm.compare.eq-to-ne</code>, <code>wasm.compare.ne-to-eq</code></td>
+<td>== ↔ !=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.compare.ge-to-gt</code>, <code>wasm.compare.gt-to-ge</code></td>
+<td>&gt;= ↔ &gt; (the comparison's boundary)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.compare.ge-to-lt</code>, <code>wasm.compare.lt-to-ge</code></td>
+<td>&gt;= ↔ &lt; (the comparison negated)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.compare.gt-to-le</code>, <code>wasm.compare.le-to-gt</code></td>
+<td>&gt; ↔ &lt;= (the comparison negated)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.compare.le-to-lt</code>, <code>wasm.compare.lt-to-le</code></td>
+<td>&lt;= ↔ &lt; (the comparison's boundary)</td>
+</tr>
+<tr>
+<td><code>wasm.number</code></td>
+<td><code>wasm.number.increment</code></td>
+<td>a number constant n → n + 1</td>
+</tr>
+<tr>
+<td><code>wasm.unary</code></td>
+<td><code>wasm.unary.negate-removal</code></td>
+<td>-x → x, for floating-point numbers</td>
+</tr>
+<tr>
+<td></td>
+<td><code>wasm.unary.not-removal</code></td>
+<td>!x → x</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="machine-code">Machine code<a class="anchor" href="#machine-code" aria-label="Link to this section">#</a></h2>
+<p>For linked programs, with <a href="native.html"><code>--native</code></a>. As for WebAssembly, the change is shown as the operator in the source. Every change
+has to fit where the instruction was, so <code>*</code> on whole numbers becomes <code>+</code>, <code>%</code> has no mutant, and a number only grows where the
+instruction has room for it.</p>
+<!-- mutators:native -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>native.arith</code></td>
+<td><code>native.arith.add-to-sub</code>, <code>native.arith.sub-to-add</code></td>
+<td>+ ↔ -</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.arith.div-to-mul</code>, <code>native.arith.mul-to-div</code></td>
+<td>/ ↔ *</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.arith.mul-to-add</code></td>
+<td>* → +, for whole numbers</td>
+</tr>
+<tr>
+<td><code>native.bitwise</code></td>
+<td><code>native.bitwise.and-to-or</code>, <code>native.bitwise.or-to-and</code></td>
+<td>&amp; ↔ |</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.bitwise.shl-to-shr</code>, <code>native.bitwise.shr-to-shl</code></td>
+<td>&lt;&lt; ↔ &gt;&gt;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.bitwise.xor-to-and</code></td>
+<td>^ → &amp;</td>
+</tr>
+<tr>
+<td><code>native.boolean</code></td>
+<td><code>native.boolean.false-to-true</code>, <code>native.boolean.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>native.call</code></td>
+<td><code>native.call.remove-void</code></td>
+<td>remove a call of a function in the project that returns nothing</td>
+</tr>
+<tr>
+<td><code>native.compare</code></td>
+<td><code>native.compare.eq-to-ne</code>, <code>native.compare.ne-to-eq</code></td>
+<td>== ↔ !=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.compare.ge-to-gt</code>, <code>native.compare.gt-to-ge</code></td>
+<td>&gt;= ↔ &gt; (the comparison's boundary)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.compare.ge-to-lt</code>, <code>native.compare.lt-to-ge</code></td>
+<td>&gt;= ↔ &lt; (the comparison negated)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.compare.gt-to-le</code>, <code>native.compare.le-to-gt</code></td>
+<td>&gt; ↔ &lt;= (the comparison negated)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.compare.le-to-lt</code>, <code>native.compare.lt-to-le</code></td>
+<td>&lt;= ↔ &lt; (the comparison's boundary)</td>
+</tr>
+<tr>
+<td><code>native.number</code></td>
+<td><code>native.number.increment</code></td>
+<td>a whole number constant n → n + 1</td>
+</tr>
+<tr>
+<td><code>native.unary</code></td>
+<td><code>native.unary.negate-removal</code></td>
+<td>-x → x, for whole numbers</td>
+</tr>
+<tr>
+<td></td>
+<td><code>native.unary.not-removal</code></td>
+<td>!x → x</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="llvm-ir">LLVM IR<a class="anchor" href="#llvm-ir" aria-label="Link to this section">#</a></h2>
+<p>For C, C++ and Rust, with <a href="llvm.html"><code>--llvm</code></a>: the mutants are placed while the project's own build compiles it. As for WebAssembly, the
+change is shown as the operator in the source.</p>
+<!-- mutators:llvm -->
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>llvm.arith</code></td>
+<td><code>llvm.arith.add-to-sub</code>, <code>llvm.arith.sub-to-add</code></td>
+<td>+ ↔ -</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.arith.div-to-mul</code>, <code>llvm.arith.mul-to-div</code></td>
+<td>/ ↔ *</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.arith.rem-to-mul</code></td>
+<td>% → *</td>
+</tr>
+<tr>
+<td><code>llvm.bitwise</code></td>
+<td><code>llvm.bitwise.and-to-or</code>, <code>llvm.bitwise.or-to-and</code></td>
+<td>&amp; ↔ |</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.bitwise.shl-to-shr</code>, <code>llvm.bitwise.shr-to-shl</code></td>
+<td>&lt;&lt; ↔ &gt;&gt;</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.bitwise.xor-to-and</code></td>
+<td>^ → &amp;</td>
+</tr>
+<tr>
+<td><code>llvm.boolean</code></td>
+<td><code>llvm.boolean.false-to-true</code>, <code>llvm.boolean.true-to-false</code></td>
+<td>false ↔ true</td>
+</tr>
+<tr>
+<td><code>llvm.call</code></td>
+<td><code>llvm.call.remove-void</code></td>
+<td>remove a call of a function in the project that returns nothing</td>
+</tr>
+<tr>
+<td><code>llvm.compare</code></td>
+<td><code>llvm.compare.eq-to-ne</code>, <code>llvm.compare.ne-to-eq</code></td>
+<td>== ↔ !=</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.compare.ge-to-gt</code>, <code>llvm.compare.gt-to-ge</code></td>
+<td>&gt;= ↔ &gt; (the comparison's boundary)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.compare.ge-to-lt</code>, <code>llvm.compare.lt-to-ge</code></td>
+<td>&gt;= ↔ &lt; (the comparison negated)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.compare.gt-to-le</code>, <code>llvm.compare.le-to-gt</code></td>
+<td>&gt; ↔ &lt;= (the comparison negated)</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.compare.le-to-lt</code>, <code>llvm.compare.lt-to-le</code></td>
+<td>&lt;= ↔ &lt; (the comparison's boundary)</td>
+</tr>
+<tr>
+<td><code>llvm.number</code></td>
+<td><code>llvm.number.increment</code></td>
+<td>a number constant n → n + 1</td>
+</tr>
+<tr>
+<td><code>llvm.unary</code></td>
+<td><code>llvm.unary.negate-removal</code></td>
+<td>-x → x</td>
+</tr>
+<tr>
+<td></td>
+<td><code>llvm.unary.not-removal</code></td>
+<td>!x → x</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- /mutators -->
+<h2 id="keeping-this-page-right">Keeping this page right<a class="anchor" href="#keeping-this-page-right" aria-label="Link to this section">#</a></h2>
+<p>The tables between the <code>&lt;!-- mutators:... --&gt;</code> markers are written from the code by <code>MutatorDocumentTests</code>, which fails
+when they differ. After adding or changing a mutator:</p>
+<div class="code"><pre tabindex="0"><code>MUTATE_UPDATE_DOCS=1 dotnet run <span class="word">--project</span> tests/Mutate.CSharp.Tests -- <span class="word">-class</span> MutateNet.CSharp.Tests.MutatorDocumentTests</code></pre></div>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/mutators.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="mutators-overview.html"><span>Previous</span>Mutators, an overview</a><a rel="next" href="fsharp.html"><span>Next</span>F# support</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#common-mutators">Common Mutators</a></li>
+<li class="level-2"><a href="#c">C#</a></li>
+<li class="level-3"><a href="#il-mutators">IL mutators</a></li>
+<li class="level-2"><a href="#f">F#</a></li>
+<li class="level-3"><a href="#c-mutators-f-does-not-have">C# mutators F# does not have</a></li>
+<li class="level-2"><a href="#javascript-and-typescript">JavaScript and TypeScript</a></li>
+<li class="level-2"><a href="#rust">Rust</a></li>
+<li class="level-2"><a href="#go">Go</a></li>
+<li class="level-2"><a href="#python">Python</a></li>
+<li class="level-2"><a href="#java">Java</a></li>
+<li class="level-3"><a href="#java-bytecode-mutators">Java bytecode mutators</a></li>
+<li class="level-2"><a href="#c-and-c">C and C++</a></li>
+<li class="level-2"><a href="#php">PHP</a></li>
+<li class="level-2"><a href="#assembly">Assembly</a></li>
+<li class="level-2"><a href="#webassembly">WebAssembly</a></li>
+<li class="level-2"><a href="#machine-code">Machine code</a></li>
+<li class="level-2"><a href="#llvm-ir">LLVM IR</a></li>
+<li class="level-2"><a href="#keeping-this-page-right">Keeping this page right</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

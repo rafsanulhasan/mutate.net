@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hit limit and timeout · mutate.net</title>
+<meta name="description" content="A mutant can turn a loop endless, or make a test wait for something that never comes. Two limits stop such mutants, in every language. Machine code (--native) …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/loop-detection.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Hit limit and timeout · mutate.net">
+<meta property="og:description" content="A mutant can turn a loop endless, or make a test wait for something that never comes. Two limits stop such mutants, in every language. Machine code (--native) …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/loop-detection.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details open><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html" aria-current="page">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutants-that-never-end-hit-limit-and-timeout">Mutants that never end: hit limit and timeout</h1>
+<p>A mutant can turn a loop endless, or make a test wait for something that never comes. Two limits stop such mutants, in every
+language. <a href="native.html">Machine code</a> (<code>--native</code>) has only the timeout. The coverage pass, which runs your tests without a mutant, measures what is normal for both.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th>Hit limit</th>
+<th>Timeout</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Counts</td>
+<td>How often the mutant's code runs</td>
+<td>Time on the clock</td>
+</tr>
+<tr>
+<td>Limit</td>
+<td>100 × the coverage pass's count, at least 1,000</td>
+<td>1.5 × the covering tests' normal time, plus 5 s</td>
+</tr>
+<tr>
+<td>Catches</td>
+<td>Endless loops, almost at once</td>
+<td>Anything that hangs, a deadlock or an <code>await</code> that never completes included</td>
+</tr>
+<tr>
+<td>Reported as</td>
+<td><code>HitLimit</code></td>
+<td><code>Timeout</code></td>
+</tr>
+<tr>
+<td>Change it with</td>
+<td><code>--hit-limit-factor</code> (<code>hitLimitFactor</code>)</td>
+<td><code>--timeout-factor</code>, <code>--timeout-ms</code> (<code>timeoutFactor</code>, <code>timeoutMs</code>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Neither counts as a mutant in the total or the score; reports show both on their own.</p>
+<h2 id="choosing---loop-detection">Choosing: <code>--loop-detection</code><a class="anchor" href="#choosing---loop-detection" aria-label="Link to this section">#</a></h2>
+<p><code>--loop-detection &lt;mode&gt;</code>, or <code>&quot;loopDetection&quot;</code> in <code>mutate.json</code>. The command line wins.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>What stops a mutant</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>both</code> (default)</td>
+<td>Both limits watch the same run. The first one reached stops it.</td>
+</tr>
+<tr>
+<td><code>hit-limit</code></td>
+<td>The hit limit. The timeout is raised to 2 minutes, so slow tests are not cut short but a deadlock still cannot hang the run.</td>
+</tr>
+<tr>
+<td><code>timeout</code></td>
+<td>The timeout alone. Hits are not limited, so each endless loop takes its whole time limit.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--loop-detection</span> hit-limit</code></pre></div>
+<p>Use <code>hit-limit</code> when a slow or busy machine makes slow tests end as timeouts. Each deadlock then keeps one test host busy
+for 2 minutes, so prefer <code>both</code> with a higher <code>--timeout-ms</code> for code with locks or a lot of <code>async</code>.</p>
+<h2 id="with-the-other-options">With the other options<a class="anchor" href="#with-the-other-options" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>both</code></th>
+<th><code>hit-limit</code></th>
+<th><code>timeout</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--hit-limit-factor</code></td>
+<td>Used. 0 turns the hit limit off, the same as <code>timeout</code>.</td>
+<td>Used. 0 is an error.</td>
+<td>Not used. Giving both on the command line is an error; a <code>hitLimitFactor</code> in <code>mutate.json</code> is ignored.</td>
+</tr>
+<tr>
+<td><code>--timeout-factor</code>, <code>--timeout-ms</code></td>
+<td>Used</td>
+<td>Used only if they give more than 2 minutes, and for mutants whose hits cannot be counted</td>
+<td>Used</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li><strong>Hits cannot be counted</strong> when a plain test command (<code>--test-runner command</code>) runs the code in a browser or in Node.js
+before 20.16 or 22.3. Those mutants keep the normal timeout in <code>hit-limit</code> too.</li>
+<li><strong>C# and F#:</strong> a run whose tests keep finishing is slow, not stuck, and gets up to three times the time limit.</li>
+<li><strong>Saved results:</strong> a <code>HitLimit</code> from an earlier run is reused only while the hit limit is on. With <code>timeout</code> the mutant is
+tested again.</li>
+</ul>
+<h2 id="c-and-f">C# and F#<a class="anchor" href="#c-and-f" aria-label="Link to this section">#</a></h2>
+<p>Three more things end with the reason &quot;Hit limit reached&quot;, in the modes <code>both</code> and <code>hit-limit</code>:</p>
+<ul>
+<li><strong>A loop whose own mutant is not in it.</strong> <code>while (i &lt; n)</code> can become endless because of a mutant above the loop, which then runs once. When a run takes longer
+than expected (0.25 s plus three times its tests' normal time), every mutant's place in the code starts to count, and the run stops when one is passed 100 times as
+often as in the whole coverage pass, at least 10,000 times. Before, such a mutant took its whole time limit.</li>
+<li><strong>Endless recursion.</strong> The mutant's place checks how much of the stack is left, and stops the test before the stack overflows. A stack overflow would end the test
+process.</li>
+<li><strong>A test beside the one that failed.</strong> When one test has killed the mutant and another is still in an endless loop, that one is stopped the same way. The
+mutant stays killed.</li>
+</ul>
+<p>A loop without any mutant in it still takes the time limit.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/loop-detection.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="equivalent-mutants.html"><span>Previous</span>Equivalent mutants</a><a rel="next" href="kill-confirmation.html"><span>Next</span>Kill confirmation</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#choosing---loop-detection">Choosing: --loop-detection</a></li>
+<li class="level-2"><a href="#with-the-other-options">With the other options</a></li>
+<li class="level-2"><a href="#c-and-f">C# and F#</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

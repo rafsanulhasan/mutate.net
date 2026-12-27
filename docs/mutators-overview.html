@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mutators, an overview · mutate.net</title>
+<meta name="description" content="By language, with the changes every language has first. This is an overview: docs/mutators.md lists every mutator by id, and dotnet mutate list-mutators …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/mutators-overview.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Mutators, an overview · mutate.net">
+<meta property="og:description" content="By language, with the changes every language has first. This is an overview: docs/mutators.md lists every mutator by id, and dotnet mutate list-mutators …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/mutators-overview.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html" aria-current="page">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="mutators">Mutators</h1>
+<p>By language, with the changes every language has first. This is an overview: <a href="mutators.html">docs/mutators.md</a> lists
+every mutator by id, and <code>dotnet mutate list-mutators --language &lt;name&gt;</code> prints them.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Language</th>
+<th style="text-align: right;">Mutators</th>
+<th>Of them</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C#</td>
+<td style="text-align: right;">449</td>
+<td>298 by default, 44 opt-in, 37 for IL (<code>--il</code>), 17 for Blazor, 14 for Razor Pages and MVC views, 17 for FsCheck and CsCheck tests, 13 for architecture tests, 9 for Playwright tests</td>
+</tr>
+<tr>
+<td>F#</td>
+<td style="text-align: right;">284</td>
+<td>243 by default, 41 opt-in</td>
+</tr>
+<tr>
+<td>JavaScript and TypeScript</td>
+<td style="text-align: right;">130</td>
+<td></td>
+</tr>
+<tr>
+<td>Rust</td>
+<td style="text-align: right;">72</td>
+<td></td>
+</tr>
+<tr>
+<td>Go</td>
+<td style="text-align: right;">78</td>
+<td></td>
+</tr>
+<tr>
+<td>Python</td>
+<td style="text-align: right;">123</td>
+<td></td>
+</tr>
+<tr>
+<td>Java</td>
+<td style="text-align: right;">127</td>
+<td>experimental: 99 in source, 28 for compiled classes (<code>--bytecode</code>)</td>
+</tr>
+<tr>
+<td>C and C++</td>
+<td style="text-align: right;">51</td>
+<td>experimental</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td style="text-align: right;">101</td>
+<td>experimental</td>
+</tr>
+<tr>
+<td>Assembly</td>
+<td style="text-align: right;">26</td>
+<td>experimental</td>
+</tr>
+<tr>
+<td>WebAssembly</td>
+<td style="text-align: right;">26</td>
+<td>experimental, for compiled modules (<code>--wasm</code>)</td>
+</tr>
+<tr>
+<td>Machine code</td>
+<td style="text-align: right;">26</td>
+<td>experimental, for compiled programs (<code>--native</code>)</td>
+</tr>
+<tr>
+<td>LLVM IR</td>
+<td style="text-align: right;">26</td>
+<td>experimental, for clang and cargo builds (<code>--llvm</code>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="common-mutators">Common Mutators<a class="anchor" href="#common-mutators" aria-label="Link to this section">#</a></h2>
+<p>These 22 are in every source language but assembly, each in the language's own syntax, and are counted in the table above:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arithmetic</td>
+<td><code>+</code> ↔ <code>-</code>, <code>*</code> ↔ <code>/</code>, <code>%</code> → <code>*</code> (<code>/</code> in Rust and Python)</td>
+</tr>
+<tr>
+<td>Relational</td>
+<td><code>&lt;</code> → <code>&lt;=</code>, <code>&lt;=</code> → <code>&lt;</code> and <code>&gt;</code>, <code>&gt;</code> → <code>&gt;=</code>, <code>&gt;=</code> → <code>&gt;</code> and <code>&lt;</code></td>
+</tr>
+<tr>
+<td>Equality</td>
+<td><code>==</code> ↔ <code>!=</code></td>
+</tr>
+<tr>
+<td>Logical</td>
+<td><code>&amp;&amp;</code> ↔ <code>\|\|</code>, <code>!x</code> → <code>x</code></td>
+</tr>
+<tr>
+<td>Bitwise</td>
+<td><code>&amp;</code> ↔ <code>\|</code>, <code>^</code> → <code>&amp;</code>, <code>&lt;&lt;</code> ↔ <code>&gt;&gt;</code></td>
+</tr>
+<tr>
+<td>Unary</td>
+<td><code>-x</code> → <code>x</code> (<code>+x</code> in Python)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>true</code> ↔ <code>false</code> is in every language but Go, and <code>+=</code> ↔ <code>-=</code> in every language but F#, which has no such operator.
+The sections below list what each language has on top.</p>
+<h2 id="c">C#<a class="anchor" href="#c" aria-label="Link to this section">#</a></h2>
+<p>The C# set covers what Stryker.NET mutates, and more:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Relational, logical and bitwise</td>
+<td><code>&lt;</code> → <code>&gt;=</code>, <code>&gt;</code> → <code>&lt;=</code>, <code>^</code> → <code>==</code> on booleans, <code>&lt;&lt;</code> and <code>&gt;&gt;</code> ↔ <code>&gt;&gt;&gt;</code></td>
+</tr>
+<tr>
+<td>Conditions</td>
+<td>the condition of <code>if</code>, <code>while</code>, <code>do</code>, <code>for</code> and <code>?:</code> → <code>true</code>, <code>false</code>, <code>!(condition)</code></td>
+</tr>
+<tr>
+<td>Unary</td>
+<td><code>++</code> ↔ <code>--</code> (also in <code>for</code> incrementors), <code>+x</code> → <code>-x</code>, <code>~x</code> → <code>x</code>, <code>checked(x)</code> → <code>x</code></td>
+</tr>
+<tr>
+<td>Assignment</td>
+<td><code>+=</code> ↔ <code>-=</code>, <code>*=</code> ↔ <code>/=</code>, <code>??=</code> → <code>=</code></td>
+</tr>
+<tr>
+<td>Null</td>
+<td><code>a ?? b</code> → <code>a</code>, <code>b</code> or <code>b ?? a</code></td>
+</tr>
+<tr>
+<td>Patterns</td>
+<td><code>x is P</code> ↔ <code>x is not P</code>, <code>and</code> ↔ <code>or</code></td>
+</tr>
+<tr>
+<td>Boolean</td>
+<td><code>true</code> ↔ <code>false</code></td>
+</tr>
+<tr>
+<td>String</td>
+<td><code>&quot;text&quot;</code> → <code>&quot;&quot;</code>, <code>&quot;&quot;</code> → <code>&quot;mutate.net&quot;</code>, <code>$&quot;...&quot;</code> → <code>&quot;&quot;</code>, <code>string.Empty</code> → <code>&quot;mutate.net&quot;</code>, <code>StartsWith</code> ↔ <code>EndsWith</code>, <code>ToUpper</code> ↔ <code>ToLower</code>, <code>PadLeft</code> ↔ <code>PadRight</code>, ...</td>
+</tr>
+<tr>
+<td>Math</td>
+<td><code>Floor</code> ↔ <code>Ceiling</code>, <code>Min</code> ↔ <code>Max</code>, <code>Sin</code> ↔ <code>Cos</code>, <code>Exp</code> ↔ <code>Log</code>, ...</td>
+</tr>
+<tr>
+<td>LINQ</td>
+<td><code>First</code> ↔ <code>Last</code>, <code>First</code> → <code>FirstOrDefault</code>, <code>Any</code> ↔ <code>All</code>, <code>OrderBy</code> ↔ <code>OrderByDescending</code>, <code>Skip</code> ↔ <code>Take</code>, <code>Sum</code> → <code>Max</code>, remove <code>Distinct()</code>, ...</td>
+</tr>
+<tr>
+<td>Initializers</td>
+<td><code>new T { A = 1 }</code> → <code>new T { }</code>, <code>new List&lt;int&gt; { 1, 2 }</code> → <code>new List&lt;int&gt; { }</code>, <code>[1, 2]</code> → <code>[]</code>, <code>[]</code> → <code>[default]</code></td>
+</tr>
+<tr>
+<td>Statements</td>
+<td>remove a call, assignment, increment or await; remove <code>return;</code>, <code>throw</code>, <code>break</code>, <code>continue</code>; <code>break</code> ↔ <code>continue</code></td>
+</tr>
+<tr>
+<td>Blocks</td>
+<td>empty a method, accessor or local function body (<code>return default</code> when it returns a value), and the body of an <code>if</code>, <code>else</code>, loop or <code>try</code></td>
+</tr>
+<tr>
+<td>Async</td>
+<td><code>x.ConfigureAwait(false)</code> → resume on the caller's context, <code>x.ConfigureAwait(true)</code> → resume off it, both made testable (below); <a href="configure-await.html">how to kill them</a></td>
+</tr>
+<tr>
+<td>Parallel tasks</td>
+<td><code>Task.WhenAll</code> ↔ <code>Task.WhenAny</code>; <code>Parallel.ForEach</code> and <code>Parallel.ForEachAsync</code> over the first item only, with their exceptions lost (<code>ForEachAsync</code>), or one item at a time (strong profile); <a href="parallel-tasks.html">how to kill them</a></td>
+</tr>
+<tr>
+<td>Architecture</td>
+<td>for architecture tests only: a layer uses the one above it, <code>sealed class</code> → <code>class</code>, <code>internal</code> → <code>public</code>, <code>AccountService</code> → <code>Account</code>, a type in another namespace (<a href="architecture-tests.html">more</a>)</td>
+</tr>
+<tr>
+<td>Blazor</td>
+<td>remove <code>@onclick=&quot;Save&quot;</code>, a component parameter or <code>@expression</code>; <code>@bind</code> → one-way; <code>Changed.InvokeAsync(x)</code> → <code>Task.CompletedTask</code>; <code>ShouldRender</code> → <code>true</code>, <code>false</code> (<a href="blazor.html#the-mutators">all of them</a>)</td>
+</tr>
+<tr>
+<td>Razor Pages, MVC views</td>
+<td>remove <code>@expression</code>, <code>&lt;partial&gt;</code> or <code>asp-route-id=&quot;@Model.Id&quot;</code>; <code>&lt;form asp-page=&quot;Edit&quot;&gt;</code> → <code>&lt;form&gt;</code>; <code>RedirectToPage(&quot;Index&quot;)</code> → <code>Page()</code>; <code>NotFound()</code> → <code>Page()</code> (<a href="razor-pages.html#the-mutators">all of them</a>)</td>
+</tr>
+<tr>
+<td>Stores</td>
+<td>for Fluxor: a reducer returns the old state or drops one member, an action is not dispatched, an effect does nothing, <code>MayDispatchAction</code> → <code>true</code>, <code>false</code> (<a href="stores.html#c-fluxor">all of them</a>)</td>
+</tr>
+<tr>
+<td>Streams</td>
+<td>for Rx.NET and R3: <code>CombineLatest</code> ↔ <code>Zip</code>, <code>Switch()</code> → <code>Merge()</code>, <code>Throttle(t)</code> → <code>Sample(t)</code>, remove <code>Catch(f)</code>, <code>Retry(n)</code> or <code>DistinctUntilChanged()</code>, a subscriber without <code>onError</code> (<a href="reactive.html#c-and-f">all of them</a>)</td>
+</tr>
+<tr>
+<td>ReactiveUI</td>
+<td><code>RaiseAndSetIfChanged(ref f, v)</code> → <code>f = v</code>, <code>WhenAnyValue(...)</code> without its first value or its later ones, a command without <code>canExecute</code>, <code>Bind</code> → <code>OneWayBind</code> (<a href="reactive.html#reactiveui-c">all of them</a>)</td>
+</tr>
+<tr>
+<td>Playwright</td>
+<td>for apps with Playwright tests: hide an element, disable a button, <code>&lt;button&gt;</code> → <code>&lt;span&gt;</code>, break a link, status 500 for a page that works, 200 for an error; for page objects: <code>Expect(x).ToBeVisibleAsync()</code> ↔ <code>Expect(x).Not.ToBeVisibleAsync()</code>, <code>First</code> ↔ <code>Last</code> (<a href="playwright.html#mutators">all of them</a>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A mutant that stops the code compiling (a variable read before it is assigned, say) is found by compiling it on
+its own, and only that mutant is dropped.</p>
+<h3 id="stronger-mutator-profile-c-and-f">Stronger mutator profile (C# and F#)<a class="anchor" href="#stronger-mutator-profile-c-and-f" aria-label="Link to this section">#</a></h3>
+<p>More mutators find more weak tests, at the cost of more mutants to run and more equivalent ones. They are opt-in:
+<code>--mutator-profile strong</code> (<code>&quot;mutatorProfile&quot;: &quot;strong&quot;</code>) adds the full relational matrix (<code>&lt;</code> → <code>&gt;</code>, <code>==</code>, <code>!=</code>,
+...), switch arm and section removal, <code>x with { ... }</code> → <code>x</code>, date/time sign flips (<code>AddDays(n)</code> → <code>AddDays(-n)</code>),
+<code>StringComparison</code> and culture swaps, dropping optional and format-provider arguments, type-driven return values
+(<code>&quot;&quot;</code>, empty collections, <code>default</code>), <code>throw new XException(...)</code> → <code>throw new Exception(...)</code>, and <code>0</code> ↔ <code>1</code>/<code>n</code> → <code>0</code>
+constants, and seven more <code>arch.*</code> mutators for architecture tests; <code>all</code> also adds <code>n</code> → <code>n + 1</code> and <code>n</code> → <code>-n</code>.
+To pick single ids or groups instead,
+<code>--include-mutator return.*</code> (<code>&quot;includeMutators&quot;</code>); <code>--exclude-mutator</code> still wins. Stryker.NET's levels work
+too: <code>--mutation-level Basic|Standard|Advanced|Complete</code> (<code>&quot;mutationLevel&quot;</code>) picks mutators by level instead of a
+profile, and a Stryker config's <code>mutation-level</code> is kept. <code>list-mutators</code> shows each id's
+profile (<code>--mutator-profile strong</code> lists only what that profile runs). See <a href="mutator-profiles.html">docs/mutator-profiles.md</a>.</p>
+<h3 id="fscheck-and-cscheck-tests-c">FsCheck and CsCheck tests (C#)<a class="anchor" href="#fscheck-and-cscheck-tests-c" aria-label="Link to this section">#</a></h3>
+<p>Property-based tests generate random inputs, so a mutant that only some inputs reveal would be killed in one run and
+survive the next. mutate.net gives FsCheck and CsCheck tests, those of F# projects too, the same inputs in every run (<code>--property-seed &lt;n&gt;</code>,
+<code>&quot;propertySeed&quot;</code>, default 0; <code>random</code> leaves them random), and turns on mutators made for the kinds of tests it finds:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Kind of test</th>
+<th>Mutators</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Any FsCheck or CsCheck test</td>
+<td>swap two arguments, <code>a - b</code> → <code>b - a</code>, <code>a.CompareTo(b)</code> → <code>b.CompareTo(a)</code></td>
+</tr>
+<tr>
+<td>Model-based</td>
+<td>add or remove at the other end of a list, lose the second write to a dictionary key</td>
+</tr>
+<tr>
+<td>Metamorphic</td>
+<td>swap two neighbouring statements that use the same state</td>
+</tr>
+<tr>
+<td>Specification, state machine</td>
+<td><code>State.Sent</code> → <code>State.Settled</code></td>
+</tr>
+<tr>
+<td>Parallel</td>
+<td>remove a <code>lock</code>, <code>Interlocked.Increment(ref x)</code> → a plain read and write, <code>ConcurrentDictionary.AddOrUpdate</code> → a lookup, then a write</td>
+</tr>
+<tr>
+<td>Equality</td>
+<td><code>GetHashCode</code> by identity, <code>Equals</code> by reference, <code>Equals</code> without one of its members</td>
+</tr>
+<tr>
+<td>Regression (<code>Check.Hash</code>)</td>
+<td>no rounding, the other midpoint rounding, <code>float</code> precision</td>
+</tr>
+<tr>
+<td>Performance (<code>Faster</code>)</td>
+<td>a method with a loop takes ten times as long</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>--exclude-mutator property.*</code> turns them off. See <a href="property-testing.html">docs/property-testing.md</a>.</p>
+<h3 id="playwright-tests-c">Playwright tests (C#)<a class="anchor" href="#playwright-tests-c" aria-label="Link to this section">#</a></h3>
+<p>When a test project uses Playwright for .NET, nine mutators turn on that only a browser or an HTTP client notices: an
+element that is there but not visible, a disabled button, a heading that is no heading to a screen reader, a link that
+leads nowhere, an error page that answers 200. Playwright waits 30 s for a button that a mutant took away; mutate.net makes that 5 s in its
+sandbox (<code>--playwright-timeout-ms</code>, <code>&quot;playwrightTimeoutMs&quot;</code>). The app has to run in the test process, which
+<code>WebApplicationFactory.UseKestrel</code> does. <code>--exclude-mutator playwright.*</code> turns the mutators off. See
+<a href="playwright.html">docs/playwright.md</a>.</p>
+<h3 id="il-mutation-generated-code">IL mutation: generated code<a class="anchor" href="#il-mutation-generated-code" aria-label="Link to this section">#</a></h3>
+<p>Code with no hand-written source, such as source-generator output (System.Text.Json contexts, <code>[GeneratedRegex]</code>,
+<code>[LoggerMessage]</code>, MVVM toolkit properties, your own generators), is not mutated in source. <code>--il generated</code>
+(<code>&quot;ilMutation&quot;: &quot;generated&quot;</code>) also mutates it in IL: after the mutated assembly is built, the methods whose sequence
+points lie in generated files (generator output, <code>.g.cs</code>, <code>.designer.cs</code>, files marked <code>&lt;auto-generated&gt;</code>) are rewritten
+with Mono.Cecil. Each changed instruction becomes a schema too, <code>MutantControl.Is(id) ? mutated : original</code>, so the IL
+mutants sit in the same assembly as the source mutants and use the same switch: coverage, the hit limit, warm hosts and
+the result cache work as for source mutants. Instructions under hidden sequence points (state machine dispatch, closure
+set-up and other compiler plumbing) are left alone. Each mutant is mapped to its file and line through the PDB;
+generator output is reported as <code>generated/&lt;generator assembly&gt;/&lt;generator&gt;/&lt;file&gt;</code>, and the HTML and Stryker reports
+show its source, read from the compilation. IL mutants are marked <code>&quot;origin&quot;: &quot;il&quot;</code> in <code>mutate-report.json</code>.
+<code>--il all</code> mutates every method in IL instead of in source. The default is <code>off</code>: generated code is usually not what
+a project tests (System.Text.Json contexts alone gave Mutate.Core 2,344 mutants that mostly survive), so it is opt-in,
+and <code>--mutate '!generated/System.Text.Json.SourceGeneration/**'</code> or <code>--exclude-mutator il.*</code> narrows it.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group (<code>il.*</code>)</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arithmetic</td>
+<td><code>add</code> ↔ <code>sub</code>, <code>mul</code> ↔ <code>div</code>, <code>rem</code> → <code>mul</code> (also the <code>.ovf</code> and <code>.un</code> forms); not in methods that use pointers</td>
+</tr>
+<tr>
+<td>Comparisons</td>
+<td><code>ceq</code>, <code>cgt</code>, <code>clt</code> and their negations as the C# operators: <code>&lt;</code> → <code>&lt;=</code> and <code>&gt;=</code>, <code>==</code> ↔ <code>!=</code>, <code>!= null</code> → <code>== null</code></td>
+</tr>
+<tr>
+<td>Branches</td>
+<td><code>blt</code> → <code>ble</code> and <code>bge</code>, <code>beq</code> ↔ <code>bne.un</code>, ... (signed and unsigned), <code>brtrue</code> ↔ <code>brfalse</code></td>
+</tr>
+<tr>
+<td>Bitwise</td>
+<td><code>and</code> ↔ <code>or</code>, <code>xor</code> → <code>and</code>, <code>shl</code> ↔ <code>shr</code></td>
+</tr>
+<tr>
+<td>Constants</td>
+<td><code>true</code> ↔ <code>false</code> (where stored, passed or returned as a bool), numbers <code>n</code> → <code>n + 1</code>, <code>&quot;text&quot;</code> → <code>&quot;&quot;</code>, <code>&quot;&quot;</code> → <code>&quot;mutate.net&quot;</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A strong-named assembly is rewritten without re-signing (a warning says so): .NET and full-trust .NET Framework do not
+check the signature.</p>
+<h3 id="configureawait">ConfigureAwait<a class="anchor" href="#configureawait" aria-label="Link to this section">#</a></h3>
+<p><strong><a href="configure-await.html">How to kill ConfigureAwait mutants</a></strong> has xUnit tests that do it, and the evidence that they work.</p>
+<p>They use <code>CountingContext</code> from the small package <a href="https://www.nuget.org/packages/MutateNet.Testing"><code>MutateNet.Testing</code></a>.</p>
+<p><code>ConfigureAwait(false)</code> → <code>true</code> is a mutant Stryker.NET makes that ordinary tests don't notice: resuming on the
+caller's context only matters when a SynchronizationContext is present, and only when the task is still running
+at the await. mutate.net's <code>async.configure-await-capture</code> mutant settles that race: with a context captured, the task's
+result or exception and the code after the await go through the context every time. A test that checks that nothing is
+sent to its context kills it on every run; a test that only awaits the call does not (up to preview7 it did). It is on
+by default; turn it off with <code>--exclude-mutator async.configure-await-capture</code> or
+<code>&quot;excludeMutators&quot;: [&quot;async.configure-await-capture&quot;]</code>.</p>
+<p><code>ConfigureAwait(true)</code> → <code>false</code> has the same problem the other way round: it only shows when the await captures a
+context (a SynchronizationContext or a non-default TaskScheduler), and then only when the task is still running,
+since a task that is already done continues inline, still on the context. mutate.net's <code>async.configure-await-release</code>
+mutant settles that race. With a context captured, the task's outcome is passed on through the context, after the
+code holding it has suspended at the await, and the code after the await then runs on the thread pool, never inline
+on the context, with the task's result or exception. A test that checks the code resumes on its context (a UI
+thread, a single-threaded test context, an exclusive scheduler) kills it on every run. Without a context there is
+nothing to leave and the mutant awaits as the original does: an equivalent mutant that survives on every run instead
+of flaking. A caller that blocks the context's only thread on that await waits forever, as it would with the original
+while the task runs (the runner's timeout catches it). No <code>true</code> ↔ <code>false</code> mutant is made for either flag.</p>
+<h3 id="equivalent-mutants">Equivalent mutants<a class="anchor" href="#equivalent-mutants" aria-label="Link to this section">#</a></h3>
+<p>Some mutants cannot change what the code does, so no test can kill them: <code>x * 1</code> → <code>x / 1</code>, <code>b &lt; 300</code> → <code>b &lt;= 300</code> on
+a <code>byte</code>, <code>new[] { x }.First()</code> → <code>.Last()</code>, <code>-0</code> → <code>0</code>, a <code>continue;</code> at the end of the loop body's last <code>if</code> branch.
+C# runs filters that prove such mutants equivalent, each with an id (<code>equivalent.*</code>, listed by <code>list-mutators</code>); a
+proven mutant is not placed or tested and does not count in the score. The console summary says &quot;N equivalent mutants
+filtered&quot;, <code>mutate-report.json</code> has <code>equivalentFiltered</code> and lists them per project under <code>equivalentMutants</code>, and
+<code>--verbose</code> prints each one. The filters only drop a mutant when the original and the mutant compute the same value,
+with the same side effects and exceptions, for every input (decimal, floating-point <code>-0.0</code> and user-defined operators
+are left alone). <code>--keep-equivalent</code> (<code>&quot;keepEquivalent&quot;: true</code>) turns them off, <code>--disable-equivalent-filter &lt;id&gt;</code>
+(<code>&quot;disableEquivalentFilters&quot;</code>) one of them. Real code rarely holds such mutants: none of the 9,203 mutants of
+mutate.net's own Core, CSharp and Cli projects and the Calculator sample is filtered. See
+<a href="equivalent-mutants.html">docs/equivalent-mutants.md</a>.</p>
+<h2 id="f">F#<a class="anchor" href="#f" aria-label="Link to this section">#</a></h2>
+<p>The F# set (<code>dotnet mutate list-mutators --language fsharp</code>) has every C# mutator whose syntax exists in F#, under
+the same id, except for numbers (<code>number.*</code>) and list and array literals (<code>collection.*</code>): 284 mutators, 223 in preview7
+and 30 before. They are found with FSharp.Compiler.Service's syntax tree and types and placed as <code>if MutantControl.Is n then mutated else original</code>, on one line or as a block.
+See <a href="fsharp.html">docs/fsharp.md</a> for what is left alone and the known gaps.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operators and conditions</td>
+<td><code>&lt;</code> → <code>&gt;=</code>, <code>&gt;</code> → <code>&lt;=</code>, <code>+x</code> → <code>-x</code>, <code>~~~x</code> → <code>x</code>; an <code>if</code>, <code>elif</code> or <code>while</code> condition → <code>true</code>, <code>false</code> or negated</td>
+</tr>
+<tr>
+<td>Statements and blocks</td>
+<td>removes <code>x &lt;- y</code>, calls that return unit, <code>do!</code>, <code>yield</code>, <code>raise</code> and <code>failwith</code>, and whole bodies</td>
+</tr>
+<tr>
+<td>Collections and LINQ</td>
+<td><code>List.head</code> ↔ <code>List.last</code>, <code>Seq.exists</code> ↔ <code>Seq.forall</code>, <code>Array.sortBy</code> ↔ <code>Array.sortByDescending</code>, <code>List.sum</code> → <code>List.max</code>, <code>xs.First()</code> ↔ <code>xs.Last()</code>, <code>[ a; b ]</code> → <code>[]</code>, <code>[]</code> → a list with one default element</td>
+</tr>
+<tr>
+<td>Literals, strings, math, regex</td>
+<td><code>true</code> ↔ <code>false</code>, <code>&quot;text&quot;</code> → <code>&quot;&quot;</code>, <code>&quot;&quot;</code> → <code>&quot;mutate.net&quot;</code>, numbers → <code>0</code>, <code>0</code> → <code>1</code>, <code>ToUpper</code> ↔ <code>ToLower</code>, <code>floor</code> ↔ <code>ceil</code>, <code>Regex</code> patterns</td>
+</tr>
+<tr>
+<td>Options and async</td>
+<td><code>defaultArg a b</code> → <code>a</code> or <code>b</code>; <code>ConfigureAwait(false)</code> and <code>(true)</code>; <code>Task.WhenAll</code> ↔ <code>Task.WhenAny</code>, <code>Parallel.ForEach</code> over the first item only (<a href="parallel-tasks.html">how to kill them</a>)</td>
+</tr>
+<tr>
+<td>Stores</td>
+<td>Fluxor and Elmish: <code>{ model with A = 1 }, Cmd.ofMsg m</code> → <code>model, Cmd.ofMsg m</code> and <code>{ model with A = 1 }, Cmd.none</code> (<a href="stores.html#f-fluxor-and-elmish">all of them</a>)</td>
+</tr>
+<tr>
+<td>Streams</td>
+<td>System.Reactive and FSharp.Control.Reactive: <code>Observable.merge a b</code> → <code>Observable.concat a b</code>, remove <code>Observable.distinctUntilChanged</code> (<a href="reactive.html#c-and-f">all of them</a>)</td>
+</tr>
+<tr>
+<td><code>strong</code> profile</td>
+<td>match arms removed, <code>{ x with A = 1 }</code> → <code>x</code>, returned values → a default, dates, cultures, optional arguments, exception types</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="javascript-and-typescript">JavaScript and TypeScript<a class="anchor" href="#javascript-and-typescript" aria-label="Link to this section">#</a></h2>
+<p>The JavaScript/TypeScript set (<code>dotnet mutate list-mutators --language javascript</code>) covers most of what StrykerJS mutates.
+Not covered yet are <code>&gt;&gt;&gt;</code>, assignments such as <code>&amp;=</code> and <code>&lt;&lt;=</code>, <code>charAt</code>, <code>Date</code> setters and emptied <code>case</code> clauses.
+The Babel and the Rust engine find the same mutants:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Operators</td>
+<td><code>&lt;</code> → <code>&gt;=</code>, <code>&gt;</code> → <code>&lt;=</code>, <code>===</code> ↔ <code>!==</code>, assignment swaps as in C#, and <code>??</code> → <code>&amp;&amp;</code></td>
+</tr>
+<tr>
+<td>Conditions</td>
+<td>the condition of <code>if</code>, <code>while</code>, <code>do</code>, <code>for</code> and <code>?:</code>, and any comparison or <code>&amp;&amp;</code>/<code>\|\|</code> → <code>true</code>, <code>false</code></td>
+</tr>
+<tr>
+<td>Unary</td>
+<td><code>++</code> ↔ <code>--</code>, <code>+x</code> → <code>-x</code>, <code>~x</code> → <code>x</code></td>
+</tr>
+<tr>
+<td>Literals</td>
+<td><code>true</code> ↔ <code>false</code>, <code>&quot;text&quot;</code> → <code>&quot;&quot;</code>, <code>&quot;&quot;</code> → <code>&quot;mutate.net&quot;</code>, <code>`text`</code> → <code>``</code>, <code>[a]</code> → <code>[]</code>, <code>[]</code> → <code>[&quot;mutate.net&quot;]</code>, <code>{ a: 1 }</code> → <code>{}</code></td>
+</tr>
+<tr>
+<td>Calls</td>
+<td><code>some</code> ↔ <code>every</code>, <code>startsWith</code> ↔ <code>endsWith</code>, <code>min</code> ↔ <code>max</code>, ...; <code>xs.filter(f)</code>, <code>xs.sort()</code>, <code>s.trim()</code>, <code>xs.slice(1)</code> → the receiver; <code>a?.b</code> → <code>a.b</code></td>
+</tr>
+<tr>
+<td>Functions</td>
+<td><code>() =&gt; x</code> → <code>() =&gt; undefined</code></td>
+</tr>
+<tr>
+<td>Stores</td>
+<td>Redux, Redux Toolkit, <code>useReducer</code>, NgRx and redux-saga: <code>{ ...state, a: 1 }</code> → <code>state</code>, <code>{ a: 1 }</code> or a change of the old state; remove a case, a slice or an effect; a selector without memoization (<a href="stores.html#javascript-and-typescript">all of them</a>)</td>
+</tr>
+<tr>
+<td>Streams</td>
+<td>RxJS: <code>switchMap(f)</code> → <code>mergeMap(f)</code>, <code>debounceTime(t)</code> → <code>throttleTime(t)</code>, remove <code>catchError(f)</code>, <code>takeUntil(x)</code> or <code>takeUntilDestroyed()</code>, a subscriber without <code>error</code> (<a href="reactive.html#javascript-and-typescript">all of them</a>)</td>
+</tr>
+<tr>
+<td>Statements and blocks</td>
+<td>remove a call, assignment, increment, <code>return;</code>, <code>throw</code>, <code>break</code> or <code>continue</code>; empty a function, <code>if</code>, <code>else</code>, loop or <code>try</code> body</td>
+</tr>
+<tr>
+<td>Regex</td>
+<td>in <code>/ab+c/g</code> literals and string patterns of <code>new RegExp(&quot;...&quot;)</code> / <code>RegExp(&quot;...&quot;)</code>, the 14 <code>regex.*</code> mutators of the C# set: remove an anchor (<code>^</code>, <code>$</code>, <code>\b</code>), remove a quantifier or make it lazy or change its bounds (<code>a+</code> → <code>a</code>, <code>a+?</code>, <code>a{2,}</code>), negate a class, remove a member or widen it (<code>[a-z]</code> → <code>[^a-z]</code>, <code>[b-z]</code>, <code>[\w\W]</code>), <code>\d</code> ↔ <code>\D</code>, <code>\d</code> → <code>d</code> or <code>[\d\D]</code>, <code>\p{L}</code> ↔ <code>\P{L}</code>, <code>(a)</code> → <code>(?:a)</code>, <code>(?=a)</code> ↔ <code>(?!a)</code>; flags stay, and a result that is not a valid regex is dropped</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="rust">Rust<a class="anchor" href="#rust" aria-label="Link to this section">#</a></h2>
+<p>The Rust set (<code>dotnet mutate list-mutators --language rust</code>) covers most of what cargo-mutants mutates, plus <code>&lt;=</code> → <code>&lt;</code>, <code>&gt;=</code> → <code>&gt;</code>,
+<code>true</code> ↔ <code>false</code>, stores and streams. cargo-mutants also changes <code>const fn</code>, functions that return a generic type, a mutable
+reference or an <code>impl Iterator</code>, and struct fields next to <code>..Default::default()</code>, and it has more values for tuples, arrays and maps:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Function bodies</td>
+<td>replaced by a value of the return type: <code>0</code>, <code>1</code>, <code>-1</code>, <code>true</code>, <code>false</code>, <code>String::new()</code>, <code>&quot;xyzzy&quot;.into()</code>, <code>None</code>, <code>Some(..)</code>, <code>vec![]</code>, <code>Ok(..)</code>, <code>Default::default()</code>, <code>()</code></td>
+</tr>
+<tr>
+<td>Operators</td>
+<td><code>+</code> → <code>*</code>; <code>-</code> → <code>/</code>; <code>*</code> → <code>+</code>; <code>/</code> → <code>%</code>; <code>%</code> → <code>+</code>; <code>&lt;</code> → <code>&gt;</code>, <code>==</code>; <code>&gt;</code> → <code>&lt;</code>, <code>==</code>; the same and the common changes for <code>+=</code> and the other compound assignments</td>
+</tr>
+<tr>
+<td>Boolean</td>
+<td><code>true</code> ↔ <code>false</code></td>
+</tr>
+<tr>
+<td>Match</td>
+<td>remove an arm when a <code>_</code> arm follows; a guard → <code>true</code>, <code>false</code></td>
+</tr>
+<tr>
+<td>Stores</td>
+<td>a Yew or Yewdux reducer returns the state it was given (<a href="stores.html#rust-yew-and-yewdux">more</a>)</td>
+</tr>
+<tr>
+<td>Streams</td>
+<td>rxrust, futures and tokio-stream: <code>take(n)</code> → <code>take(usize::MAX)</code>, <code>filter(p)</code> lets everything through (<a href="reactive.html#rust">more</a>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Tests, <code>#[cfg(test)]</code> code, <code>const</code> and <code>static</code> items, <code>const fn</code>, macro bodies and <code>#[mutants::skip]</code> items are left alone.
+Doc tests are not run, so code that only they reach counts as not covered. <code>#![no_std]</code> crates are not supported yet.
+A mutant that does not compile (a <code>-</code> on a <code>String</code>, a <code>Default::default()</code> for a type without <code>Default</code>) is found
+from the compiler's error spans, left out as a compile error, and the build runs again.</p>
+<h2 id="go">Go<a class="anchor" href="#go" aria-label="Link to this section">#</a></h2>
+<p>The Go set (<code>dotnet mutate list-mutators --language go</code>) covers what Gremlins mutates, but for its opt-in <code>continue</code> → <code>break</code>, checked against the types
+from go/types so that nearly every mutant compiles (<code>+</code> → <code>-</code> is not tried on strings). The few that do not are left out as compile errors:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Relational and bitwise</td>
+<td><code>&lt;</code> → <code>&gt;=</code>, <code>&gt;</code> → <code>&lt;=</code>, <code>&amp;^</code> → <code>&amp;</code></td>
+</tr>
+<tr>
+<td>Statements</td>
+<td><code>x++</code> ↔ <code>x--</code>, <code>+=</code> ↔ <code>-=</code> and the other compound assignments, <code>x += y</code> → <code>x = y</code>, <code>break</code> → <code>continue</code> in a loop</td>
+</tr>
+<tr>
+<td>Bubble Tea</td>
+<td>a message is ignored, a returned <code>tea.Cmd</code> → <code>nil</code> (<a href="stores.html#go-bubble-tea">more</a>)</td>
+</tr>
+<tr>
+<td>Streams</td>
+<td>RxGo and samber/ro: <code>Merge(a, b)</code> ↔ <code>Concat(a, b)</code>, <code>Take(n)</code> ↔ <code>Skip(n)</code>, remove <code>Filter(p)</code> or <code>Retry(n)</code> (<a href="reactive.html#go">more</a>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Tests, generated files and <code>const</code> declarations are left alone. Packages that use cgo are not supported yet: the run stops, unless
+<code>--mutate</code> leaves their files out. A <code>go.work</code> file is ignored.</p>
+<h2 id="python">Python<a class="anchor" href="#python" aria-label="Link to this section">#</a></h2>
+<p>The Python set (<code>dotnet mutate list-mutators --language python</code>) covers every kind of mutant mutmut makes, plus the
+boundary negations and <code>break</code> → <code>continue</code>:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arithmetic</td>
+<td><code>//</code> → <code>/</code>, <code>**</code> → <code>*</code></td>
+</tr>
+<tr>
+<td>Comparison</td>
+<td><code>&lt;</code> → <code>&gt;=</code>, <code>&gt;</code> → <code>&lt;=</code>, <code>is</code> ↔ <code>is not</code>, <code>in</code> ↔ <code>not in</code></td>
+</tr>
+<tr>
+<td>Unary and conditional</td>
+<td><code>~x</code> → <code>x</code>, <code>+x</code> → <code>-x</code>, a conditional expression forced down each branch</td>
+</tr>
+<tr>
+<td>Literals</td>
+<td>numbers + 1, strings to <code>&quot;XX…XX&quot;</code>, lower and upper case, <code>True</code> ↔ <code>False</code>, also in <code>case</code> patterns</td>
+</tr>
+<tr>
+<td>Calls</td>
+<td>each argument to <code>None</code> and removed, <code>dict(a=…)</code> keywords renamed, <code>.lower()</code> ↔ <code>.upper()</code> and the other mirrored string methods, <code>deepcopy</code> → <code>copy</code></td>
+</tr>
+<tr>
+<td>Statements</td>
+<td><code>a = b</code> → <code>a = None</code>, <code>+=</code> ↔ <code>-=</code> and the other augmented assignments, <code>a += b</code> → <code>a = b</code>, <code>break</code> → <code>return</code> and <code>continue</code>, <code>continue</code> → <code>break</code>, a <code>case</code> removed, <code>lambda: x</code> → <code>lambda: None</code></td>
+</tr>
+<tr>
+<td>Streams</td>
+<td>RxPY: <code>flat_map_latest(f)</code> → <code>flat_map(f)</code>, <code>debounce(t)</code> → <code>throttle_first(t)</code>, remove <code>catch(f)</code> or <code>retry(n)</code> (<a href="reactive.html#python">more</a>)</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="java-c-c-and-php">Java, C, C++ and PHP<a class="anchor" href="#java-c-c-and-php" aria-label="Link to this section">#</a></h2>
+<p>Experimental. The four share one engine and one core set (<code>dotnet mutate list-mutators --language java</code>, <code>cpp</code> or <code>php</code>):</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Examples</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Relational and conditions</td>
+<td><code>&lt;</code> → <code>&gt;=</code>, <code>&gt;</code> → <code>&lt;=</code>; a condition without an operator of its own is negated</td>
+</tr>
+<tr>
+<td>Assignment and update</td>
+<td><code>+=</code> ↔ <code>-=</code> and the other compound assignments, <code>x += y</code> → <code>x = y</code>, <code>x++</code> ↔ <code>x--</code></td>
+</tr>
+<tr>
+<td>Return values</td>
+<td><code>0</code>, <code>true</code>, <code>false</code>, <code>null</code>, an empty string or collection, by the declared type</td>
+</tr>
+<tr>
+<td>Statements</td>
+<td>remove a call; <code>break</code> ↔ <code>continue</code> in a loop</td>
+</tr>
+<tr>
+<td>Literals and calls</td>
+<td><code>true</code> ↔ <code>false</code>, <code>max</code> ↔ <code>min</code></td>
+</tr>
+<tr>
+<td>Java</td>
+<td><code>&gt;&gt;&gt;</code> → <code>&lt;&lt;</code>; <code>BigDecimal</code> and <code>BigInteger</code>: <code>a.add(b)</code> ↔ <code>a.subtract(b)</code>, <code>a.multiply(b)</code> ↔ <code>a.divide(b)</code></td>
+</tr>
+<tr>
+<td>Streams (Java, PHP)</td>
+<td>RxJava, Reactor and RxPHP: <code>switchMap(f)</code> → <code>flatMap(f)</code>, <code>merge</code> ↔ <code>concat</code>, remove <code>onErrorReturn(f)</code> or <code>retry(n)</code> (<a href="reactive.html#java">more</a>)</td>
+</tr>
+<tr>
+<td>PHP</td>
+<td><code>===</code> ↔ <code>!==</code>, <code>a ?? b</code> → <code>a</code> or <code>b</code>, <code>a . b</code> → <code>a</code> or <code>b</code>, <code>(int) x</code> → <code>x</code>, <code>trim(x)</code> → <code>x</code>, <code>foreach</code> over nothing, <code>n</code> → <code>n + 1</code>, <code>**</code> → <code>*</code>, remove a <code>throw</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>For Java, <code>--bytecode generated</code> (<code>&quot;bytecodeMutation&quot;: &quot;generated&quot;</code>) also mutates what is not in <code>.java</code> files, in the compiled classes: the code of
+Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. <code>--bytecode all</code> mutates every class there instead of in source. It is
+<code>off</code> by default. See <a href="java.html#mutating-the-compiled-classes">docs/java.md</a>.</p>
+<h2 id="assembly">Assembly<a class="anchor" href="#assembly" aria-label="Link to this section">#</a></h2>
+<p>Experimental. 26 mutators for x64 (GNU assembler and NASM) and Arm64 (GNU assembler), such as <code>add</code> ↔ <code>sub</code>, <code>jl</code> → <code>jge</code> and <code>jle</code>,
+<code>shl</code> ↔ <code>shr</code>, a number + 1, and a store or a call removed. See <a href="assembly.html#mutators">docs/assembly.md</a>.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/README.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="samples.html"><span>Previous</span>The samples</a><a rel="next" href="mutators.html"><span>Next</span>Every mutator</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#common-mutators">Common Mutators</a></li>
+<li class="level-2"><a href="#c">C#</a></li>
+<li class="level-3"><a href="#stronger-mutator-profile-c-and-f">Stronger mutator profile (C# and F#)</a></li>
+<li class="level-3"><a href="#fscheck-and-cscheck-tests-c">FsCheck and CsCheck tests (C#)</a></li>
+<li class="level-3"><a href="#playwright-tests-c">Playwright tests (C#)</a></li>
+<li class="level-3"><a href="#il-mutation-generated-code">IL mutation: generated code</a></li>
+<li class="level-3"><a href="#configureawait">ConfigureAwait</a></li>
+<li class="level-3"><a href="#equivalent-mutants">Equivalent mutants</a></li>
+<li class="level-2"><a href="#f">F#</a></li>
+<li class="level-2"><a href="#javascript-and-typescript">JavaScript and TypeScript</a></li>
+<li class="level-2"><a href="#rust">Rust</a></li>
+<li class="level-2"><a href="#go">Go</a></li>
+<li class="level-2"><a href="#python">Python</a></li>
+<li class="level-2"><a href="#java-c-c-and-php">Java, C, C++ and PHP</a></li>
+<li class="level-2"><a href="#assembly">Assembly</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

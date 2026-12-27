@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Playwright tests (C#) · mutate.net</title>
+<meta name="description" content="A Playwright for .NET test drives your app in a real browser. mutate.net (new in preview8) does two things for such tests, with nothing to configure:">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/playwright.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Playwright tests (C#) · mutate.net">
+<meta property="og:description" content="A Playwright for .NET test drives your app in a real browser. mutate.net (new in preview8) does two things for such tests, with nothing to configure:">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/playwright.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details open><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html" aria-current="page">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="playwright-tests-c">Playwright tests (C#)</h1>
+<p>A <a href="https://playwright.dev/dotnet/">Playwright for .NET</a> test drives your app in a real browser. mutate.net (new in preview8)
+does two things for such tests, with nothing to configure:</p>
+<div class="code"><pre tabindex="0"><code>Playwright tests found: added the playwright.* mutators for page, server (--exclude-mutator playwright.* turns them off).
+Bank.PlaywrightTests: Playwright waits 5 s by default (--playwright-timeout-ms)</code></pre></div>
+<ul>
+<li>It adds mutants that only a browser or an HTTP client notices: a button that is there but cannot be seen or clicked, a
+link that leads nowhere, an error page that answers 200.</li>
+<li>It shortens the time Playwright waits for something that a mutant took away.</li>
+</ul>
+<p>The samples have such tests: <code>Calculator.PlaywrightTests</code> for <code>Calculator.Web</code>, and <code>Bank.PlaywrightTests</code> for the Blazor
+module of the bank. See <a href="#try-it">Try it</a>.</p>
+<h2 id="mutators">Mutators<a class="anchor" href="#mutators" aria-label="Link to this section">#</a></h2>
+<p>There are 15 <code>playwright.*</code> mutators. The first nine change the app under test. They turn on when a test project's sources
+or project file name <code>Microsoft.Playwright</code>; no profile or mutation level turns them on.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+<th>A survivor means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>playwright.page.hide-element</code></td>
+<td>the element gets <code>style=&quot;display:none!important&quot;</code></td>
+<td>no test needs to see it</td>
+</tr>
+<tr>
+<td><code>playwright.page.disable-control</code></td>
+<td>a button, input, select or textarea gets <code>disabled</code></td>
+<td>no test clicks or fills it</td>
+</tr>
+<tr>
+<td><code>playwright.page.lose-role</code></td>
+<td><code>&lt;button&gt;</code> → <code>&lt;span&gt;</code>, <code>&lt;h1&gt;</code> to <code>&lt;h6&gt;</code> → <code>&lt;div&gt;</code></td>
+<td>no test finds it by role, as a screen reader does</td>
+</tr>
+<tr>
+<td><code>playwright.page.change-label</code></td>
+<td><code>aria-label</code>, <code>aria-labelledby</code>, <code>role</code>, <code>data-testid</code>, <code>placeholder</code>, <code>alt</code>, <code>title</code> or <code>for</code> → <code>&quot;mutated&quot;</code></td>
+<td>no test finds the element by that name</td>
+</tr>
+<tr>
+<td><code>playwright.page.break-link</code></td>
+<td><code>&lt;a href=&quot;/functions&quot;&gt;</code> → <code>&lt;a href=&quot;javascript:void(0)&quot;&gt;</code></td>
+<td>no test follows the link</td>
+</tr>
+<tr>
+<td><code>playwright.server.fail-response</code></td>
+<td><code>Results.Ok(x)</code>, <code>Json(x)</code>, <code>View()</code>, <code>Page()</code>, ... → status 500</td>
+<td>no test looks at the answer</td>
+</tr>
+<tr>
+<td><code>playwright.server.hide-error</code></td>
+<td><code>Results.NotFound()</code>, <code>BadRequest()</code>, <code>Forbid()</code>, ... → an empty 200</td>
+<td>no test provokes the error</td>
+</tr>
+<tr>
+<td><code>playwright.server.redirect-home</code></td>
+<td><code>NavigateTo(target)</code>, <code>Redirect(target)</code>, <code>LocalRedirect(target)</code> → <code>&quot;/&quot;</code></td>
+<td>no test looks where it ends up</td>
+</tr>
+<tr>
+<td><code>playwright.server.allow-anonymous</code></td>
+<td><code>endpoint.RequireAuthorization()</code> → <code>endpoint</code></td>
+<td>no test tries it without signing in</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The page mutators work on <code>.razor</code> files, next to the <code>blazor.*</code> ones (<a href="blazor.html">blazor.md</a>). Those remove things, which
+a bUnit test notices as well; these leave the element in the page.</p>
+<p>The other six change code that uses Playwright itself, such as a library of page objects that has tests of its own. They are
+in the default profile and do nothing in code without Playwright:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Change</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>playwright.api.negate-assertion</code></td>
+<td><code>Expect(x).ToBeVisibleAsync()</code> ↔ <code>Expect(x).Not.ToBeVisibleAsync()</code></td>
+</tr>
+<tr>
+<td><code>playwright.api.skip-action</code></td>
+<td>an action that is returned or passed on is not done: <code>button.ClickAsync()</code> → <code>Task.CompletedTask</code></td>
+</tr>
+<tr>
+<td><code>playwright.api.opposite-action</code></td>
+<td><code>CheckAsync()</code> ↔ <code>UncheckAsync()</code></td>
+</tr>
+<tr>
+<td><code>playwright.api.opposite-state</code></td>
+<td><code>IsVisibleAsync()</code> ↔ <code>IsHiddenAsync()</code>, <code>IsEnabledAsync()</code> ↔ <code>IsDisabledAsync()</code></td>
+</tr>
+<tr>
+<td><code>playwright.api.other-element</code></td>
+<td><code>locator.First</code> ↔ <code>locator.Last</code></td>
+</tr>
+<tr>
+<td><code>playwright.api.drop-filter</code></td>
+<td><code>locator.Filter(...)</code>, <code>locator.And(x)</code>, <code>locator.Or(x)</code> → <code>locator</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code>--exclude-mutator playwright.*</code> turns all of them off, <code>--exclude-mutator playwright.page.*</code> one set.
+<code>--include-mutator playwright.*</code> turns them on for a project whose tests are not recognized.</p>
+<h2 id="waiting-for-the-browser">Waiting for the browser<a class="anchor" href="#waiting-for-the-browser" aria-label="Link to this section">#</a></h2>
+<p>A click on a button that a mutant removed fails only after Playwright has waited for it, 30 seconds by default. That is
+longer than a mutant used to get, so such mutants ended as timeouts, which do not count as killed. mutate.net changes both
+sides:</p>
+<ul>
+<li><strong>Playwright waits 5 s by default</strong>, as long as its own <code>Expect</code>. mutate.net rewrites the copy of
+<code>Microsoft.Playwright.dll</code> in its sandbox; your build output and the NuGet cache are not touched.
+<code>--playwright-timeout-ms &lt;ms&gt;</code> (<code>&quot;playwrightTimeoutMs&quot;</code>) picks another time, and <code>0</code> keeps Playwright's 30 s. A time that
+the tests set themselves (<code>Timeout</code>, <code>SetDefaultTimeout</code>) still applies.</li>
+<li><strong>A mutant gets at least 45 s</strong> plus 1.5 times its tests' time. <code>--timeout-ms</code> sets it.</li>
+</ul>
+<p>If a page of your app needs more than 5 s to answer, raise <code>--playwright-timeout-ms</code>, or the coverage pass fails.</p>
+<p>Both also work for the Playwright tests of an F# project.</p>
+<h2 id="host-the-app-in-the-test-process">Host the app in the test process<a class="anchor" href="#host-the-app-in-the-test-process" aria-label="Link to this section">#</a></h2>
+<p>mutate.net switches mutants on inside the test process, so the app has to run there. Since .NET 10 <code>WebApplicationFactory</code>
+can listen on a real port:</p>
+<div class="code"><pre tabindex="0"><code><span class="word">private</span> <span class="word">readonly</span> WebApplicationFactory&lt;Program&gt; _app = <span class="word">new</span>();
+
+_app.UseKestrel(0);  <span class="comment">// a free port</span>
+_app.StartServer();
+IPage page = <span class="word">await</span> browser.NewPageAsync(<span class="word">new</span>() { BaseURL = _app.ClientOptions.BaseAddress.ToString() });</code></pre></div>
+<p>The free port matters: several test hosts run at once. An app that was started before the run, or is deployed somewhere, has
+no mutants in it, and every mutant would survive or be reported as not covered.</p>
+<h2 id="try-it">Try it<a class="anchor" href="#try-it" aria-label="Link to this section">#</a></h2>
+<p>Install the browser once, from the build output of the test project:</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/csharp
+dotnet build Calculator.PlaywrightTests
+pwsh Calculator.PlaywrightTests/bin/Debug/net10.0/playwright.ps1 install chromium
+dotnet mutate <span class="word">--project</span> Calculator.Web <span class="word">-t</span> Calculator.PlaywrightTests
+
+cd ../../Bank/csharp
+dotnet mutate <span class="word">--project</span> src/Bank.Operations <span class="word">-t</span> tests/Bank.PlaywrightTests</code></pre></div>
+<p>One run of each on 4 logical cores (2026-12-24, Playwright 1.63, Chromium). Other work ran on the machine at the same time, so take the
+verdicts from this table, not a speed; no other tool was measured. No run had a timeout, a hit limit or a compile error:</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Mutated project</th>
+<th style="text-align: right;">Tests</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+<th style="text-align: right;">Not covered</th>
+<th>Of them <code>playwright.*</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Calculator.Web</code></td>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">98</td>
+<td style="text-align: right;">69</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">0</td>
+<td>26 of 46 killed</td>
+</tr>
+<tr>
+<td><code>Bank.Operations</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">239</td>
+<td style="text-align: right;">140</td>
+<td style="text-align: right;">86</td>
+<td style="text-align: right;">13</td>
+<td>29 of 43 killed</td>
+</tr>
+<tr>
+<td><code>Bank.Api</code></td>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">93</td>
+<td style="text-align: right;">33</td>
+<td style="text-align: right;">31</td>
+<td style="text-align: right;">29</td>
+<td>2 of 6 killed</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The tests are few on purpose: the survivors show what such a report tells you. A mutant takes seconds here, not milliseconds.</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>The <code>playwright.page.*</code> mutators are for <code>.razor</code> files. Razor Pages and MVC views (<code>.cshtml</code>) get the <code>razorpages.*</code> mutators
+(<a href="razor-pages.html">razor-pages.md</a>) and the <code>playwright.server.*</code> mutants of their C#.</li>
+<li><code>TypedResults</code> are left alone, because their type is part of the endpoint's signature. So is <code>[Authorize]</code>: an attribute
+cannot be switched at run time.</li>
+<li>Elements with <code>@attributes</code> get no <code>hide-element</code>, <code>disable-control</code> or <code>lose-role</code> mutants.</li>
+<li>Page mutants need a server that renders the component: Blazor Server and static rendering. Code that runs as WebAssembly in the
+browser is outside the test process.</li>
+<li>Checked with Playwright 1.63 and Chromium. If a version of Playwright has other code where the 30 s are, it keeps them, and the
+run says so.</li>
+<li>Tests in a browser are slow. Run <code>--since main</code>, or a browser test project apart from the unit tests.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/playwright.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="razor-pages.html"><span>Previous</span>Razor Pages and MVC views</a><a rel="next" href="property-testing.html"><span>Next</span>FsCheck and CsCheck</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#mutators">Mutators</a></li>
+<li class="level-2"><a href="#waiting-for-the-browser">Waiting for the browser</a></li>
+<li class="level-2"><a href="#host-the-app-in-the-test-process">Host the app in the test process</a></li>
+<li class="level-2"><a href="#try-it">Try it</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

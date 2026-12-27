@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equivalent mutants · mutate.net</title>
+<meta name="description" content="An equivalent mutant changes the code without changing what it does: x * 1 → x / 1 gives x both ways, so no test can kill it. Left in, it costs a test run and …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/equivalent-mutants.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Equivalent mutants · mutate.net">
+<meta property="og:description" content="An equivalent mutant changes the code without changing what it does: x * 1 → x / 1 gives x both ways, so no test can kill it. Left in, it costs a test run and …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/equivalent-mutants.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details open><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html" aria-current="page">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="equivalent-mutant-filters-c">Equivalent-mutant filters (C#)</h1>
+<p>An equivalent mutant changes the code without changing what it does: <code>x * 1</code> → <code>x / 1</code> gives <code>x</code> both ways, so no
+test can kill it. Left in, it costs a test run and shows up as a survivor that lowers the score and that nobody can
+fix. mutate.net's C# engine runs a set of filters over every mutant it makes in source code (not the <code>il.*</code> and
+<code>arch.*</code> ones), after the placement guards and the type check, and drops the ones a filter proves
+equivalent: they are not placed, not tested and not in the score, only counted.</p>
+<h2 id="the-filters">The filters<a class="anchor" href="#the-filters" aria-label="Link to this section">#</a></h2>
+<p><code>dotnet mutate list-mutators</code> lists them after the mutators.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Id</th>
+<th>Drops</th>
+<th>Why it is sound</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>equivalent.arithmetic-identity</code></td>
+<td><code>x * 1</code> ↔ <code>x / 1</code> on integers, <code>float</code> and <code>double</code>; <code>x + 0</code> ↔ <code>x - 0</code> on integers</td>
+<td>Both are exactly <code>x</code>: no overflow, no exception, no rounding. The constant must be on the right (<code>1 * x</code> → <code>1 / x</code> is a real change).</td>
+</tr>
+<tr>
+<td><code>equivalent.shift-by-zero</code></td>
+<td><code>&lt;&lt;</code>, <code>&gt;&gt;</code>, <code>&gt;&gt;&gt;</code> swapped when the count is a constant the width masks to 0 (<code>x &lt;&lt; 0</code>, <code>i &gt;&gt; 32</code> on an <code>int</code>)</td>
+<td>Every direction shifts by 0.</td>
+</tr>
+<tr>
+<td><code>equivalent.unreachable-boundary</code></td>
+<td><code>&lt;</code> ↔ <code>&lt;=</code>, <code>&gt;</code> ↔ <code>&gt;=</code> against an integer constant the other operand's integer type cannot hold (<code>b &lt; 300</code> on a <code>byte</code>, <code>u &lt;= -1</code> on a <code>uint</code>)</td>
+<td>The two differ only when both sides are equal, which cannot happen.</td>
+</tr>
+<tr>
+<td><code>equivalent.coalesce-null</code></td>
+<td><code>a ?? null</code> → <code>a</code>, and → <code>null ?? a</code></td>
+<td>All three are <code>a</code>.</td>
+</tr>
+<tr>
+<td><code>equivalent.case-swap-no-letters</code></td>
+<td><code>ToUpper</code> ↔ <code>ToLower</code> (and the <code>Invariant</code> pair) on a constant string of ASCII characters with no letters</td>
+<td>No culture changes the case of ASCII digits, punctuation or spaces. Non-ASCII text is kept: some symbols (Ⓐ) have case.</td>
+</tr>
+<tr>
+<td><code>equivalent.trim-constant</code></td>
+<td><code>Trim()</code> → <code>&quot;&quot;</code> and <code>TrimStart()</code> ↔ <code>TrimEnd()</code> on a constant string, when both give the same text</td>
+<td>Computed at mutation time.</td>
+</tr>
+<tr>
+<td><code>equivalent.single-element-linq</code></td>
+<td><code>First</code> ↔ <code>Last</code>, <code>FirstOrDefault</code> ↔ <code>LastOrDefault</code>, <code>Min</code> ↔ <code>Max</code>, <code>MinBy</code> ↔ <code>MaxBy</code>, <code>OrderBy</code> ↔ <code>OrderByDescending</code>, <code>Order</code> ↔ <code>OrderDescending</code> on an array written with one element (<code>new[] { x }</code>)</td>
+<td>One element: both pick it, and run the same delegates on it.</td>
+</tr>
+<tr>
+<td><code>equivalent.order-then-count</code></td>
+<td><code>OrderBy</code> ↔ <code>OrderByDescending</code> (<code>Order</code> ↔ <code>OrderDescending</code>) directly followed by <code>Count()</code>, <code>LongCount()</code> or <code>Any()</code>, with no comparer and a built-in key type</td>
+<td>The count does not depend on order; the key selector runs on the same elements in source order; comparing numbers, strings, enums or <code>DateTime</code> with the default comparer has no side effects.</td>
+</tr>
+<tr>
+<td><code>equivalent.round-integer</code></td>
+<td><code>Math.Floor</code> ↔ <code>Math.Ceiling</code> (and <code>MathF</code>) of a value that holds an integer: an integer expression, cast or converted to <code>double</code>, <code>float</code> or <code>decimal</code></td>
+<td>Floor and ceiling of an integer are the integer.</td>
+</tr>
+<tr>
+<td><code>equivalent.redundant-jump</code></td>
+<td>removing <code>return;</code> or <code>yield break;</code> when the body ends right after it, or <code>continue;</code> when the loop body does, through blocks and <code>if</code>/<code>else</code> branches only (<code>if (x) { a(); continue; }</code> as the loop body's last statement)</td>
+<td>Control reaches the same point either way. A <code>try</code>, <code>using</code>, <code>lock</code> or <code>switch</code> on the way keeps the mutant.</td>
+</tr>
+<tr>
+<td><code>equivalent.constant-value</code></td>
+<td>any mutant whose original is a constant and whose replacement, bound where the original stands, is a constant of the same type and the same value (<code>-0</code> → <code>0</code>, <code>1 &lt; 2</code> → <code>1 &lt;= 2</code>, a constant <code>true</code> condition → <code>true</code>)</td>
+<td>The semantic model's constant folding: the value is the same bit for bit (<code>-0.0</code> and <code>0.0</code> differ, so do <code>1.0m</code> and <code>1.00m</code>).</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Precision matters more than coverage: a filter that drops a mutant a test could kill would hide a gap in the tests, so
+each rule only fires when the original and the mutant compute the same value, with the same side effects and the
+same exceptions, for every input. Cases that look equivalent but are not are kept on purpose:</p>
+<ul>
+<li><code>x + 0</code> ↔ <code>x - 0</code> on <code>float</code> and <code>double</code>: <code>-0.0 + 0</code> is <code>+0.0</code> but <code>-0.0 - 0</code> is <code>-0.0</code>, and <code>ToString</code> shows <code>-0</code>.</li>
+<li>Anything on <code>decimal</code>: <code>1.50m / 1</code> is <code>1.5m</code>, which prints differently.</li>
+<li><code>x * -1</code> ↔ <code>x / -1</code> on integers: <code>int.MinValue / -1</code> throws.</li>
+<li><code>x * 0</code>, <code>0 * x</code>, <code>0 / x</code>: division by zero throws where multiplication does not.</li>
+<li>User-defined operators, whose meaning is unknown.</li>
+<li><code>!!b</code> and <code>-(-x)</code>: the mutators remove one operator, which does change the value.</li>
+<li><code>OrderBy(...).Sum()</code>: integer sums are checked, so the order decides whether one overflows, and floating-point sums
+round differently.</li>
+<li><code>Count(predicate)</code> after an ordering: the predicate runs in a different order, which a side effect or an exception
+can show.</li>
+<li><code>string.Empty</code> ↔ <code>&quot;&quot;</code>: no mutator makes that change, so there is nothing to filter.</li>
+</ul>
+<h2 id="options">Options<a class="anchor" href="#options" aria-label="Link to this section">#</a></h2>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Command line</th>
+<th>mutate.json</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--keep-equivalent</code></td>
+<td><code>&quot;keepEquivalent&quot;: true</code></td>
+<td>Turn every filter off: equivalent mutants are placed and tested as before.</td>
+</tr>
+<tr>
+<td><code>--disable-equivalent-filter &lt;id&gt;</code> (repeatable)</td>
+<td><code>&quot;disableEquivalentFilters&quot;: [&quot;equivalent.order-then-count&quot;]</code></td>
+<td>Turn one filter off; <code>equivalent.*</code> turns them all off.</td>
+</tr>
+<tr>
+<td><code>--verbose</code></td>
+<td></td>
+<td>Print each filtered mutant: file, line, original → replacement, mutator and filter.</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="reports">Reports<a class="anchor" href="#reports" aria-label="Link to this section">#</a></h2>
+<p>The console summary prints <code>N equivalent mutants filtered (by filter); --keep-equivalent keeps them</code> when there are
+any. <code>mutate-report.json</code> has <code>equivalentFiltered</code> (the count over every project, 0 when none) and, per project,
+<code>equivalentMutants</code>: each with <code>filePath</code>, <code>line</code>, <code>mutatorId</code>, <code>filterId</code>, <code>originalText</code> and <code>replacementText</code>. Filtered
+mutants have no id and no status, so the score, the HTML and Markdown reports and the Stryker-schema report do not
+show them; their keys are not part of the result cache, so turning the filters on or off keeps every other mutant's
+cached verdict.</p>
+<h2 id="measured">Measured<a class="anchor" href="#measured" aria-label="Link to this section">#</a></h2>
+<p><code>--no-test</code> runs on this repository (mutate.net 1.0.0-preview6 development build, 4-core Linux container):</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th>Mutants</th>
+<th>Filtered</th>
+<th>Generate phase, filters on / off</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>src/Mutate.Core</td>
+<td>1,787</td>
+<td>0</td>
+<td>1.11 s / 1.17 s</td>
+</tr>
+<tr>
+<td>src/Mutate.CSharp</td>
+<td>4,365</td>
+<td>0</td>
+<td>1.63 s / 1.79 s</td>
+</tr>
+<tr>
+<td>src/Mutate.Cli</td>
+<td>3,010</td>
+<td>0</td>
+<td>1.62 s / 1.41 s</td>
+</tr>
+<tr>
+<td>tests/fixtures/Calculator</td>
+<td>41</td>
+<td>0</td>
+<td>0.88 s / 0.97 s</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>None of these projects holds a provably equivalent mutant, so nothing is filtered and no test time is saved; the
+filters' cost is within the run-to-run noise of the generate phase. The candidates closest to equivalent in
+Mutate.Core (<code>count &gt; 0</code> → <code>count &gt;= 0</code> on a count that is never negative, <code>continue;</code> statements that skip code that
+follows) depend on facts the filters cannot prove from the code alone, and are kept. The filters pay off on code with
+literal identities, out-of-range comparisons, constant conditions or one-element collections, which generated and
+test-helper code tends to have more of.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/equivalent-mutants.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="static-mutants.html"><span>Previous</span>Static mutants</a><a rel="next" href="loop-detection.html"><span>Next</span>Hit limit and timeout</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#the-filters">The filters</a></li>
+<li class="level-2"><a href="#options">Options</a></li>
+<li class="level-2"><a href="#reports">Reports</a></li>
+<li class="level-2"><a href="#measured">Measured</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

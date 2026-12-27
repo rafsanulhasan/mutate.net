@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TypeScript checker · mutate.net</title>
+<meta name="description" content="A mutant that does not type-check would never reach production: tsc would refuse it. Without a checker mutate.net tests it anyway. Vitest and esbuild strip …">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/typescript-checker.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TypeScript checker · mutate.net">
+<meta property="og:description" content="A mutant that does not type-check would never reach production: tsc would refuse it. Without a checker mutate.net tests it anyway. Vitest and esbuild strip …">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/typescript-checker.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details open><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html" aria-current="page">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="typescript-checker">TypeScript checker</h1>
+<p>A mutant that does not type-check would never reach production: <code>tsc</code> would refuse it. Without a checker
+mutate.net tests it anyway. Vitest and esbuild strip types, so such a mutant usually runs and is killed (or survives,
+or has no coverage). The same happens with ts-jest, because mutate.net turns its type check off during a run. Either way
+the score counts a mutant that is not a real one. The TypeScript checker, after StrykerJS's
+<code>@stryker-mutator/typescript-checker</code>, type-checks every mutant first and reports the ones that do not compile as
+<code>CompileError</code>: they are not tested and are left out of the score, as C#, Rust and Go compile errors already are.</p>
+<h2 id="turning-it-on">Turning it on<a class="anchor" href="#turning-it-on" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>dotnet mutate run <span class="word">-p</span> web/payments/package.json <span class="word">--ts-checker</span>
+dotnet mutate run <span class="word">-p</span> web/payments/package.json <span class="word">--checker</span> typescript     <span class="comment"># the same</span></code></pre></div>
+<p>or in <code>mutate.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>{ <span class="text">&quot;checker&quot;</span>: <span class="text">&quot;typescript&quot;</span> }</code></pre></div>
+<p><code>--checker none</code> turns off a checker that mutate.json turns on. It is opt-in, and needs:</p>
+<ul>
+<li>a <code>tsconfig.json</code> in the project folder (next to package.json). Its compiler options, files and <code>include</code> are
+used as they are; <code>noEmit</code> is forced on. A mutated file that the tsconfig leaves out is added with the same options.</li>
+<li>the project's own <code>typescript</code> package, in <code>node_modules</code> of the project folder or a folder above it. A global
+install is not used, so the check matches the project's TypeScript version. Without it the run stops with
+<code>'typescript' is not installed in &lt;folder&gt;</code>.</li>
+</ul>
+<p>It works with both engines that find mutants (Rust and Babel) and with every test runner: the checker runs in the
+mutate-js engine (<code>js/src/ts-checker.mjs</code>) right after the mutants are found, over their text changes, and is
+independent of the instrumented code. Mutants in <code>.js</code> files are not checked.</p>
+<h2 id="what-a-run-shows">What a run shows<a class="anchor" href="#what-a-run-shows" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>TypeScript checker (typescript 5.9.3): 7 of 46 mutants do not compile and are not tested; 16 checks in 1 files, 1202 ms
+...
+Timings:
+  analyze           209 ms   cpu       33 ms   alloc      0.2 MB
+  typecheck        1202 ms
+...
+Mutants   37: Killed 62.2% (23) &#183; Survived 16.2% (6) &#183; No coverage 21.6% (8)
+Not counted as mutants: Timeout 0 &#183; Hit limit 2 &#183; Compile error 7</code></pre></div>
+<p>Each rejected mutant's reason in the reports is the first new error, such as
+<code>TS2355: A function whose declared type is neither 'undefined', 'void', nor 'any' must return a value.</code></p>
+<h2 id="how-it-works">How it works<a class="anchor" href="#how-it-works" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>One long-lived <code>LanguageService</code> holds the project's program, built from the tsconfig. Files that do not change
+keep their parsed and bound source files between checks, so a check re-parses only the mutated file.</li>
+<li>For each file with mutants, the original file is checked once: errors it already has (by code and message) do
+not count against its mutants.</li>
+<li>The file's mutants are put in batches of up to 64 whose spans do not overlap (a removed block and an expression
+inside it are never in one batch). A batch's mutants are applied together to an in-memory copy of the
+original source (a removed block becomes <code>{}</code>, as in the instrumented code) and the file's syntactic and
+semantic diagnostics are read. Only that file's diagnostics are read.</li>
+<li>A clean batch passes all of its mutants. A batch with errors is split: the mutants the errors point at (the
+error is inside the mutant's new text, or that text is the nearest to it, as for a missing return reported at
+the return type) are checked alone, and the rest are checked again as a batch. When the errors point at
+every mutant of the batch, it is halved instead.</li>
+<li>A mutant is only rejected by a check of that mutant alone, so batching never rejects a mutant that compiles.</li>
+</ol>
+<h2 id="measurements">Measurements<a class="anchor" href="#measurements" aria-label="Link to this section">#</a></h2>
+<p>Babel engine, TypeScript 5.9.3, on the shared 4-core test machine while other builds ran (times are noisy).
+&quot;Checks&quot; counts every type check, the per-file baseline included.</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th>Project</th>
+<th style="text-align: right;">Mutants</th>
+<th style="text-align: right;">Rejected</th>
+<th>One check per mutant</th>
+<th>Batched</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>tests/fixtures/js-calculator (Vitest)</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">7</td>
+<td>47 checks, 1.6 s</td>
+<td>16 checks, 1.2 s</td>
+</tr>
+<tr>
+<td>tests/fixtures/jest-calculator (Jest, @types/jest and @types/node in the program)</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">7</td>
+<td>47 checks, 2.4 s</td>
+<td>16 checks, 1.8 s</td>
+</tr>
+<tr>
+<td>5 generated files of 400 lines (the calculator ten times each)</td>
+<td style="text-align: right;">2300</td>
+<td style="text-align: right;">350</td>
+<td>2305 checks, 35.1 s</td>
+<td>445 checks, 7.5 s</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>On the samples about 1 s is start-up: loading TypeScript and building the first program (lib files, and for Jest
+the <code>@types</code> packages). After that a check costs from about 10 ms for a small file to 15-30 ms for a 400-line one,
+as the whole file is type-checked again; batching cuts the number of checks.</p>
+<p>What the samples' scores look like before and after (<code>--js-engine babel</code>, either test runner):</p>
+<div class="scroll" tabindex="0">
+<table>
+<thead>
+<tr>
+<th></th>
+<th style="text-align: right;">Killed</th>
+<th style="text-align: right;">Survived</th>
+<th style="text-align: right;">Hit limit</th>
+<th style="text-align: right;">No coverage</th>
+<th style="text-align: right;">Compile error</th>
+<th style="text-align: right;">Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>without the checker</td>
+<td style="text-align: right;">28</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">10</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">63.6%</td>
+</tr>
+<tr>
+<td><code>--ts-checker</code></td>
+<td style="text-align: right;">23</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">62.2%</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The 7 rejected mutants are the five <code>block.removal</code>s of functions with a return type (killed before) and the two
+<code>arrow.to-undefined</code>s of arrows typed <code>boolean</code> and <code>number</code> (no coverage before).</p>
+<h2 id="limits">Limits<a class="anchor" href="#limits" aria-label="Link to this section">#</a></h2>
+<ul>
+<li>Only the mutated file's own errors are read. A mutant that changes an exported type that is inferred (no
+annotation) and so breaks another file is still tested. StrykerJS checks the files that depend on it as well.</li>
+<li>Two mutants of one batch that hide each other's errors would both pass. This takes mutants that cancel each
+other's type change and is rare; <code>--checker-batch 1</code> on the engine (<code>mutate-js instrument --checker typescript --checker-batch 1</code>) checks every mutant alone to compare.</li>
+<li>A tsconfig with only <code>references</code> (a solution-style tsconfig) gives no files of its own; mutated files are then
+checked with its top-level compiler options.</li>
+<li>Verdicts are not cached: every run type-checks again.</li>
+</ul>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/docs/typescript-checker.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="javascript-test-runners.html"><span>Previous</span>JavaScript test runners</a><a rel="next" href="python.html"><span>Next</span>Python</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#turning-it-on">Turning it on</a></li>
+<li class="level-2"><a href="#what-a-run-shows">What a run shows</a></li>
+<li class="level-2"><a href="#how-it-works">How it works</a></li>
+<li class="level-2"><a href="#measurements">Measurements</a></li>
+<li class="level-2"><a href="#limits">Limits</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>

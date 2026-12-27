@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en" data-root="../">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quick start · mutate.net</title>
+<meta name="description" content="Requires the .NET 10 or .NET 11 runtime. The repository builds with the .NET 11 SDK (pinned in global.json).">
+<link rel="canonical" href="https://rafsanulhasan.github.io/mutate.net/docs/quick-start.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Quick start · mutate.net">
+<meta property="og:description" content="Requires the .NET 10 or .NET 11 runtime. The repository builds with the .NET 11 SDK (pinned in global.json).">
+<meta property="og:url" content="https://rafsanulhasan.github.io/mutate.net/docs/quick-start.html">
+<meta property="og:image" content="https://rafsanulhasan.github.io/mutate.net/assets/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
+<link rel="preload" href="../assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../assets/site.css">
+<script src="../assets/theme.js"></script>
+<script type="module" src="../assets/site.js"></script>
+</head>
+<body class="docs">
+<a class="skip" href="#main">Skip to the content</a>
+<header class="top">
+<a class="brand" href="../index.html"><img src="../assets/icon.svg" alt="" width="28" height="28">mutate.net</a>
+<nav aria-label="Site">
+<a class="features" href="../features.html">Features</a>
+<a class="docs" href="../docs/quick-start.html">Docs</a>
+<a href="../docs/installation-guide.html">Install</a>
+<a href="../docs/comparison.html">Compare</a>
+<a href="https://github.com/rafsanulhasan/mutate.net">GitHub</a>
+</nav>
+<div class="tools">
+<button type="button" id="menu-button" aria-controls="menu" aria-expanded="false" hidden>Pages</button>
+<button type="button" id="search-button" aria-haspopup="dialog" hidden>Search <kbd>/</kbd></button>
+<button type="button" id="theme-button" hidden>Dark</button>
+</div>
+</header>
+<div class="docs">
+<nav class="menu" id="menu" aria-label="Documentation">
+<details open><summary>Get started</summary><ul>
+<li><a href="installation-guide.html">Installation guide</a></li>
+<li><a href="quick-start.html" aria-current="page">Quick start</a></li>
+<li><a href="how-it-works.html">How it works</a></li>
+<li><a href="migrating-from-stryker.html">Migrating from Stryker.NET</a></li>
+<li><a href="installation.html">Every way to install</a></li>
+<li><a href="installer-commands.html">Installer commands</a></li>
+<li><a href="samples.html">The samples</a></li>
+</ul></details>
+<details><summary>Languages and platforms</summary><ul>
+<li><a href="mutators-overview.html">Mutators, an overview</a></li>
+<li><a href="mutators.html">Every mutator</a></li>
+<li><a href="fsharp.html">F# support</a></li>
+<li><a href="javascript-test-runners.html">JavaScript test runners</a></li>
+<li><a href="typescript-checker.html">TypeScript checker</a></li>
+<li><a href="python.html">Python</a></li>
+<li><a href="java.html">Java</a></li>
+<li><a href="c-and-cpp.html">C and C++</a></li>
+<li><a href="php.html">PHP</a></li>
+<li><a href="assembly.html">Assembly</a></li>
+<li><a href="wasm.html">WebAssembly</a></li>
+<li><a href="llvm.html">LLVM IR</a></li>
+<li><a href="native.html">Machine code</a></li>
+<li><a href="platforms.html">MAUI and target frameworks</a></li>
+</ul></details>
+<details><summary>Frameworks and kinds of tests</summary><ul>
+<li><a href="blazor.html">Blazor and bUnit</a></li>
+<li><a href="razor-pages.html">Razor Pages and MVC views</a></li>
+<li><a href="playwright.html">Playwright tests (C#)</a></li>
+<li><a href="property-testing.html">FsCheck and CsCheck</a></li>
+<li><a href="architecture-tests.html">Architecture tests</a></li>
+<li><a href="stores.html">Redux, Fluxor and stores</a></li>
+<li><a href="reactive.html">Rx and ReactiveUI</a></li>
+<li><a href="parallel-tasks.html">Parallel tasks</a></li>
+<li><a href="configure-await.html">ConfigureAwait</a></li>
+</ul></details>
+<details><summary>Running it</summary><ul>
+<li><a href="configuration.html">Settings files</a></li>
+<li><a href="several-projects.html">Several projects in one run</a></li>
+<li><a href="incremental.html">Incremental file</a></li>
+<li><a href="budgets.html">Mutant and time budgets</a></li>
+<li><a href="mutator-profiles.html">Mutator profiles</a></li>
+<li><a href="runsettings.html">.runsettings files</a></li>
+<li><a href="static-mutants.html">Static mutants</a></li>
+<li><a href="equivalent-mutants.html">Equivalent mutants</a></li>
+<li><a href="loop-detection.html">Hit limit and timeout</a></li>
+<li><a href="kill-confirmation.html">Kill confirmation</a></li>
+</ul></details>
+<details><summary>Results</summary><ul>
+<li><a href="reports.html">Report formats</a></li>
+<li><a href="code-coverage.html">Code coverage</a></li>
+<li><a href="suggested-tests.html">Suggested tests</a></li>
+<li><a href="agent-output.html">Agents and CI</a></li>
+<li><a href="dashboard.html">The dashboard</a></li>
+</ul></details>
+<details><summary>Evidence</summary><ul>
+<li><a href="comparison.html">Next to other tools</a></li>
+<li><a href="benchmarks.html">Benchmarks</a></li>
+<li><a href="performance.html">Performance notes</a></li>
+<li><a href="self-mutation.html">mutate.net on itself</a></li>
+</ul></details>
+<details><summary>Releases</summary><ul>
+<li><a href="milestones/index.html">Roadmap</a></li>
+<li><a href="changelog.html">Changelog</a></li>
+<li><a href="release-notes/1.0.0-preview8.html">dotnet-mutate 1.0.0-preview8</a></li>
+<li><a href="release-notes/1.0.0-preview7.html">dotnet-mutate 1.0.0-preview7</a></li>
+<li><a href="release-notes/1.0.0-preview6.html">dotnet-mutate 1.0.0-preview6</a></li>
+<li><a href="release-notes/1.0.0-preview5.html">dotnet-mutate 1.0.0-preview5</a></li>
+<li><a href="release-notes/1.0.0-preview4.html">dotnet-mutate 1.0.0-preview4</a></li>
+<li><a href="release-notes/1.0.0-preview3.html">dotnet-mutate 1.0.0-preview3</a></li>
+<li><a href="release-notes/1.0.0-preview2.html">dotnet-mutate 1.0.0-preview2</a></li>
+<li><a href="release-notes/1.0.0-preview1.html">dotnet-mutate 1.0.0-preview1</a></li>
+</ul></details>
+</nav>
+<main id="main">
+<article>
+<h1 id="quick-start">Quick start</h1>
+<p>Requires the .NET 10 or .NET 11 runtime. The repository builds with the .NET 11 SDK (pinned in <code>global.json</code>).</p>
+<div class="code"><pre tabindex="0"><code>dotnet build mutate.net.slnx
+dotnet run <span class="word">--project</span> src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> samples/Calculator/csharp/Calculator</code></pre></div>
+<p>Output:</p>
+<div class="code"><pre tabindex="0"><code>...
+Report            .mutate/mutate-report.json
+Report            .mutate/mutate-report.html
+
+Mutants   560: Killed 98.0% (549) &#183; Survived 2.0% (11) &#183; No coverage 0%
+Not counted as mutants: Timeout 1 &#183; Hit limit 41 &#183; Compile error 0 &#183; Runtime error 2
+Score     98.0% ✅ good: at or above high 80% (covered code: 98.0%)
+Threshold high 80% &#183; low 60% &#183; break off: passed</code></pre></div>
+<p>A run ends with one more line, the line, branch and method coverage of the same tests, and the reports show it for every file. It works in all
+languages; where a language's tools cannot tell a figure (branches in Go and Rust), the report says so: see <a href="code-coverage.html">docs/code-coverage.md</a>.
+<code>--no-code-coverage</code> turns it off.</p>
+<p>Test projects are found automatically (the test projects that reference the one being mutated) or given with
+<code>--test-project</code>. Each run also writes an HTML report (<code>--reporter json,html,markdown,stryker,toon,pdf</code> picks the formats;
+<code>stryker</code> writes <code>mutation-report.json</code> in Stryker's <a href="https://github.com/stryker-mutator/mutation-testing-elements/tree/master/packages/report-schema">mutation-testing-report-schema</a>,
+for any language, so Stryker's HTML viewer, dashboard and other tools can read it; <code>toon</code> and <code>pdf</code> are described
+under <a href="#toon-and-pdf-reports">TOON and PDF reports</a>) and
+a result cache: the next run reuses a mutant's verdict when the mutant and the tests that cover it are
+unchanged, and <code>--since &lt;git-ref&gt;</code> tests only what changed. See <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/docs/milestones/m3.md">docs/milestones/m3.md</a>. <code>--no-test</code> stops after building the mutated assembly. Loading the project takes about 2 s
+the first time; repeat runs reuse cached compiler inputs. Pass <code>--no-cache</code> to force a full load.</p>
+<h2 id="incremental-file">Incremental file<a class="anchor" href="#incremental-file" aria-label="Link to this section">#</a></h2>
+<p>The result cache lives in <code>.mutate</code> on one machine. <code>--incremental</code> also keeps the verdicts in
+<code>mutate-incremental.json</code> beside <code>mutate.json</code> (<code>--incremental-file &lt;path&gt;</code> or <code>&quot;incrementalFile&quot;</code> picks another
+place), a portable file you commit or keep in a CI cache, so another machine or a fresh clone reuses them, like
+Stryker.NET's <code>--with-baseline</code> and StrykerJS's <code>--incremental</code>. It holds only project-relative paths, content
+hashes and test names, sorted and with <code>\n</code> line endings, so it diffs well. A verdict is reused while the mutant's
+code (its stable key) and the fingerprints of the tests that cover it are unchanged; <code>--force</code> retests everything
+and still writes a fresh file. The run prints how many verdicts it reused and tested, and each mutant in
+<code>mutate-report.json</code> says <code>&quot;reused&quot;: true</code> or <code>false</code>. Every language takes part except Rust, whose tests have no fingerprint yet (F# test files are fingerprinted
+whole). Details, the file format
+and GitHub Actions examples (actions/cache, or committing the file): <a href="incremental.html">docs/incremental.md</a>.</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--incremental</span>            <span class="comment"># reads and updates mutate-incremental.json</span>
+dotnet mutate <span class="word">--incremental</span> <span class="word">--force</span>    <span class="comment"># retests every mutant, writes a fresh file</span></code></pre></div>
+<p>For JavaScript or TypeScript (Node.js 22.12+, with Vitest 5+ or Jest 30+ in the project; from preview7 also
+Mocha 8.2+, Jasmine 4+, Karma, Cucumber 9+, Tap or any test command). The runner is found from <code>package.json</code>; the
+options and limits of each are in <a href="javascript-test-runners.html">docs/javascript-test-runners.md</a>.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/typescript
+npm ci
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> .</code></pre></div>
+<p>For Rust (cargo on the PATH or in <code>~/.cargo/bin</code>):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/rust
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> .</code></pre></div>
+<p>For Rust, C or C++ compiled to WebAssembly (nothing but the module, with debug information; see <a href="wasm.html">docs/wasm.md</a>):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/rust
+$env:CARGO_PROFILE_TEST_OVERFLOW_CHECKS = <span class="text">&quot;false&quot;</span>
+cargo test <span class="word">--no-run</span> <span class="word">--target</span> wasm32-wasip1
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--wasm</span> <span class="text">&quot;target/wasm32-wasip1/**/*.wasm&quot;</span></code></pre></div>
+<p>For a compiled test program in machine code (Linux or macOS on x64 or Arm64, Windows on x64, with debug information; see <a href="native.html">docs/native.md</a>):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/rust
+CARGO_PROFILE_TEST_OVERFLOW_CHECKS=false cargo test <span class="word">--no-run</span>
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--native</span> <span class="text">&quot;target/debug/build/calculator/**/*-*&quot;</span></code></pre></div>
+<p>For the LLVM IR that a cargo or clang build makes (Linux and macOS; Rust needs <code>rustup component add llvm-tools</code>; see <a href="llvm.html">docs/llvm.md</a>):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/rust
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--llvm</span> <span class="text">&quot;cargo test --no-run&quot;</span></code></pre></div>
+<p>For Go (Go 1.24 or later):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/go
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> .</code></pre></div>
+<p>For F# (an <code>.fsproj</code> with F# or C# test projects; see <a href="fsharp.html">docs/fsharp.md</a>):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/fsharp
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> Calculator</code></pre></div>
+<p>For Python (3.10 or later, with pytest in the project's <code>.venv</code> or in the <code>python</code> on the PATH; <code>MUTATE_PYTHON</code>
+picks another):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/python
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> .</code></pre></div>
+<p>For Java, C, C++ and PHP (all experimental): a JDK 11 or later with Maven or Gradle (<a href="java.html">docs/java.md</a>); CMake 3.15 or later
+with a compiler (<a href="c-and-cpp.html">docs/c-and-cpp.md</a>); PHP 8.1 or later with PHPUnit 9 or later (<a href="php.html">docs/php.md</a>):</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Calculator/java          <span class="comment"># or c, or cpp; in php, run composer install first</span>
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> .</code></pre></div>
+<h2 id="vstest-projects">VSTest projects<a class="anchor" href="#vstest-projects" aria-label="Link to this section">#</a></h2>
+<p>A test project without a Microsoft.Testing.Platform entry point (<code>Microsoft.NET.Test.Sdk</code> and an adapter, as most
+xUnit v2, NUnit and MSTest projects are) runs on VSTest, with no option to set. mutate.net starts the <code>testhost</code> in
+the project's output itself and keeps it open, so mutants are switched in a warm process there too. It needs
+Microsoft.NET.Test.Sdk 17.0 or later. Data collectors and loggers do not run. Tests marked explicit are left out, as in
+<code>dotnet test</code>. A project's <a href="runsettings.html"><code>.runsettings</code> file</a> is used.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> src/Bank.Domain <span class="word">-t</span> tests/VSTest/Bank.Domain.XunitV2.Tests</code></pre></div>
+<h2 id="javascript-test-runners">JavaScript test runners<a class="anchor" href="#javascript-test-runners" aria-label="Link to this section">#</a></h2>
+<p>mutate.net runs JavaScript and TypeScript tests with every runner StrykerJS supports: Vitest and Jest, and from
+preview7 also Mocha, Jasmine, Karma (including Angular's <code>ng test</code>), Cucumber, Tap (node-tap, <code>node:test</code>, tape) and,
+for anything else, a test command. <code>package.json</code> decides which one; these options override it:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> web/payments/package.json <span class="word">--test-runner</span> cucumber                 <span class="comment"># when the project has several</span>
+dotnet mutate <span class="word">--project</span> web/payments/package.json <span class="word">--test-runner-config</span> test/.mocharc.json <span class="comment"># the runner&#39;s own config file</span>
+dotnet mutate <span class="word">--project</span> web/payments/package.json <span class="word">--test-node-args</span> <span class="text">&quot;--import tsx&quot;</span>        <span class="comment"># Node.js options for the test processes</span>
+dotnet mutate <span class="word">--project</span> web/payments/package.json <span class="word">--test-runner</span> tap <span class="word">--test-files</span> <span class="text">&quot;test/*.test.js&quot;</span>
+dotnet mutate <span class="word">--project</span> web/payments/package.json <span class="word">--test-command</span> <span class="text">&quot;npm run test:unit&quot;</span>     <span class="comment"># any command: every mutant runs it whole</span></code></pre></div>
+<p>All but Tap and the test command keep their processes warm between mutants and have per-test coverage. Versions,
+mutate.json names and limits: <a href="javascript-test-runners.html">docs/javascript-test-runners.md</a>.</p>
+<h2 id="tunit-projects">TUnit projects<a class="anchor" href="#tunit-projects" aria-label="Link to this section">#</a></h2>
+<p>TUnit projects need no option either. Tests marked <code>[Explicit]</code> are left out, as in a normal TUnit run. A test runs
+together with the tests it depends on (<code>[DependsOn]</code>), and a mutant that fails one of those is killed. TUnit's own
+HTML, JSON, JUnit and GitHub reports are switched off while mutants run. The Bank's <code>Bank.Domain</code>
+takes 37.0 s with its TUnit tests and 35.0 s with the same tests in xUnit v3; see <a href="benchmarks.html#one-project-every-kind-of-net-test">docs/benchmarks.md</a>.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> src/Bank.Domain <span class="word">-t</span> tests/Bank.Domain.TUnit.Tests</code></pre></div>
+<h2 id="blazor-components-bunit">Blazor components (bUnit)<a class="anchor" href="#blazor-components-bunit" aria-label="Link to this section">#</a></h2>
+<p>Blazor projects need no setup: <code>.razor</code> files are mutated, both their C# and their markup, and bUnit tests run like any
+others. The <code>blazor.*</code> mutators remove an event handler, a component parameter, child content, an <code>@expression</code> or a
+dynamic attribute, make <code>@bind</code> one-way, skip an <code>EventCallback</code> or a requested render, and force <code>ShouldRender</code>. Mutants are
+reported at their place in the <code>.razor</code> file, and <code>@* mutate-disable-next-line *@</code> leaves a line out. If your
+<code>mutate.json</code> lists only <code>**/*.cs</code>, add <code>**/*.razor</code>. See <a href="blazor.html">docs/blazor.md</a>.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> src/Bank.Operations</code></pre></div>
+<h2 id="runsettings-files"><code>.runsettings</code> files<a class="anchor" href="#runsettings-files" aria-label="Link to this section">#</a></h2>
+<p>C# and F# tests run with the <code>.runsettings</code> file that their project names (<code>RunSettingsFilePath</code>), as in <code>dotnet test</code>. <code>--runsettings &lt;file&gt;</code>
+(or <code>--settings</code>; <code>&quot;runSettings&quot;</code> in mutate.json) gives one for every test project, and <code>--runsettings none</code> uses none:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--runsettings</span> ci.runsettings</code></pre></div>
+<p>Its environment variables, <code>TestCaseFilter</code>, <code>TestRunParameters</code> and the sections of MSTest, NUnit and xUnit v2 apply. See
+<a href="runsettings.html">docs/runsettings.md</a> for what does not.</p>
+<h2 id="razor-pages-and-mvc-views">Razor Pages and MVC views<a class="anchor" href="#razor-pages-and-mvc-views" aria-label="Link to this section">#</a></h2>
+<p><code>.cshtml</code> files are mutated too, C# and markup, and tested by asking the page over HTTP (<code>WebApplicationFactory</code>). The
+<code>razorpages.*</code> mutators remove an <code>@expression</code>, a partial view, a section or a dynamic attribute, render an element without
+its tag helpers (a form loses its action, a link its address), and change how a page handler answers: no redirect after a post,
+the page instead of <code>NotFound()</code>. If your <code>mutate.json</code> lists only <code>**/*.cs</code>, add <code>**/*.cshtml</code>. See
+<a href="razor-pages.html">docs/razor-pages.md</a>.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> src/Bank.BackOffice <span class="word">-t</span> tests/Bank.BackOffice.Tests</code></pre></div>
+<h2 id="maui-browser-webassembly-and-several-target-frameworks">MAUI, browser WebAssembly and several target frameworks<a class="anchor" href="#maui-browser-webassembly-and-several-target-frameworks" aria-label="Link to this section">#</a></h2>
+<p>mutate.net mutates the target framework that your tests load. A MAUI app needs <code>net11.0</code> among its frameworks, as for any unit test;
+its shared code is then mutated on Windows and Linux, and code for Windows with tests for the Windows framework. Tests that need an Android, iOS or Mac
+Catalyst device do not run. Test projects for <code>net11.0-browser</code> run inside WebAssembly, under Node.js. <code>--framework net10.0 --framework net11.0</code> (or <code>all</code>) tests several frameworks in one report. See <a href="platforms.html">docs/platforms.md</a>.</p>
+<h2 id="choosing-tests">Choosing tests<a class="anchor" href="#choosing-tests" aria-label="Link to this section">#</a></h2>
+<p>For C# and F#, <code>--test-filter &lt;expr&gt;</code> (Stryker's name <code>--test-case-filter</code> works too; <code>&quot;testFilter&quot;</code> in mutate.json) runs only the
+tests it selects, in the coverage pass and so for every mutant: mutants that only unselected tests reach become
+<code>NoCoverage</code>. It takes the syntax of <code>dotnet test --filter</code>, and mutate.net evaluates it itself against the tests the
+host discovers, so it means the same for every test framework, on Microsoft.Testing.Platform and on VSTest:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--test-filter</span> <span class="text">&quot;FullyQualifiedName~Bank.Application.Tests.Savings&quot;</span>
+dotnet mutate <span class="word">--test-filter</span> <span class="text">&quot;Category=Fast&amp;FullyQualifiedName!~Integration&quot;</span>
+dotnet mutate <span class="word">--test-filter</span> <span class="text">&quot;(ClassName=Bank.Application.Tests.Savings.SavingsCalculatorTests|Name~Interest)&amp;FullyQualifiedName!~Validator&quot;</span>
+dotnet mutate <span class="word">--test-filter</span> <span class="text">&quot;Bank.Application.Tests.Savings.*,Bank.Application.Tests.Payments.*&quot;</span></code></pre></div>
+<p>Operators are <code>=</code>, <code>!=</code>, <code>~</code> (contains) and <code>!~</code>; conditions combine with <code>&amp;</code> (binds first), <code>|</code>, parentheses and
+<code>!( )</code>. Properties: <code>FullyQualifiedName</code> (namespace, class and method), <code>Name</code> (display name or method),
+<code>DisplayName</code>, <code>ClassName</code>, <code>Category</code>/<code>TestCategory</code> (xUnit <code>[Trait(&quot;Category&quot;, ...)]</code>, MSTest <code>[TestCategory]</code>,
+NUnit <code>[Category]</code>), and any trait name. Comparisons ignore case; a value after <code>=</code> may use <code>*</code> and <code>?</code>, and <code>\</code>
+escapes <code>( ) &amp; | = ! ~</code>. A term with no operator matches the fully qualified name (a wildcard pattern, or a part
+of it), and such terms may be listed with commas. A filter that selects no test stops the run with exit code 2.</p>
+<p>Large suites: the coverage pass runs the tests in batches, one request per batch, on every host at once, and prints
+how far it got; the mutants then print done/total with the time left. In a suite of up to 256 tests each test's
+coverage is its own; in a larger one, tests sorted by name share a batch's coverage (at most 100 to a batch, about
+256 batches), so a mutant may run some neighbouring tests more than it needs. Some frameworks find every test again for each run request, so a
+request costs time in proportion to the whole suite; a filter shortens the coverage pass, but each mutant still pays
+that once. Since preview8 xUnit v3 on Microsoft.Testing.Platform looks only through the test classes that are needed. See <a href="performance.html#large-test-suites">docs/performance.md</a>.</p>
+<h2 id="phase-timings-test-stages-and-host-count">Phase timings, test stages and host count<a class="anchor" href="#phase-timings-test-stages-and-host-count" aria-label="Link to this section">#</a></h2>
+<p><code>--timings</code> (<code>&quot;timings&quot;: true</code>) prints where the run spent its time: the build, load, emit, coverage and mutant
+phases, then what the test hosts did (start-ups, discovery, coverage requests, killed and surviving mutants, summed
+over hosts), with hints on the biggest costs. The JSON report's <code>phases</code> always carry the same figures.</p>
+<p>A mutant's covering tests run fastest first, in up to <code>--test-stages</code> (<code>&quot;testStages&quot;</code>, default 3) run requests: a
+first request of the fast tests, then slower ones only when nothing failed. A mutant a unit test kills no longer
+waits for the integration tests that also cover it. <code>--test-stages 1</code> sends one request per mutant. Tests that already killed mutants in
+the same file go first, and static mutants start with the tests that reach the rest of their file
+(<a href="performance.html#the-tests-that-matter-first">how</a>).</p>
+<p>C# and F# runs start one test host per logical core (at most 16) instead of one per two, and when the coverage pass finds
+the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to three times the cores (at most
+24); they also add hosts while mutants run. Runs in the other languages start with half the cores, look at the cores every second while mutants run and add
+processes when cores sit idle, up to twice the cores; JavaScript/TypeScript gets at most one per core. None is added when memory is over 70%
+full. An explicit <code>--concurrency</code> is kept as given. See <a href="performance.html#enterprise-solutions">docs/performance.md</a>.</p>
+<h2 id="mutant-and-time-budgets">Mutant and time budgets<a class="anchor" href="#mutant-and-time-budgets" aria-label="Link to this section">#</a></h2>
+<p><code>--max-mutants &lt;n&gt;</code> (<code>&quot;maxMutants&quot;</code>) tests at most n mutants, picked across files and mutator groups. The same
+code gives the same picks on every run. <code>--time-budget &lt;time&gt;</code> (<code>&quot;timeBudget&quot;</code>: <code>90s</code>, <code>5m</code>, <code>1h30m</code> or seconds)
+starts no new mutant once the mutant phase has run that long. Mutants a budget leaves out are <code>Ignored</code> (&quot;Not
+tested: ...&quot;) and out of the score. Reused verdicts and uncovered mutants do not use the budget. The run is
+reported as incomplete: an <code>INCOMPLETE</code> line in the summary, <code>&quot;incomplete&quot;: true</code> with the reason and the untested
+count in mutate-report.json, and exit code 4. With <code>--incremental</code>, budgeted runs one after another cover the
+whole code base. See <a href="budgets.html">docs/budgets.md</a>.</p>
+<h2 id="kill-confirmation">Kill confirmation<a class="anchor" href="#kill-confirmation" aria-label="Link to this section">#</a></h2>
+<p><code>--confirm-kills</code> (<code>&quot;confirmKills&quot;: true</code>) runs each test that killed a mutant again on the original code, in a fresh
+process, <code>--confirm-runs</code> times (default 2). A kill whose test passes there is confirmed (<code>&quot;killConfirmed&quot;: true</code> in
+the report). A test that fails there is flaky: each mutant it killed is tested again without it, and survives if no
+other test kills it. The summary's <code>Confirmed</code> line and the report's <code>flakyTests</code> name the flaky tests. See
+<a href="kill-confirmation.html">docs/kill-confirmation.md</a>.</p>
+<h2 id="suggested-tests-for-survivors">Suggested tests for survivors<a class="anchor" href="#suggested-tests-for-survivors" aria-label="Link to this section">#</a></h2>
+<p><code>report suggest-tests</code> asks Claude for a test that would kill each surviving (then uncovered) mutant of an existing
+report and writes the drafts to <code>.mutate/suggested-tests.md</code>: a sentence on which input tells the original from the
+mutant, and the test, in the style of an existing test file it finds next to the code. It is opt-in and the only
+command that sends code anywhere: the mutant, its source file and that test file go to the Claude API.
+<code>--dry-run</code> writes the prompts instead, so you can see what would be sent.</p>
+<div class="code"><pre tabindex="0"><code>ant auth login   <span class="comment"># or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart</span>
+dotnet mutate report suggest-tests <span class="word">--max-suggestions</span> 10        <span class="comment"># default model claude-opus-5-6; --model to change</span>
+dotnet mutate report suggest-tests <span class="word">--mutant</span> 42 <span class="word">--dry-run</span></code></pre></div>
+<p>See <a href="suggested-tests.html">docs/suggested-tests.md</a>.</p>
+<h2 id="architecture-tests-c">Architecture tests (C#)<a class="anchor" href="#architecture-tests-c" aria-label="Link to this section">#</a></h2>
+<p>Tests that use NetArchTest or ArchUnitNET get mutants of their own: <code>arch.*</code> mutants break one design rule each (the
+application uses the infrastructure, a service is no longer sealed, a mutator becomes public), so a rule that is missing,
+or that matches no type any more, shows up as a survivor. The tests are found on their own; <code>--architecture-tests &lt;expr&gt;</code>
+(<code>&quot;architectureTests&quot;</code>, same syntax as <code>--test-filter</code>) adds rules written with plain reflection, and
+<code>--exclude-mutator arch.*</code> turns the mutants off. They run against the original assembly, never the one with mutate.net's
+switch in it, at about 0.26 s per mutant. See <a href="architecture-tests.html">docs/architecture-tests.md</a>.</p>
+<div class="code"><pre tabindex="0"><code>cd samples/Bank/csharp
+dotnet run <span class="word">--project</span> ../../../src/Mutate.Tool <span class="word">-f</span> net11.0 -- run <span class="word">--project</span> src/Bank.Application <span class="word">-t</span> tests/Bank.Architecture.Tests</code></pre></div>
+<h2 id="static-mutants">Static mutants<a class="anchor" href="#static-mutants" aria-label="Link to this section">#</a></h2>
+<p>A static mutant sits in code that runs once per process, while it starts or loads the code: C# static constructors,
+static field and property initializers and <code>[ModuleInitializer]</code> methods; F# module-level values, <code>static let</code> and
+<code>static member val</code>; JavaScript/TypeScript top-level module code; Python import-time code; Go package-level
+variable initializers and <code>init</code> functions. Per-test coverage cannot say which test needs it, so mutate.net runs
+every test against it, in a fresh process with the mutant active from the start. For a static field or property with an initializer in C# and F#, only the tests that
+read it run (since preview8). Such mutants are marked <code>&quot;static&quot;: true</code> in mutate-report.json (and in the Stryker report), tagged in the
+HTML and Markdown reports, and counted in the summary (<code>Static    3 static mutants ...: 3 tested against every test, 2.1 s of test time</code>). <code>--ignore-static</code> (<code>&quot;ignoreStatic&quot;: true</code>) skips them, as StrykerJS's <code>ignoreStatic</code>
+does: they become <code>Ignored</code> (&quot;static mutant (--ignore-static)&quot;) and leave the score. See
+<a href="static-mutants.html">docs/static-mutants.md</a>.</p>
+<h2 id="several-projects-and-test-projects">Several projects and test projects<a class="anchor" href="#several-projects-and-test-projects" aria-label="Link to this section">#</a></h2>
+<p><code>--project</code> and <code>--test-project</code> can be repeated and take globs (<code>&quot;projects&quot;</code> and <code>&quot;testProjects&quot;</code> in <code>mutate.json</code>):</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--project</span> src/Bank.Domain <span class="word">--project</span> src/Bank.Application        <span class="comment"># their test projects are found</span>
+dotnet mutate <span class="word">--project</span> tests/Bank.Architecture.Tests                         <span class="comment"># every project this test project references</span>
+dotnet mutate <span class="word">--project</span> src/Bank.Application <span class="word">-t</span> tests/Bank.Application.UnitTests <span class="word">-t</span> tests/Bank.Application.IntegrationTests
+dotnet mutate <span class="word">--project</span> <span class="text">&quot;src/**/*.csproj&quot;</span> <span class="word">--project</span> <span class="text">&quot;!src/Bank.Api/**&quot;</span> <span class="word">--project</span> web/payments/package.json</code></pre></div>
+<p>Each test project runs once, for all the projects it references, and one report and one score cover everything, in any mix of
+languages. See <a href="several-projects.html">docs/several-projects.md</a>.</p>
+<h2 id="solution-wide-runs">Solution-wide runs<a class="anchor" href="#solution-wide-runs" aria-label="Link to this section">#</a></h2>
+<p>To mutate a whole solution (as Stryker.NET's <code>--solution</code>), pass it instead of a project:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate run <span class="word">--solution</span> Bank.slnx         <span class="comment"># or --project Bank.slnx, or &quot;solution&quot; in mutate.json</span>
+dotnet mutate run <span class="word">--solution</span> Bank.slnx <span class="word">--project-filter</span> <span class="text">&quot;src/**&quot;</span> <span class="word">--project-filter</span> <span class="text">&quot;!**/Bank.Api.csproj&quot;</span></code></pre></div>
+<p>Run from a folder that holds one <code>.sln</code> or <code>.slnx</code> and no single project, <code>dotnet mutate</code> picks the solution by
+itself. Every C# and F# project that is not a test project (IsTestProject, a test framework or MTP package, or a name ending
+in <code>.Tests</code> or <code>.Test</code>) is mutated, and each runs the test projects that reference it, directly or through another project.
+The solution is built once; projects load through one MSBuild workspace and get their own mutant ids, so a test
+project that covers several projects loads all their mutated assemblies in one sandbox and starts, discovers and
+runs its coverage pass once, and every test project shares one pool of warm hosts within <code>--concurrency</code>. One report
+(json, html, markdown, stryker, toon, pdf) lists every project. A project that fails (it does not compile, or its tests fail
+before mutation) is recorded in the report's <code>errors</code> and makes the run exit with 1, while the other projects still
+run; <code>--break-at</code> applies to the overall score.</p>
+<p>Score thresholds work as in Stryker: <code>--threshold-high</code> (default 80) and <code>--threshold-low</code> (default 60) set where a
+mutation score is good (✅ at or above high), a warning (⚠ between) or bad (❌ below low), and <code>--break-at &lt;score&gt;</code>
+(<code>-b</code>; default 0, off) makes a run whose mutation score is below it exit with code 3. Set them on the command line
+(<code>dotnet mutate --threshold-high 85 --threshold-low 70 --break-at 60</code>) or as <code>&quot;thresholds&quot;</code> in <code>mutate.json</code>; the
+command line wins. The console summary, the HTML and Markdown reports and <code>mutate-report.json</code> all show the thresholds
+in effect, whether the score passed, and each outcome (killed, survived, no coverage) as a count and a percentage of all
+mutants. <strong>Timeouts, hit limits and compile errors do not count as mutants:</strong> they are in neither the total nor the
+score (killed ÷ (killed + survived + no coverage)), and every report shows their counts on their own, next to runtime
+errors and ignored mutants. The HTML report draws the score against the thresholds
+and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
+arguments or config, 3 score below <code>--break-at</code>, 4 the run is incomplete (cancelled, or a budget left mutants untested),
+5 a mutant survived and <code>--fail-on-survivors</code> is set.</p>
+<p>Commands: <code>run</code> (default), <code>list-mutators</code>, <code>init</code> (writes <code>mutate.json</code>), <code>migrate</code> (converts Stryker.NET configs),
+<code>report survivors</code> and <code>report mutant &lt;id&gt;</code> (query an existing report), and <code>report suggest-tests</code> (asks Claude for tests
+that kill survivors).
+Run with <code>--help</code> for every option.</p>
+<h2 id="settings-files">Settings files<a class="anchor" href="#settings-files" aria-label="Link to this section">#</a></h2>
+<p>Options can also come from <code>mutate.json</code> (editors complete it, from its <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/schema/mutate.schema.json">schema</a>), or from another file given with
+<code>--config</code> (<code>-c</code>, or Stryker's <code>-f</code>/<code>--config-file</code>); the command line wins. In a repository with several languages, settings for one of
+them go under <code>&quot;languages&quot;</code> in the same file, or in a file of their own such as <code>mutate.csharp.json</code>:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;thresholds&quot;</span>: { <span class="text">&quot;break&quot;</span>: 50 },
+  <span class="text">&quot;languages&quot;</span>: {
+    <span class="text">&quot;csharp&quot;</span>: { <span class="text">&quot;project&quot;</span>: <span class="text">&quot;src/Bank.Application/Bank.Application.csproj&quot;</span>, <span class="text">&quot;mutatorProfile&quot;</span>: <span class="text">&quot;strong&quot;</span> },
+    <span class="text">&quot;javascript&quot;</span>: { <span class="text">&quot;project&quot;</span>: <span class="text">&quot;web/payments/package.json&quot;</span>, <span class="text">&quot;testRunner&quot;</span>: <span class="text">&quot;vitest&quot;</span> }
+  }
+}</code></pre></div>
+<p>The same files can be written in TOON for AI agents (<code>mutate.toon</code>, <code>mutate.csharp.toon</code>). <a href="configuration.html">docs/configuration.md</a> says
+which file wins and which files are read. Most settings at once:</p>
+<div class="code"><pre tabindex="0"><code>{
+  <span class="text">&quot;project&quot;</span>: <span class="text">&quot;src/Bank.Application/Bank.Application.csproj&quot;</span>,
+  <span class="text">&quot;output&quot;</span>: <span class="text">&quot;.mutate&quot;</span>,
+  <span class="text">&quot;mutate&quot;</span>: [<span class="text">&quot;**/*.cs&quot;</span>, <span class="text">&quot;!Statements/**&quot;</span>],
+  <span class="text">&quot;excludeMutators&quot;</span>: [<span class="text">&quot;string.*&quot;</span>],
+  <span class="text">&quot;keepEquivalent&quot;</span>: <span class="word">false</span>,
+  <span class="text">&quot;disableEquivalentFilters&quot;</span>: [<span class="text">&quot;equivalent.order-then-count&quot;</span>],
+  <span class="text">&quot;mutatorProfile&quot;</span>: <span class="text">&quot;default&quot;</span>,
+  <span class="text">&quot;mutationLevel&quot;</span>: <span class="word">null</span>,
+  <span class="text">&quot;includeMutators&quot;</span>: [<span class="text">&quot;return.*&quot;</span>],
+  <span class="text">&quot;msBuildProperties&quot;</span>: { <span class="text">&quot;Configuration&quot;</span>: <span class="text">&quot;Debug&quot;</span> },
+  <span class="text">&quot;testProjects&quot;</span>: [<span class="text">&quot;tests/Bank.Application.UnitTests&quot;</span>, <span class="text">&quot;tests/**/*.IntegrationTests.csproj&quot;</span>],
+  <span class="text">&quot;concurrency&quot;</span>: 4,
+  <span class="text">&quot;timeoutFactor&quot;</span>: 1.5,
+  <span class="text">&quot;timeoutMs&quot;</span>: 5000,
+  <span class="text">&quot;hitLimitFactor&quot;</span>: 100,
+  <span class="text">&quot;loopDetection&quot;</span>: <span class="text">&quot;both&quot;</span>,
+  <span class="text">&quot;testStages&quot;</span>: 3,
+  <span class="text">&quot;timings&quot;</span>: <span class="word">false</span>,
+  <span class="text">&quot;maxMutants&quot;</span>: 500,
+  <span class="text">&quot;timeBudget&quot;</span>: <span class="text">&quot;15m&quot;</span>,
+  <span class="text">&quot;ignoreStatic&quot;</span>: <span class="word">false</span>,
+  <span class="text">&quot;confirmKills&quot;</span>: <span class="word">false</span>,
+  <span class="text">&quot;confirmRuns&quot;</span>: 2,
+  <span class="text">&quot;ilMutation&quot;</span>: <span class="text">&quot;off&quot;</span>,
+  <span class="text">&quot;bytecodeMutation&quot;</span>: <span class="text">&quot;off&quot;</span>,
+  <span class="text">&quot;reporters&quot;</span>: [<span class="text">&quot;json&quot;</span>, <span class="text">&quot;html&quot;</span>, <span class="text">&quot;markdown&quot;</span>, <span class="text">&quot;stryker&quot;</span>],
+  <span class="text">&quot;thresholds&quot;</span>: { <span class="text">&quot;high&quot;</span>: 80, <span class="text">&quot;low&quot;</span>: 60, <span class="text">&quot;break&quot;</span>: 50 },
+  <span class="text">&quot;format&quot;</span>: <span class="text">&quot;text&quot;</span>,
+  <span class="text">&quot;failOnSurvivors&quot;</span>: <span class="word">false</span>,
+  <span class="text">&quot;since&quot;</span>: <span class="text">&quot;main&quot;</span>,
+  <span class="text">&quot;testFilter&quot;</span>: <span class="text">&quot;Category!=Integration&quot;</span>,
+  <span class="text">&quot;runSettings&quot;</span>: <span class="text">&quot;ci.runsettings&quot;</span>,
+  <span class="text">&quot;architectureTests&quot;</span>: <span class="text">&quot;FullyQualifiedName~DesignRules&quot;</span>,
+  <span class="text">&quot;propertySeed&quot;</span>: 0,
+  <span class="text">&quot;playwrightTimeoutMs&quot;</span>: 5000,
+  <span class="text">&quot;incremental&quot;</span>: <span class="word">true</span>,
+  <span class="text">&quot;incrementalFile&quot;</span>: <span class="text">&quot;mutate-incremental.json&quot;</span>,
+  <span class="text">&quot;testRunner&quot;</span>: <span class="text">&quot;mocha&quot;</span>,
+  <span class="text">&quot;testRunnerConfig&quot;</span>: <span class="text">&quot;.mocharc.json&quot;</span>,
+  <span class="text">&quot;testNodeArgs&quot;</span>: [<span class="text">&quot;--import tsx&quot;</span>],
+  <span class="text">&quot;jsEngine&quot;</span>: <span class="text">&quot;rust&quot;</span>,
+  <span class="text">&quot;checker&quot;</span>: <span class="text">&quot;typescript&quot;</span>,
+  <span class="text">&quot;pythonCoverage&quot;</span>: <span class="text">&quot;monitoring&quot;</span>
+}</code></pre></div>
+<p><code>&quot;wasm&quot;: [&quot;target/wasm32-wasip1/**/*.wasm&quot;]</code> mutates compiled modules instead of the project's sources, and
+<code>&quot;native&quot;: [&quot;target/debug/build/calculator/**/unit-*&quot;]</code> compiled programs. <code>&quot;llvm&quot;: &quot;cargo test --no-run&quot;</code> mutates the LLVM IR of that build.</p>
+<p>For a solution run, <code>&quot;solution&quot;: &quot;Bank.slnx&quot;</code> takes the place of <code>&quot;project&quot;</code>, and <code>&quot;projectFilter&quot;</code> (globs over the
+project's path relative to the solution, or its name; <code>!</code> excludes) picks the projects to mutate.</p>
+<h2 id="output-for-agents-and-ci">Output for agents and CI<a class="anchor" href="#output-for-agents-and-ci" aria-label="Link to this section">#</a></h2>
+<p><code>--format json</code> (<code>&quot;format&quot;: &quot;json&quot;</code>) sends progress to stderr and prints one compact JSON object on stdout at the end:
+the score and covered score, the thresholds and whether they passed, counts per outcome, the duration, the report
+files, the exit code (and its name) and up to 20 survivors with file, line, mutator, original and replacement. The
+<code>github</code> reporter appends a job summary (score against thresholds, outcome table, top survivors) to
+<code>$GITHUB_STEP_SUMMARY</code> and, under GitHub Actions, annotates up to 50 survivors on the diff. <code>report survivors</code> and
+<code>report mutant &lt;id&gt;</code> answer questions from an existing <code>.mutate/mutate-report.json</code> without running anything:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--format</span> json <span class="word">--reporter</span> json,github <span class="word">--fail-on-survivors</span>   <span class="comment"># stdout: {&quot;exitCode&quot;:5,&quot;result&quot;:&quot;survivors&quot;,&quot;score&quot;:61.54,...}</span>
+dotnet mutate report survivors <span class="word">--file</span> <span class="text">&quot;Savings/**&quot;</span> <span class="word">--format</span> json
+dotnet mutate report mutant 42</code></pre></div>
+<p>The exit codes, the JSON fields and a workflow example are in <a href="agent-output.html">docs/agent-output.md</a>.</p>
+<h2 id="toon-and-pdf-reports">TOON and PDF reports<a class="anchor" href="#toon-and-pdf-reports" aria-label="Link to this section">#</a></h2>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">--reporter</span> json,html,toon,pdf</code></pre></div>
+<p><code>toon</code> writes <code>mutate-report.toon</code>: the score, the counts and every mutant in
+<a href="https://github.com/toon-format/spec">TOON</a>, a compact text form of JSON meant for language models. Each file's mutants
+are a table with the column names written once; on a report of 2,623 mutants it takes 73% fewer tokens than
+<code>mutate-report.json</code>. <code>pdf</code> writes <code>mutate-report.pdf</code>, to print, archive or attach: the score
+against the thresholds, every outcome, a table of files, and each undetected mutant with its line before and after.
+Both work for every language. What they hold and leave out: <a href="reports.html">docs/reports.md</a>.</p>
+<h2 id="typescript-checker">TypeScript checker<a class="anchor" href="#typescript-checker" aria-label="Link to this section">#</a></h2>
+<p>For TypeScript projects, <code>--ts-checker</code> (or <code>--checker typescript</code>, <code>&quot;checker&quot;: &quot;typescript&quot;</code> in mutate.json)
+type-checks every mutant with the project's own <code>typescript</code> package and its <code>tsconfig.json</code> before any test runs.
+Mutants that do not compile, such as an emptied function that must return a number, are <code>CompileError</code>: they are
+not tested and are left out of the score instead of counting as killed. The run prints how many were rejected, and
+the check's time is the <code>typecheck</code> timing. Mutants are checked in batches in one long-lived TypeScript language
+service, so the 46 mutants of <code>tests/fixtures/js-calculator</code> take 16 checks and about a second. See
+<a href="typescript-checker.html">docs/typescript-checker.md</a>.</p>
+<h2 id="dashboard">Dashboard<a class="anchor" href="#dashboard" aria-label="Link to this section">#</a></h2>
+<p>mutate.net has its own dashboard, like the Stryker Dashboard but self-hosted: a small ASP.NET Core app
+(<code>src/Mutate.Dashboard</code>, one SQLite file) that keeps every uploaded report, shows it with the same HTML report view,
+charts the score per branch over time and serves a README badge. Run it in the background with
+<code>mutate-dashboard service install</code> (a Windows service, systemd unit or launchd daemon), or as a container from
+Docker Hub, <a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard"><code>rafsanulhasan/mutate-dashboard</code></a> (linux/amd64
+and linux/arm64, non-root). Upload from a run with the
+<code>dashboard</code> reporter; the project and branch come from CI variables or git when not given:</p>
+<div class="code"><pre tabindex="0"><code>$env:MUTATE_DASHBOARD_API_KEY = <span class="text">&quot;&lt;key&gt;&quot;</span>
+dotnet mutate run <span class="word">--reporter</span> json,html,dashboard <span class="word">--dashboard-url</span> https://mutate.example.com</code></pre></div>
+<div class="code"><pre tabindex="0"><code>[![Mutation score](https://mutate.example.com/api/badges/github.com/owner/repo/main)](https://mutate.example.com/reports/github.com%2Fowner%2Frepo/main)</code></pre></div>
+<p>From preview 8 on you can also add a project by its folder or git address (GitHub, GitLab, Bitbucket or your own server), let the
+dashboard run its mutation tests (off until you turn it on), and watch any run live with <code>--dashboard-live</code>. Set a read key
+and it asks for <a href="dashboard.html#ask-for-a-sign-in">a sign-in</a> before it shows anything.</p>
+<p>Hosting it, configuration, API keys and the API are in <a href="dashboard.html">docs/dashboard.md</a>.</p>
+<h2 id="coming-from-strykernet">Coming from Stryker.NET<a class="anchor" href="#coming-from-strykernet" aria-label="Link to this section">#</a></h2>
+<p>The full guide, with every setting and mutator name, is <a href="migrating-from-stryker.html">docs/migrating-from-stryker.md</a>.</p>
+<p><code>dotnet mutate</code> reads a <code>stryker-config.json</code> when there is no <code>mutate.json</code>, and it can be started from the test
+project's folder as <code>dotnet stryker</code> is: it then mutates the project that test project references. <code>--config</code> also
+takes a Stryker config, recognized by its <code>&quot;stryker-config&quot;</code> object, so focused configs keep working as they are:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate <span class="word">-c</span> stryker-config.payments.json</code></pre></div>
+<p>To convert them for good, <code>migrate</code> writes a <code>mutate.json</code> per Stryker file and prints a note for each setting that
+was changed or dropped (<code>ignore-methods</code> has no counterpart yet, and the settings of Stryker's dashboard are dropped because
+mutate.net has <a href="#dashboard">its own</a>):</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate migrate                                    <span class="comment"># stryker-config.json -&gt; mutate.json, same folder</span>
+dotnet mutate migrate <span class="word">--source</span> stryker-config.payments.json <span class="word">--target</span> ../mutate/payments.json
+dotnet mutate migrate <span class="word">--source</span> <span class="text">&quot;stryker-config.*.json&quot;</span> <span class="word">--target</span> ../mutate   <span class="comment"># mutate.payments.json, mutate.lending.json, ...</span></code></pre></div>
+<p>A Stryker config's paths (<code>project</code>, <code>test-projects</code>, <code>solution</code>) are read the way Stryker.NET reads them: from
+the folder you run in, not the config file's folder, so <code>dotnet mutate -f build/stryker/stryker-config.json</code> from the
+repository root works when <code>dotnet stryker -f build/stryker/stryker-config.json</code> does. <code>project</code> is a name that is
+searched for, as in Stryker. A <code>mutate.json</code> keeps its own rule: paths relative to the file.</p>
+<p>Paths in the written files are rewritten for the target's folder. <code>migrate</code> assumes Stryker ran in the config's
+folder; if it ran elsewhere, pass that folder with <code>--base-path</code>:</p>
+<div class="code"><pre tabindex="0"><code>dotnet mutate migrate <span class="word">--source</span> build/stryker/stryker-config.json <span class="word">--base-path</span> .</code></pre></div>
+<p>Stryker mutator names in <code>ignore-mutations</code> (<code>String</code>, <code>Arithmetic operators</code>, <code>linq.FirstOrDefault</code>, ...) become
+<code>excludeMutators</code> ids.</p>
+<p>If a run seems slow to start, <code>--verbose</code> (<code>-v</code>) stamps every line with the time since start and shows each step:
+tool start-up, the config and projects it picked, the <code>dotnet build</code> command and its output, and the load phases.
+Without it, a step still prints &quot;still building ...&quot; every 10 seconds and how long it took when that was over 2 s.</p>
+<p>Suppress mutants on the next line with a reviewable comment:</p>
+<div class="code"><pre tabindex="0"><code><span class="comment">// mutate-disable-next-line arith.* -- overflow is covered by the checked context tests</span>
+int total = a + b;</code></pre></div>
+<p>This works in C#, JavaScript and TypeScript. In Python, put <code># pragma: no mutate</code> on the line itself, as for mutmut, and in Rust
+<code>#[mutants::skip]</code> on the item. The other languages read no such comment: use <code>--exclude-mutator</code> or <code>--mutate</code> there.</p>
+</article>
+<footer class="page-end">
+<a class="edit" href="https://github.com/rafsanulhasan/mutate.net/edit/main/README.md">Edit this page on GitHub</a>
+<div class="turn"><a rel="prev" href="installation-guide.html"><span>Previous</span>Installation guide</a><a rel="next" href="how-it-works.html"><span>Next</span>How it works</a></div>
+</footer>
+</main>
+<nav class="toc" aria-label="On this page">
+<b>On this page</b>
+<ul>
+<li class="level-2"><a href="#incremental-file">Incremental file</a></li>
+<li class="level-2"><a href="#vstest-projects">VSTest projects</a></li>
+<li class="level-2"><a href="#javascript-test-runners">JavaScript test runners</a></li>
+<li class="level-2"><a href="#tunit-projects">TUnit projects</a></li>
+<li class="level-2"><a href="#blazor-components-bunit">Blazor components (bUnit)</a></li>
+<li class="level-2"><a href="#runsettings-files">.runsettings files</a></li>
+<li class="level-2"><a href="#razor-pages-and-mvc-views">Razor Pages and MVC views</a></li>
+<li class="level-2"><a href="#maui-browser-webassembly-and-several-target-frameworks">MAUI, browser WebAssembly and several target frameworks</a></li>
+<li class="level-2"><a href="#choosing-tests">Choosing tests</a></li>
+<li class="level-2"><a href="#phase-timings-test-stages-and-host-count">Phase timings, test stages and host count</a></li>
+<li class="level-2"><a href="#mutant-and-time-budgets">Mutant and time budgets</a></li>
+<li class="level-2"><a href="#kill-confirmation">Kill confirmation</a></li>
+<li class="level-2"><a href="#suggested-tests-for-survivors">Suggested tests for survivors</a></li>
+<li class="level-2"><a href="#architecture-tests-c">Architecture tests (C#)</a></li>
+<li class="level-2"><a href="#static-mutants">Static mutants</a></li>
+<li class="level-2"><a href="#several-projects-and-test-projects">Several projects and test projects</a></li>
+<li class="level-2"><a href="#solution-wide-runs">Solution-wide runs</a></li>
+<li class="level-2"><a href="#settings-files">Settings files</a></li>
+<li class="level-2"><a href="#output-for-agents-and-ci">Output for agents and CI</a></li>
+<li class="level-2"><a href="#toon-and-pdf-reports">TOON and PDF reports</a></li>
+<li class="level-2"><a href="#typescript-checker">TypeScript checker</a></li>
+<li class="level-2"><a href="#dashboard">Dashboard</a></li>
+<li class="level-2"><a href="#coming-from-strykernet">Coming from Stryker.NET</a></li>
+</ul>
+</nav>
+</div>
+
+<footer class="bottom">
+<p><b>mutate.net</b> is free and open source under the <a href="https://github.com/rafsanulhasan/mutate.net/blob/main/LICENSE">MIT license</a>.</p>
+<nav aria-label="More">
+<a href="../docs/changelog.html">Changelog</a>
+<a href="../docs/milestones/index.html">Roadmap</a>
+<a href="https://www.nuget.org/packages/dotnet-mutate">NuGet</a>
+<a href="https://hub.docker.com/r/rafsanulhasan/mutate-dashboard">Docker Hub</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/discussions">Discussions</a>
+<a href="https://github.com/rafsanulhasan/mutate.net/issues/new/choose">Report a problem</a>
+</nav>
+</footer>
+<dialog id="search" aria-label="Search the documentation">
+<form method="dialog"><input id="search-text" type="search" placeholder="Search the documentation" aria-label="Search the documentation" aria-controls="search-results" autocomplete="off"><button>Close</button></form>
+<p id="search-status" role="status"></p>
+<ul id="search-results"></ul>
+</dialog>
+</body>
+</html>
