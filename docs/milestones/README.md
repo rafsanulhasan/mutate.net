@@ -19,7 +19,7 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 5](../release-plan.md#100-preview5) | Dashboard, IL mutation, incremental file, hit limit, solution-wide runs | done, released 2026-12-21 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
-| [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released with [these notes](../release-notes/1.0.0-preview8.md) |
+| [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
 | [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options and settings are frozen | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
@@ -41,7 +41,7 @@ Status: done. Released on 2026-12-24 as `1.0.0-preview7`. See [the release notes
 
 ## Preview 8
 
-Status: done. Released as `1.0.0-preview8`. See [the release notes](../release-notes/1.0.0-preview8.md). The new languages and everything below source level are experimental.
+Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes](../release-notes/1.0.0-preview8.md). The new languages and everything below source level are experimental.
 
 | Item | What it adds | Status |
 | --- | --- | --- |
@@ -59,7 +59,7 @@ Status: done. Released as `1.0.0-preview8`. See [the release notes](../release-n
 | [Java bytecode mutation](../java.md#mutating-the-compiled-classes) | Opt-in mutants in compiled classes, for generated code such as Lombok's, and for Kotlin, Scala and Groovy. | done |
 | [LLVM IR mutation](../llvm.md) | Opt-in mutants for clang and Rust builds, which also reach C++ templates and headers. | done |
 | [Machine code mutation](../native.md) | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. | done: Linux and macOS on x64 and Arm64, Windows on x64; not tested on a Mac |
-| .NET runs faster than Mutato | Cheaper test requests, tests compiled ahead of time and more test processes ([what changed](../performance.md#what-mutato-shows)). Faster than Mutato on [four of six runs](../benchmarks.md#next-to-mutato), where preview7 was on one. | done; Mutato still leads on fast unit tests and on mutate.net's own code |
+| .NET runs faster than Mutato | Cheaper test requests, tests compiled ahead of time and more test processes ([what changed](../performance.md#what-mutato-shows)). Faster than Mutato on [five of six runs](../benchmarks.md#next-to-mutato), where preview7 was on one. | done; Mutato still leads on fast unit tests and on mutate.net's own code |
 | [The tests that matter first](../performance.md#the-tests-that-matter-first) (C#, F#) | Runs start with the tests that are likely to kill a mutant, also for mutants that need a fresh process. | done |
 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | Reports and live runs hold source code. With a read key set, every page, the API and live runs need a key or a sign-in. | done |
 | [Several projects and test projects in one run](../several-projects.md) | Repeatable `--project` and `--test-project` with globs, `"projects"` in the settings, F# in solution runs, and projects of different languages in one report. | done |

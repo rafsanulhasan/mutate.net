@@ -6,7 +6,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
-## [1.0.0-preview8] - date not set
+## [1.0.0-preview8] - 2026-12-27
 
 ### Added
 
@@ -41,11 +41,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/dashboard.md](docs/dashboard.md#ask-for-a-sign-in).
 - Documentation: benchmarks of Java, C, C++ and PHP next to PIT, Mull and Infection. mutate.net is about twice as fast as PIT and Infection on both
   samples. Mull is faster on the small C and C++ sample and slower on the large one. See [benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
-- Documentation: [a page for Python](docs/python.md), and examples from the Bank and Calculator samples and mutate.net itself on every page. The Go benchmarks were
-  measured again. Gremlins finishes the Bank sample when it gets a memory limit; mutate.net is 4.1 times as fast there. See
+- Documentation: [a page for Python](docs/python.md), and examples from the Bank and Calculator samples and mutate.net itself on every page. All languages were
+  timed again with preview8 on one machine. Gremlins finishes the Bank sample when it gets a memory limit; mutate.net is 4.6 times as fast there. See
   [benchmarks.md](docs/benchmarks.md#the-two-samples-in-every-language).
 - Documentation: a benchmark and comparison with [Mutato](https://mutato.dev/) 0.9.10, a new C# and F# tool. It finished first on five of six
-  runs against preview7 and finishes first on two of six now, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
+  runs against preview7 and finishes first on one of six now, with 35 to 41% fewer mutants. See [benchmarks.md](docs/benchmarks.md#next-to-mutato).
 - Playwright for .NET: 15 `playwright.*` C# mutators. Nine turn on by themselves for projects with Playwright tests and change what
   only a browser or an HTTP client notices (hidden elements, disabled controls, lost roles, labels, links, failed answers, hidden
   errors, redirects, authorization); six change page objects and other code that uses Playwright. See
