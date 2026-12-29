@@ -129,7 +129,7 @@ public sealed class RealRunTests : IDisposable
         (int exit, string output, string error) = await RunAsync("composer.json");
 
         Assert.Equal((0, ""), (exit, error));
-        Assert.Contains("\nMutants   38: Killed 73.7% (28) · Survived 18.4% (7) · No coverage 7.9% (3)\n", output, StringComparison.Ordinal);
+        Assert.Contains("\nMutants   58: Killed 77.6% (45) · Survived 15.5% (9) · No coverage 6.9% (4)\n", output, StringComparison.Ordinal);
     }
 
     [Fact]

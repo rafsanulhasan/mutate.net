@@ -5,6 +5,8 @@
 //! mutate.net leaves them out. What must not happen is that a mutant breaks code outside itself: constant
 //! expressions, pattern variables and declarations are left alone for that reason.
 
+mod php;
+
 use std::collections::{HashMap, HashSet};
 
 use sha2::{Digest, Sha256};
@@ -12,6 +14,7 @@ use tree_sitter::{Node, Parser};
 
 use crate::language::Language;
 use crate::mutators::{self as m};
+use crate::php_types::{self, FileTypes};
 use crate::project::Names;
 use crate::reactive;
 
@@ -29,6 +32,13 @@ pub enum SiteKind {
     Stmt,
     /// A return: `{ if (on(1)) { mutant } original }`, so that the compiler still sees the original end the function.
     Return,
+    /// PHP, a constant expression: `(\MutateNetMutant1::ON ? (mutant) : (original))`, with a constant that is set when PHP
+    /// first needs it. Its mutants are reached where the function starts: at their `entry`.
+    Constant,
+    /// The body of a PHP function: `{ if (on(1)) { mutant } original }`.
+    Enter,
+    /// The body of a PHP arrow function, for mutants of its parameters.
+    EnterArrow,
 }
 
 pub struct Site {
@@ -50,6 +60,8 @@ pub struct Mutation {
     pub original_text: String,
     pub replacement_text: String,
     pub key: String,
+    /// The site that tells when a mutant in a constant expression is reached.
+    pub entry: Option<usize>,
     /// Runs once per process (when a class or file is loaded), not each time a test calls it.
     pub is_static: bool,
 }
@@ -91,7 +103,14 @@ pub fn analyze(
         is_static: false,
         names,
         reactive: reactive::used(language, source),
+        types: FileTypes::new(),
+        entries: Vec::new(),
+        constant: None,
     };
+    if language == Language::Php {
+        walker.types = php_types::scan(tree.root_node(), source).0;
+    }
+
     walker.visit(tree.root_node());
     let Walker { mut sites, mut mutations, .. } = walker;
 
@@ -106,6 +125,7 @@ pub fn analyze(
     numbered.sort_by_key(|(at, _)| *at);
     for mutation in &mut mutations {
         mutation.site = position[mutation.site];
+        mutation.entry = mutation.entry.map(|entry| position[entry]);
     }
 
     mutations.sort_by_key(|m| m.start);
@@ -144,6 +164,12 @@ struct Walker<'a> {
     names: &'a Names,
     /// True when the file uses a library of reactive streams.
     reactive: bool,
+    /// PHP: the classes of this file.
+    types: FileTypes,
+    /// PHP: the bodies of the functions around, and how they tell that they are entered.
+    entries: Vec<((usize, usize), SiteKind)>,
+    /// PHP: inside a constant expression, the site that tells when its function is called.
+    constant: Option<usize>,
 }
 
 impl<'a> Walker<'a> {
@@ -162,8 +188,8 @@ impl<'a> Walker<'a> {
         }
     }
 
-    fn site(&mut self, kind: SiteKind, node: Node) -> usize {
-        let key = (node.start_byte(), node.end_byte(), kind);
+    fn site_at(&mut self, kind: SiteKind, key: (usize, usize)) -> usize {
+        let key = (key.0, key.1, kind);
         if let Some(&s) = self.site_index.get(&key) {
             return s;
         }
@@ -175,12 +201,24 @@ impl<'a> Walker<'a> {
 
     /// Adds a mutant whose site is `at` and whose reported change is `shown` to `replacement`.
     fn add(&mut self, id: &'static str, kind: SiteKind, at: Node, shown: Node, code: String, replacement: String) {
-        if !(self.enabled)(id) || self.ignored.contains(&shown.start_position().row) || at.has_error() {
+        self.add_at(id, kind, at, (shown.start_byte(), shown.end_byte()), code, replacement);
+    }
+
+    /// The same with the reported change anywhere in the source.
+    fn add_at(&mut self, id: &'static str, kind: SiteKind, at: Node, shown: (usize, usize), code: String, replacement: String) {
+        let (start, end) = shown;
+        let is_ignored = || !self.ignored.is_empty() && self.ignored.contains(&self.source[..start].matches('\n').count());
+        if !(self.enabled)(id) || at.has_error() || is_ignored() {
             return;
         }
 
-        let site = self.site(kind, at);
-        let (start, end) = (shown.start_byte(), shown.end_byte());
+        let (kind, code) = match (self.constant, kind) {
+            (None, _) => (kind, code),
+            (Some(_), SiteKind::Expr) => (SiteKind::Constant, code),
+            (Some(_), SiteKind::Negate) => (SiteKind::Constant, replacement.clone()),
+            _ => return,
+        };
+        let site = self.site_at(kind, (at.start_byte(), at.end_byte()));
         let key = self.key(id, start, end, &replacement);
         self.mutations.push(Mutation {
             id,
@@ -191,6 +229,7 @@ impl<'a> Walker<'a> {
             original_text: self.source[start..end].to_string(),
             replacement_text: replacement,
             key,
+            entry: self.constant,
             is_static: self.is_static,
         });
     }
@@ -199,6 +238,10 @@ impl<'a> Walker<'a> {
     fn expr(&mut self, id: &'static str, node: Node<'a>, code: String) {
         // A Java pattern variable is in scope after `x instanceof T t && ...` only while that is no operand of `?:`.
         if self.language == Language::Java && has_pattern(node) {
+            return;
+        }
+
+        if self.language == Language::Php && self.is_by_reference(node) {
             return;
         }
 
@@ -233,8 +276,28 @@ impl<'a> Walker<'a> {
     }
 
     fn visit(&mut self, node: Node<'a>) {
-        if node.is_error() || node.is_missing() || self.is_skipped(node) {
+        if node.is_error() || node.is_missing() {
             return;
+        }
+
+        if self.language == Language::Php {
+            match node.kind() {
+                "encapsed_string" | "heredoc" => self.php_text(node),
+                "static_variable_declaration" if self.in_function => {
+                    if let Some(value) = node.child_by_field_name("value") {
+                        self.php_constant(value);
+                    }
+                }
+                _ => {}
+            }
+        }
+
+        if self.is_skipped(node) {
+            return;
+        }
+
+        if self.language == Language::Php {
+            self.php(node);
         }
 
         match node.kind() {
@@ -437,7 +500,15 @@ impl<'a> Walker<'a> {
                 walker.visit(initializers);
             }
 
-            walker.visit(body);
+            if walker.language == Language::Php {
+                if node.kind() == "method_declaration" {
+                    walker.php_visibility(node, body);
+                }
+
+                walker.php_body(node, body);
+            } else {
+                walker.visit(body);
+            }
         });
         self.path.pop();
     }
@@ -468,6 +539,8 @@ impl<'a> Walker<'a> {
             // `x -> i++` may be for its effect or for its value; only what is inside is certain.
             if walker.language == Language::Java && matches!(body.kind(), "update_expression" | "assignment_expression") {
                 walker.visit_children(body);
+            } else if walker.language == Language::Php {
+                walker.php_body(node, body);
             } else {
                 walker.visit(body);
             }
@@ -699,7 +772,7 @@ impl<'a> Walker<'a> {
         }
 
         let has_own = match condition.kind() {
-            "true" | "false" | "boolean" | "declaration" | "init_statement" | "comma_expression" => true,
+            "true" | "false" | "boolean" | "declaration" | "init_statement" | "comma_expression" | "sequence_expression" => true,
             "binary_expression" => self.operator(condition).is_some_and(|o| {
                 matches!(self.text(o), "&&" | "||" | "==" | "!=" | "===" | "!==" | "<" | "<=" | ">" | ">=" | "and" | "or")
             }),
@@ -908,33 +981,8 @@ impl<'a> Walker<'a> {
             self.expr(id, node, self.swap(node, function, to));
         }
 
-        if self.language == Language::Php
-            && let Some((_, position)) = m::UNWRAPPED.iter().find(|(f, _)| *f == name.trim_start_matches('\\'))
-            && let Some(arguments) = node.child_by_field_name("arguments")
-        {
-            let arguments = self.children(arguments);
-            // Named and spread arguments can be in any place.
-            if arguments
-                .iter()
-                .all(|a| a.kind() == "argument" && a.child_by_field_name("name").is_none() && !self.text(*a).starts_with("..."))
-                && let Some(argument) = arguments.get(*position)
-            {
-                let text = self.text(*argument);
-                // Out of the call, `$a ?: $b` would bind with what is around it.
-                let binds = argument.named_child(0).is_some_and(|value| {
-                    matches!(
-                        value.kind(),
-                        "binary_expression"
-                            | "conditional_expression"
-                            | "assignment_expression"
-                            | "augmented_assignment_expression"
-                            | "arrow_function"
-                            | "cast_expression"
-                            | "unary_op_expression"
-                    )
-                });
-                self.expr(m::UNWRAP, node, if binds { format!("({text})") } else { text.to_string() });
-            }
+        if self.language == Language::Php {
+            self.php_unwrap(node);
         }
     }
 
@@ -1220,7 +1268,11 @@ mod tests {
     use crate::place::place;
 
     fn analyzed(language: Language, source: &str) -> Analysis {
-        let names = Names { scalars: ["Amount".to_string(), "Status".to_string()].into(), zeros: ["STATUS_OK".to_string()].into() };
+        let names = Names {
+            scalars: ["Amount".to_string(), "Status".to_string()].into(),
+            zeros: ["STATUS_OK".to_string()].into(),
+            ..Names::default()
+        };
         analyze(language, source, "file", &|_| true, &names).unwrap()
     }
 
@@ -1316,22 +1368,160 @@ mod tests {
 
     #[test]
     fn php_short_conditions_keep_their_value() {
-        assert_eq!(php("return $a ?: 'x';"), Vec::<String>::new());
-        assert_eq!(php("return $a ? 1 : $b;"), ["conditional.negate: $a -> !($a)", "number.increment: 1 -> 2"]);
+        assert_eq!(
+            php("g($a ?: 'x');"),
+            ["statement.call-removal: g($a ?: 'x'); -> ", "conditional.swap-branches: $a ?: 'x' -> $a ? 'x' : $a"]
+        );
+        assert_php(m::CONDITION_NEGATE, "g($a ? 1 : $b);", &[("$a", "!($a)")]);
     }
 
     #[test]
     fn an_argument_out_of_its_call_keeps_its_parentheses() {
-        assert_eq!(php("return trim($a);"), ["call.unwrap: trim($a) -> $a"]);
-        assert_eq!(php("return trim($a ?: $b);"), ["call.unwrap: trim($a ?: $b) -> ($a ?: $b)"]);
+        assert_php(m::UNWRAP, "return trim($a);", &[("trim($a)", "$a")]);
+        assert_php(m::UNWRAP, "return trim($a ?: $b);", &[("trim($a ?: $b)", "($a ?: $b)")]);
     }
 
     #[test]
     fn php_reads_every_kind_of_integer() {
-        let numbers = |text: &str| php(&format!("return {text};"));
         for (text, next) in [("9", "10"), ("0755", "494"), ("0o17", "16"), ("1_000", "1001"), ("0x1F", "32"), ("0b11", "4"), ("0", "1")] {
-            assert_eq!(numbers(text), [format!("number.increment: {text} -> {next}")]);
+            assert_php(m::NUMBER, &format!("return {text};"), &[(text, next)]);
         }
+    }
+
+    /// What the mutants of `id` turn `source` into: the original text and the text that takes its place.
+    fn php_only(id: &str, source: &str) -> Vec<(String, String)> {
+        let kinds = analyzed(Language::Php, source).mutations;
+        kinds.iter().filter(|m| m.id == id).map(|m| (m.original_text.clone(), m.replacement_text.clone())).collect()
+    }
+
+    /// `php_only` for statements in a function; checks that `id` makes these mutants and no more.
+    fn assert_php(id: &str, body: &str, expected: &[(&str, &str)]) {
+        let found = php_only(id, &format!("<?php function f($a, $b) {{ {body} }}"));
+        let expected: Vec<(String, String)> = expected.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
+        assert_eq!(found, expected, "{id} in {body}");
+    }
+
+    #[test]
+    fn php_operators_have_the_mutants_of_infection() {
+        assert_php(m::EQ_TO_ASSIGN, "g($a == 1);", &[("$a == 1", "$a = 1")]);
+        assert_php(m::EQ_TO_ASSIGN, "g(h() == 1);", &[]);
+        assert_php(m::WORD_AND_TO_OR, "g($a and $b);", &[("$a and $b", "$a or $b")]);
+        assert_php(m::WORD_OR_TO_AND, "g($a or $b);", &[("$a or $b", "$a and $b")]);
+        assert_php(m::LOGIC_NEGATE, "g($a && $b && $c);", &[("$a && $b && $c", "!($a && $b && $c)")]);
+        assert_php(m::LOGIC_NEGATE, "g(!($a && $b));", &[]);
+        assert_php(m::LOGIC_NEGATE_ALL, "g($a > 1 || !$b);", &[("$a > 1 || !$b", "!($a > 1) || $b")]);
+        assert_php(m::LOGIC_NEGATE_OPERAND, "g($a && $b > 1);", &[("$a && $b > 1", "!$a && $b > 1")]);
+        assert_php(m::INSTANCEOF_NEGATE, "$c = $a instanceof T;", &[("$a instanceof T", "!($a instanceof T)")]);
+        assert_php(m::INSTANCEOF_NEGATE, "if ($a instanceof T) { g(); }", &[]);
+        assert_php(m::INSTANCEOF_TO_TRUE, "g($a instanceof T);", &[("$a instanceof T", "true")]);
+        assert_php(m::INSTANCEOF_TO_FALSE, "g($a instanceof T);", &[("$a instanceof T", "false")]);
+        assert_php(m::CONCAT_SWAP, "g($a . $b);", &[("$a . $b", "$b . $a")]);
+        assert_php(m::CONCAT_SWAP, "g($a . $a);", &[]);
+        assert_php(m::COALESCE_SWAP, "g($a ?? $b);", &[("$a ?? $b", "$b ?? $a")]);
+        assert_php(m::COALESCE_SWAP, "g($a ?? null);", &[]);
+        assert_php(m::SWAP_BRANCHES, "g($a ?: $b);", &[("$a ?: $b", "$a ? $b : $a")]);
+        assert_php(m::SWAP_BRANCHES, "g($a ? 1 : 2);", &[]);
+        assert_php(m::CLONE_REMOVAL, "g(clone $a);", &[("clone $a", "$a")]);
+        assert_php(m::THROW_TO_VALUE, "g($a ?? throw new E());", &[("throw new E()", "new E()")]);
+        assert_php(m::THROW_TO_VALUE, "throw new E();", &[]);
+    }
+
+    #[test]
+    fn php_values_have_the_mutants_of_infection() {
+        assert_php(m::NUMBER_DECREMENT, "g(7);", &[("7", "6")]);
+        assert_php(m::NUMBER_DECREMENT, "g($a < 7); $count = 0; g(count($a) === 0);", &[]);
+        assert_php(m::NUMBER_NEGATE, "return 5;", &[("5", "-5")]);
+        assert_php(m::NUMBER_NEGATE, "return 0;", &[]);
+        assert_php(m::NUMBER_ZERO_ONE, "g(0.0, 1.0, 2.5);", &[("0.0", "1.0"), ("1.0", "0.0")]);
+        assert_php(m::ARRAY_REMOVE_FIRST, "g([1, 2]);", &[("1, ", "")]);
+        assert_php(m::ARRAY_REMOVE_FIRST, "g(in_array($a, [1, 2])); [$a, $b] = [1, 2];", &[]);
+        assert_php(m::ARROW_TO_GREATER, "g(['a' => $a->b(), 'c' => 1]);", &[("'a' => $a->b()", "'a' > $a->b()")]);
+        assert_php(m::SPREAD_TO_VALUE, "g([...$a]);", &[("[...$a]", "$a")]);
+        assert_php(m::SPREAD_FIRST, "g([...$a, 1]);", &[("...$a", "[...$a][0]")]);
+        assert_php(m::SPREAD_REMOVAL, "g([...$a, 1]);", &[("...$a", "$a")]);
+        assert_php(m::YIELD_REMOVE_KEY, "yield $a => $b;", &[("yield $a => $b", "yield $b")]);
+        assert_php(m::YIELD_GREATER, "yield $a => $b;", &[("yield $a => $b", "yield $a > $b")]);
+        assert_php(m::RETURN_REMOVAL, "if ($a) { return 1; } return null;", &[("return 1;", "")]);
+        assert_eq!(
+            php_only(m::RETURN_FIRST, "<?php function f($a): array { return $a; }"),
+            [("$a".to_string(), "\\count($a) > 1 ? \\array_slice($a, 0, 1, true) : $a".to_string())]
+        );
+    }
+
+    #[test]
+    fn php_calls_have_the_mutants_of_infection() {
+        assert_php(m::ROUND_SWAP, "g(round($a, 2));", &[("round($a, 2)", "floor($a)"), ("round($a, 2)", "ceil($a)")]);
+        assert_php(m::CALL_TO_TRUE, "g(array_any($a, $b));", &[("array_any($a, $b)", "true")]);
+        assert_php(m::MB_TO_BYTES, "g(mb_strlen($a, 'UTF-8'));", &[("mb_strlen($a, 'UTF-8')", "\\strlen($a)")]);
+        assert_php(m::MB_TO_BYTES, "g(mb_convert_case($a, MB_CASE_TITLE));", &[("mb_convert_case($a, MB_CASE_TITLE)", "\\ucwords($a)")]);
+        assert_php(m::MB_TO_BYTES, "g(mb_strlen(...), mb_convert_case($a, $b));", &[]);
+        assert_php(m::BC_TO_OPERATOR, "g(bcadd($a, $b, 2));", &[("bcadd($a, $b, 2)", "(string) ($a + $b)")]);
+        assert_php(m::BC_TO_OPERATOR, "g(bccomp($a, $b));", &[("bccomp($a, $b)", "$a <=> $b")]);
+        assert_php(m::REGEX_NO_QUOTE, "g(preg_quote($a));", &[("preg_quote($a)", "$a")]);
+        let pattern = "g(preg_match('/^a$/iu', $a, $m));";
+        let of = |with: &str| format!("preg_match('{with}', $a, $m)");
+        let whole = of("/^a$/iu");
+        assert_php(m::REGEX_NO_CARET, pattern, &[(&whole, &of("/a$/iu"))]);
+        assert_php(m::REGEX_NO_DOLLAR, pattern, &[(&whole, &of("/^a/iu"))]);
+        assert_php(m::REGEX_NO_FLAG, pattern, &[(&whole, &of("/^a$/u")), (&whole, &of("/^a$/i"))]);
+        assert_php(m::REGEX_NO_MATCHES, pattern, &[(&whole, "(int) ($m = [])")]);
+        assert_php(m::REGEX_NO_CARET, "g(preg_match($b, $a), preg_match(\"/^{$b}/\", $a), preg_match('^a^', $a));", &[]);
+        assert_php(m::NULLSAFE_REMOVAL, "g($a?->b->c);", &[("$a?->b", "$a->b")]);
+        // The operand that is left stands on its own.
+        assert_php(
+            m::UNWRAP,
+            "g(array_merge($a, $b ?: []));",
+            &[("array_merge($a, $b ?: [])", "$a"), ("array_merge($a, $b ?: [])", "($b ?: [])")],
+        );
+    }
+
+    #[test]
+    fn php_statements_have_the_mutants_of_infection() {
+        assert_php(m::LOOP_TO_FALSE, "while ($a) { g(); }", &[("$a", "false")]);
+        assert_php(m::LOOP_TO_FALSE, "while (false) { g(); }", &[]);
+        assert_php(m::MATCH_ARM_REMOVAL, "g(match ($a) { 1, 2 => 3, default => 4 });", &[("1,", ""), (", 2", ""), ("default => 4", "")]);
+        assert_php(m::SHARED_CASE_REMOVAL, "switch ($a) { case 1: case 2: g(); break; case 3: h(); }", &[("case 1:", ""), ("case 2:", "")]);
+        assert_php(m::CATCH_TYPE_REMOVAL, "try { g(); } catch (A | B $e) { h(); }", &[("A |", ""), (" | B", "")]);
+        let two = "try { g(); } catch (A $e) { h(); } catch (B $e) { }";
+        assert_php(m::CATCH_REMOVAL, two, &[("catch (A $e) { h(); }", "")]);
+        let last = "try { g(); } catch (A $e) { } finally { h(); }";
+        assert_php(m::FINALLY_REMOVAL, last, &[("finally { h(); }", "")]);
+        assert_php(m::FINALLY_UNWRAP, last, &[("finally { h(); }", "h();")]);
+        assert_php(m::FINALLY_REMOVAL, "try { g(); } finally { h(); }", &[]);
+        // A static variable can be declared only once in a function, so the statement cannot be written twice.
+        assert_php(m::FINALLY_UNWRAP, "try { static $n; } finally { h(); }", &[]);
+    }
+
+    #[test]
+    fn php_methods_are_hidden_when_nothing_needs_them_shown() {
+        let public = |source: &str| php_only(m::PUBLIC_TO_PROTECTED, source).len();
+        let protected = |source: &str| php_only(m::PROTECTED_TO_PRIVATE, source).len();
+        assert_eq!(public("<?php class A { public function f() { g(); } }"), 1);
+        assert_eq!(public("<?php class A { function f() { g(); } }"), 1);
+        assert_eq!(protected("<?php class A { protected function f() { g(); } }"), 1);
+        // A constructor, a magic class, a parent that is not known, a method of an interface, and a generator.
+        assert_eq!(public("<?php class A { public function __construct() { g(); } }"), 0);
+        assert_eq!(public("<?php class A { public function f() { g(); } public function __call($n, $a) { } }"), 0);
+        assert_eq!(public("<?php class A extends Elsewhere { public function f() { g(); } }"), 0);
+        assert_eq!(public("<?php class A implements \\Countable { public function count(): int { return 1; } }"), 0);
+        assert_eq!(public("<?php class A { public function f() { yield 1; } }"), 0);
+        assert_eq!(protected("<?php final class A { protected function f() { g(); } }"), 0);
+    }
+
+    #[test]
+    fn php_places_each_kind_where_its_syntax_allows() {
+        let placed = |source: &str| place(&analyzed(Language::Php, source), &|i| i as u32 + 1, &HashSet::new()).code;
+        // A default value has to be a constant expression. The function's first statement tells which tests reach it.
+        let default = placed("<?php function f($a = 5) { }");
+        assert!(default.contains("\\MutateNetMutant1::ON ? ("), "{default}");
+        assert!(default.contains("\\mutate_net_on(1);"), "{default}");
+        let arrow = placed("<?php $f = fn ($a = 5) => $a;");
+        assert!(arrow.contains("&& false ? null : ("), "{arrow}");
+        let method = placed("<?php class A { public function f() { g(); } }");
+        assert!(method.contains("{ \\mutate_net_hide(self::class, 'protected'); }"), "{method}");
+        // An argument by reference stays a variable.
+        let reference = placed("<?php function f($a) { return end($a); }");
+        assert!(reference.contains("end($a)"), "{reference}");
     }
 
     #[test]

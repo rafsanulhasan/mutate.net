@@ -14,6 +14,7 @@ mod analyze;
 mod language;
 mod lines;
 mod mutators;
+mod php_types;
 mod place;
 mod project;
 mod reactive;
@@ -73,7 +74,9 @@ fn parse_args(args: &[String]) -> Result<Options, String> {
 
 fn run(args: &[String]) -> Result<(), String> {
     let Some((command, rest)) = args.split_first() else {
-        return Err("Usage: mutate-tree-core instrument|files|place|list-mutators --language <language> [--root <dir>] [--out <dir>]".into());
+        return Err(
+            "Usage: mutate-tree-core instrument|files|place|list-mutators --language <language> [--root <dir>] [--out <dir>]".into()
+        );
     };
     let options = parse_args(rest)?;
     let language = options.language.ok_or("--language is required")?;

@@ -12,6 +12,7 @@ use crate::analyze::{self, Analysis};
 use crate::language::Language;
 use crate::lines::LineIndex;
 use crate::mutators;
+use crate::php_types::Types;
 use crate::place;
 
 /// Folders that never hold the project's own code.
@@ -65,13 +66,15 @@ pub fn find_files(root: &Path, language: Language, sources: &[String], patterns:
     Ok(found.into_iter().collect())
 }
 
-/// Names a C or C++ project declares, which the trees of its files alone do not explain.
+/// Names a project declares, which the trees of its files alone do not explain.
 #[derive(Default)]
 pub struct Names {
     /// Types that are numbers.
     pub scalars: HashSet<String>,
     /// Enum values that are 0.
     pub zeros: HashSet<String>,
+    /// PHP: the classes.
+    pub php: Types,
 }
 
 /// Finds the names a project gives to built-in integers, and in C to enums: `typedef int64_t Amount;`,
@@ -178,7 +181,14 @@ pub struct Project {
 pub fn analyze_project(root: &Path, language: Language, files: &[String], exclude_mutators: &[String]) -> Project {
     let enabled = |id: &str| !exclude_mutators.iter().any(|p| mutators::matches(p, id));
     let descriptions: BTreeMap<&str, String> = mutators::catalog(language).into_iter().collect();
-    let names = if language.is_c_family() { find_names(root, language) } else { Names::default() };
+    let names = match language {
+        Language::C | Language::Cpp => find_names(root, language),
+        // Only what makes a method less visible looks at other files.
+        Language::Php if enabled(mutators::PUBLIC_TO_PROTECTED) || enabled(mutators::PROTECTED_TO_PRIVATE) => {
+            Names { php: Types::read(root), ..Names::default() }
+        }
+        _ => Names::default(),
+    };
     let mut project = Project { mutants: Vec::new(), files: Vec::new(), errors: Vec::new(), warnings: Vec::new() };
     for file in files {
         let source = match std::fs::read_to_string(root.join(file)) {

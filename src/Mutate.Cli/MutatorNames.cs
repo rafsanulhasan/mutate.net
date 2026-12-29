@@ -20,6 +20,7 @@ internal static class MutatorNames
     /// <param name="filters">The names given to <c>--disable-equivalent-filter</c>.</param>
     public static string? Check(IEnumerable<(string Option, IEnumerable<string> Names)> mutators, IEnumerable<string> filters)
     {
+        // The lists are only read when there is a name: those of C# and F# bring in both compilers, and a quarter of the memory of a small run.
         foreach ((string option, IEnumerable<string> names) in mutators)
         {
             if (names.FirstOrDefault(n => !IsKnown(n, All.Values.SelectMany(ids => ids))) is { } unknown)
@@ -28,8 +29,14 @@ internal static class MutatorNames
             }
         }
 
+        string[] given = [.. filters];
+        if (given.Length == 0)
+        {
+            return null;
+        }
+
         string[] filterIds = [.. MutationEngine.EquivalentFilters.Select(f => f.Id)];
-        return filters.FirstOrDefault(n => !IsKnown(n, filterIds)) is { } filter
+        return given.FirstOrDefault(n => !IsKnown(n, filterIds)) is { } filter
             ? Unknown("--disable-equivalent-filter", filter, filterIds, "Run 'list-mutators' to see them, below the mutators.")
             : null;
     }
@@ -37,8 +44,14 @@ internal static class MutatorNames
     /// <summary>The names that no mutator of <paramref name="components"/> has.</summary>
     public static IReadOnlyList<string> OfOtherLanguages(IEnumerable<string> names, IEnumerable<string> components)
     {
+        string[] given = [.. names.Distinct(StringComparer.Ordinal)];
+        if (given.Length == 0)
+        {
+            return [];
+        }
+
         string[] ids = [.. components.SelectMany(c => All.GetValueOrDefault(c, []))];
-        return [.. names.Distinct(StringComparer.Ordinal).Where(n => !IsKnown(n, ids))];
+        return [.. given.Where(n => !IsKnown(n, ids))];
     }
 
     /// <summary>The id or group nearest to a name that is none; null when nothing is near.</summary>

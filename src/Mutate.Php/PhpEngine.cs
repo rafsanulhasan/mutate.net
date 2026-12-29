@@ -31,6 +31,7 @@ public sealed record PhpEngine(TreeEngine Core, string PhpPath)
         ["PHP_INI_SCAN_DIR"] = variable("PHP_INI_SCAN_DIR") + Path.PathSeparator + Path.Combine(runtime, "ini"),
         ["XDEBUG_MODE"] = "off",
         ["MUTATE_ACTIVE"] = null,
+        ["MUTATE_CONSTANT"] = null,
         ["MUTATE_HIT_LIMIT"] = null,
         ["MUTATE_COVERAGE_DIR"] = null,
         ["MUTATE_MAIN"] = null,

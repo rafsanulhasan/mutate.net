@@ -49,11 +49,11 @@ public sealed class PhpRunTests : IDisposable
         TestFilter = filter is null ? null : TestFilter.Parse(filter),
     });
 
-    private async Task<string> ProjectAsync()
+    private async Task<string> ProjectAsync(string fixture = "php-calculator")
     {
         _ = Engine();
         string project = Path.Combine(_root, "project");
-        HandEdits.Copy(HandEdits.Fixture("php-calculator"), project);
+        HandEdits.Copy(HandEdits.Fixture(fixture), project);
         await InstallAsync(project);
         return project;
     }
@@ -89,6 +89,44 @@ public sealed class PhpRunTests : IDisposable
             InstallAsync,
             async copy => (await ProcessRunner.RunAsync(module.Engine.PhpPath, [Path.Combine("vendor", "bin", "phpunit"), "--do-not-cache-result"], copy, null, HandEdits.Limit, TestContext.Current.CancellationToken)).ExitCode == 0);
         Assert.Empty(wrong);
+    }
+
+    /// <summary>tests/fixtures/php-kinds has a piece of code for each kind of mutant that only PHP has.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Verdicts_of_every_kind_are_those_of_edits_made_by_hand(bool noFork)
+    {
+        string project = await ProjectAsync("php-kinds");
+        (PhpLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        result.Errors.ShouldBeEmpty();
+        string[] kinds = [.. result.Mutants.Select(m => m.MutatorId).Distinct()];
+        Assert.Multiple(
+            () => result.Mutants.ShouldNotContain(m => m.Status == MutantStatus.CompileError),
+            () => new[]
+            {
+                "visibility.public-to-protected", "visibility.protected-to-private", "finally.unwrap", "match.arm-removal",
+                "nullsafe.removal", "loop.condition-to-false", "regex.remove-caret",
+            }.ShouldBeSubsetOf(kinds));
+
+        await using (PhpTestRunner runner = Runner(module, noFork))
+        {
+            await HandEdits.JudgeAsync(runner, result.Mutants, TestContext.Current.CancellationToken);
+            runner.Forks.ShouldBe(!noFork);
+        }
+
+        Assert.Multiple(
+            () => result.Mutants.ShouldContain(m => m.Status == MutantStatus.Killed),
+            () => result.Mutants.ShouldContain(m => m.Status == MutantStatus.Survived));
+        IReadOnlyList<string> wrong = await HandEdits.CheckAsync(
+            project,
+            _root,
+            result.Mutants,
+            every: noFork ? 7 : 3,
+            copies: 4,
+            InstallAsync,
+            async copy => (await ProcessRunner.RunAsync(module.Engine.PhpPath, [Path.Combine("vendor", "bin", "phpunit"), "--do-not-cache-result"], copy, null, HandEdits.Limit, TestContext.Current.CancellationToken)).ExitCode == 0);
+        wrong.ShouldBeEmpty();
     }
 
     [Fact]

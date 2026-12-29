@@ -1,7 +1,7 @@
-using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using MutateNet.Core;
 using MutateNet.Tree;
 
@@ -38,21 +38,30 @@ public sealed class PhpTestRunnerOptions
 /// <summary>
 /// Runs a PHP project's tests with PHPUnit against mutants. The coverage pass runs the whole suite once and records the
 /// mutants each test reaches; it needs neither Xdebug nor PCOV. Where PHP can fork (the pcntl and posix extensions:
-/// Linux and macOS), workers load the project's classes once and fork for each mutant, so every mutant gets a clean
-/// process that is ready at once. Elsewhere, and for code that runs while files are loaded, each mutant gets a new one.
+/// Linux and macOS), one process loads the project's classes, starts PHPUnit up to its first test and forks for each mutant,
+/// so every mutant gets a clean process that is ready at once. Elsewhere, and for code that runs while files are loaded, each mutant gets a new one.
 /// </summary>
 public sealed class PhpTestRunner : ITestRunner
 {
     private readonly PhpTestRunnerOptions _options;
     private readonly string _script;
     private readonly string _classes;
-    private readonly ConcurrentBag<TestWorker> _idle = [];
+    private readonly string _packages;
+    private readonly string _tests;
+    private readonly Server _warm;
+
+    /// <summary>For mutants in code that runs while a file is loaded: it has loaded nothing of the project.</summary>
+    private readonly Server _bare;
+
+    /// <summary>A run that starts PHPUnit itself shares little memory with the others and is busy from start to end, so more than one per core only costs memory.</summary>
+    private readonly SemaphoreSlim _alone = new(Environment.ProcessorCount);
+    private readonly Dictionary<string, int> _positions = new(StringComparer.Ordinal);
     private readonly HashSet<int> _static = [];
     private readonly Dictionary<string, string[]> _needs = new(StringComparer.Ordinal);
     private int _testCount;
     private int _files;
-    private int _workers;
     private bool _strict;
+    private long _memory;
 
     /// <summary>Creates a runner.</summary>
     public PhpTestRunner(PhpTestRunnerOptions options)
@@ -61,6 +70,10 @@ public sealed class PhpTestRunner : ITestRunner
         _options = options;
         _script = Path.Combine(options.RuntimeDirectory, "mutate_phpunit.php");
         _classes = Path.Combine(options.RuntimeDirectory, "classes.json");
+        _packages = Path.Combine(options.RuntimeDirectory, "packages.json");
+        _tests = Path.Combine(options.RuntimeDirectory, "tests.json");
+        _warm = new Server([_script, "serve", _classes, _tests]);
+        _bare = new Server([_script, "bare", _packages, _tests]);
     }
 
     /// <summary>Whether mutants run in forks of warm workers; known after the coverage pass.</summary>
@@ -93,7 +106,9 @@ public sealed class PhpTestRunner : ITestRunner
         using JsonDocument document = JsonDocument.Parse(await File.ReadAllTextAsync(result, cancellationToken));
         JsonElement root = document.RootElement;
         _strict = root.GetProperty("exit").GetInt32() == 0;
+        _memory = Math.Max(LeastMemory, 2 * root.GetProperty("memory").GetInt64());
         await File.WriteAllTextAsync(_classes, root.GetProperty("loaded").GetRawText(), cancellationToken);
+        await File.WriteAllTextAsync(_packages, root.GetProperty("packages").GetRawText(), cancellationToken);
         Dictionary<string, Dictionary<int, int>> ofClass = Properties(root.GetProperty("classes")).ToDictionary(c => c.Name, c => Counts(c.Value), StringComparer.Ordinal);
         JsonProperty[] found = Properties(root.GetProperty("tests"));
         Dictionary<string, string?> fingerprints = found.Select(FileOf).Distinct(StringComparer.Ordinal).ToDictionary(f => f, Fingerprint, StringComparer.Ordinal);
@@ -130,6 +145,12 @@ public sealed class PhpTestRunner : ITestRunner
         }
 
         _testCount = _needs.Count;
+        foreach (string test in _needs.Keys)
+        {
+            _positions[test] = _positions.Count;
+        }
+
+        await File.WriteAllTextAsync(_tests, JsonSerializer.Serialize(_positions.Keys), cancellationToken);
         Dictionary<int, int> statics = Counts(root.GetProperty("static"));
         _static.UnionWith(statics.Keys);
         TimeSpan overhead = await ChooseAsync(tests, cancellationToken);
@@ -199,19 +220,30 @@ public sealed class PhpTestRunner : ITestRunner
         }
 
         IReadOnlyList<string> tests = WithNeeded(testIds);
-        string request = JsonSerializer.Serialize(new
+        bool all = tests.Count >= _testCount;
+        var request = new JsonObject
         {
-            mutant = mutantId,
-            tests = tests.Count >= _testCount ? null : tests,
-            hitLimit,
-            timeout = Math.Max(0.001, timeout.TotalSeconds),
-            strict = _strict,
-        });
-        long start = Stopwatch.GetTimestamp();
-        string? answer = freshHost || !Forks || _static.Contains(mutantId)
-            ? await RunAloneAsync(request, timeout, cancellationToken)
-            : await RunForkedAsync(request, timeout, cancellationToken);
-        TimeSpan elapsed = Stopwatch.GetElapsedTime(start);
+            ["mutant"] = mutantId,
+            ["tests"] = null,
+            ["hitLimit"] = hitLimit,
+            ["memory"] = hitLimit > 0 ? _memory : 0,
+            ["timeout"] = Math.Max(0.001, timeout.TotalSeconds),
+            ["strict"] = _strict,
+        };
+        TimeSpan elapsed;
+        string? answer;
+        // A mutant in code that runs on load always comes as one for a fresh host; a fork of the bare server is one.
+        if (Forks && (!freshHost || _static.Contains(mutantId)) && await ServerOfAsync(mutantId, cancellationToken) is { } server)
+        {
+            request["tests"] = all ? null : new JsonArray([.. tests.Select(t => _positions[t]).Order().Select(at => JsonValue.Create(at))]);
+            (answer, elapsed) = server == _warm ? await ForkAsync() : await StartingPhpUnitAsync(ForkAsync);
+        }
+        else
+        {
+            request["tests"] = all ? null : new JsonArray([.. tests.Select(t => JsonValue.Create(t))]);
+            (answer, elapsed) = await StartingPhpUnitAsync(() => TimedAsync(() => RunAloneAsync(mutantId, request.ToJsonString(), timeout, cancellationToken)));
+        }
+
         if (answer is null)
         {
             // The mutant ended the process: a fatal error, or a call of exit.
@@ -224,8 +256,31 @@ public sealed class PhpTestRunner : ITestRunner
             "survived" => new MutantRunResult(MutantStatus.Survived, null, elapsed),
             "timeout" => new MutantRunResult(MutantStatus.Timeout, null, timeout),
             "hit-limit" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit)),
+            "memory-limit" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MemoryLimitReason(_memory)),
             _ => new MutantRunResult(MutantStatus.Killed, document.RootElement.GetProperty("test").GetString(), elapsed),
         };
+
+        Task<(string?, TimeSpan)> ForkAsync() => TimedAsync(() => RunForkedAsync(server, request, timeout, cancellationToken));
+
+        static async Task<(string?, TimeSpan)> TimedAsync(Func<Task<string?>> run)
+        {
+            long start = Stopwatch.GetTimestamp();
+            string? answer = await run();
+            return (answer, Stopwatch.GetElapsedTime(start));
+        }
+
+        async Task<(string?, TimeSpan)> StartingPhpUnitAsync(Func<Task<(string?, TimeSpan)>> run)
+        {
+            await _alone.WaitAsync(cancellationToken);
+            try
+            {
+                return await run();
+            }
+            finally
+            {
+                _alone.Release();
+            }
+        }
     }
 
     /// <summary>The tests with those they depend on (<c>#[Depends]</c>): PHPUnit skips a test when one of them did not run.</summary>
@@ -244,9 +299,19 @@ public sealed class PhpTestRunner : ITestRunner
         return [.. all];
     }
 
+    /// <summary>
+    /// The least memory a mutant gets. It gets twice what all tests together take without one, as with Infection; more than
+    /// that is a loop or a recursion without an end.
+    /// </summary>
+    internal const long LeastMemory = 32 << 20;
+
+    /// <summary>What a report says of a mutant that takes too much memory.</summary>
+    internal static string MemoryLimitReason(long bytes) =>
+        string.Create(CultureInfo.InvariantCulture, $"The tests took more than {bytes >> 20} MB of memory; without the mutant they take at most half.");
+
     private const string TimedOut = """{"status":"timeout"}""";
 
-    private async Task<string?> RunAloneAsync(string request, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<string?> RunAloneAsync(int mutantId, string request, TimeSpan timeout, CancellationToken cancellationToken)
     {
         string name = Path.Combine(_options.RuntimeDirectory, "run-" + Interlocked.Increment(ref _files).ToString(CultureInfo.InvariantCulture));
         (string input, string output) = (name + ".request.json", name + ".answer.json");
@@ -254,7 +319,9 @@ public sealed class PhpTestRunner : ITestRunner
         try
         {
             await File.WriteAllTextAsync(input, request, cancellationToken);
-            ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PhpPath, [_script, "once", input, output], _options.SandboxDirectory, ProcessEnvironment(), timeout, cancellationToken);
+            Dictionary<string, string?> environment = ProcessEnvironment();
+            environment["MUTATE_CONSTANT"] = mutantId.ToString(CultureInfo.InvariantCulture);
+            ProcessResult run = await ProcessRunner.RunAsync(_options.Engine.PhpPath, [_script, "once", input, output], _options.SandboxDirectory, environment, timeout, cancellationToken);
             return File.Exists(output) ? await File.ReadAllTextAsync(output, cancellationToken) : run.TimedOut ? TimedOut : null;
         }
         finally
@@ -264,59 +331,77 @@ public sealed class PhpTestRunner : ITestRunner
         }
     }
 
-    private async Task<string?> RunForkedAsync(string request, TimeSpan timeout, CancellationToken cancellationToken)
+    private async Task<string?> RunForkedAsync(Server from, JsonObject request, TimeSpan timeout, CancellationToken cancellationToken)
     {
-        TestWorker worker = _idle.TryTake(out TestWorker? idle) ? idle : await StartWorkerAsync(cancellationToken);
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(timeout + _options.Grace);
-        string? answer = null;
-        try
+        // A fork that ends without an answer still gets one from the server. Without one the server itself is gone, which
+        // may be another mutant's doing: once more with a new one.
+        for (int attempt = 1; ; attempt++)
         {
-            answer = await worker.SendAsync(request, limit.Token) ? await worker.ReadAsync(limit.Token) : null;
-            return answer;
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            return TimedOut;
-        }
-        finally
-        {
-            if (answer is null)
+            PhpForkServer server = await StartedAsync(from, cancellationToken);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            limit.CancelAfter(timeout + _options.Grace);
+            try
             {
-                await worker.StopAsync();
+                string? answer = await server.AskAsync((JsonObject)request.DeepClone(), limit.Token);
+                if (answer is not null || attempt == 2)
+                {
+                    return answer;
+                }
             }
-            else
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
-                _idle.Add(worker);
+                // The server stops a fork at its limit, so it hangs itself.
+                await server.DisposeAsync();
+                return TimedOut;
             }
         }
     }
 
-    private async Task<TestWorker> StartWorkerAsync(CancellationToken cancellationToken)
+    /// <summary>The server whose forks can run a mutant; null when it needs a process of its own.</summary>
+    private async Task<Server?> ServerOfAsync(int mutantId, CancellationToken cancellationToken)
     {
-        Dictionary<string, string?> environment = ProcessEnvironment();
-        // As paratest does, so that tests can use a database of their own per process.
-        environment["TEST_TOKEN"] = Interlocked.Increment(ref _workers).ToString(CultureInfo.InvariantCulture);
-        TestWorker worker = TestWorker.Start(_options.Engine.PhpPath, [_script, "serve", _classes], _options.SandboxDirectory, environment);
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        limit.CancelAfter(_options.StartTimeout);
-        string? ready = null;
+        foreach (Server server in _static.Contains(mutantId) ? [_bare] : new[] { _warm, _bare })
+        {
+            if (!(await StartedAsync(server, cancellationToken)).Settled.Contains(mutantId))
+            {
+                return server;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The process that forks; a new one when it has ended.</summary>
+    private async Task<PhpForkServer> StartedAsync(Server server, CancellationToken cancellationToken)
+    {
+        if (server.Process is { Ended: false } running)
+        {
+            return running;
+        }
+
+        await server.Starting.WaitAsync(cancellationToken);
         try
         {
-            ready = await worker.ReadAsync(limit.Token);
-        }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        {
-            // Said below.
-        }
+            if (server.Process is { Ended: false } started)
+            {
+                return started;
+            }
 
-        if (ready is null)
-        {
-            await worker.StopAsync();
-            throw new TreeRunFailedException($"A PHPUnit worker did not start: {TreeBuild.Tail(worker.Log)}");
-        }
+            if (server.Process is { } ended)
+            {
+                server.Process = null;
+                await ended.DisposeAsync();
+            }
 
-        return worker;
+            return server.Process = await PhpForkServer.StartAsync(
+                () => TestWorker.Start(_options.Engine.PhpPath, server.Arguments, _options.SandboxDirectory, ProcessEnvironment()),
+                _options.StartTimeout,
+                cancellationToken);
+        }
+        finally
+        {
+            server.Starting.Release();
+        }
     }
 
     private Dictionary<string, string?> ProcessEnvironment()
@@ -329,10 +414,27 @@ public sealed class PhpTestRunner : ITestRunner
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        while (_idle.TryTake(out TestWorker? worker))
+        foreach (Server server in new[] { _warm, _bare })
         {
-            await worker.StopAsync().ConfigureAwait(false);
+            if (server.Process is { } process)
+            {
+                server.Process = null;
+                await process.DisposeAsync().ConfigureAwait(false);
+            }
+
+            server.Starting.Dispose();
         }
+
+        _alone.Dispose();
+    }
+
+    private sealed class Server(string[] arguments)
+    {
+        public string[] Arguments { get; } = arguments;
+
+        public SemaphoreSlim Starting { get; } = new(1, 1);
+
+        public PhpForkServer? Process { get; set; }
     }
 
     /// <summary>PHP writes an empty map as an empty list.</summary>
