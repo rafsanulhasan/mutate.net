@@ -141,6 +141,10 @@ public sealed class ProductJourneyTests : IAsyncLifetime
         Customer customer = await _bank.NewCustomerAsync(income: 9000m);
         ProductContract frozen = await OpenAsync(code, customer, 1000m);
         ProductContract open = await OpenAsync(code, customer, 1000m);
+
+        // Month end goes by start date: the frozen account has to come first to show that the next one still has its turn.
+        IContractRepository contracts = _scope.ServiceProvider.GetServices<IContractRepository>().Single(c => c.Product == code);
+        await contracts.AddAsync(frozen with { StartsOn = frozen.StartsOn.AddDays(-1) }, BankFixture.Token);
         IAccountRepository accounts = _scope.ServiceProvider.GetRequiredService<IAccountRepository>();
         (await accounts.GetAsync(frozen.AccountId, BankFixture.Token))!.Freeze();
         int before = (await StatementAsync(frozen)).Length;

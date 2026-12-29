@@ -176,6 +176,15 @@ type ProductJourneyTests() =
         let customer = bank.NewCustomer(income = 9000m)
         let frozen = openContract code customer 1000m
         let active = openContract code customer 1000m
+
+        // Month end goes by start date: the frozen account has to come first to show that the next one still has its turn.
+        let contracts = bank.Ports.Contracts |> List.find (fun c -> c.Product = code)
+
+        contracts.Add
+            { frozen with
+                StartsOn = frozen.StartsOn.AddDays -1
+            }
+
         (bank.Account frozen.AccountId).Freeze()
         let before = entries frozen
 

@@ -229,6 +229,10 @@ func TestMonthEndPassesOverFrozenAccounts(t *testing.T) {
 			customer := fixture.NewCustomer(t, income(9_000_00))
 			frozen := openContract(t, desk, customer, 1_000_00)
 			open := openContract(t, desk, customer, 1_000_00)
+
+			// Month end goes by start date: the frozen account has to come first to show that the next one still has its turn.
+			frozen.StartsOn--
+			fixture.Contracts[code].Add(frozen)
 			frozenAccount, _ := fixture.AccountRepository.Get(frozen.AccountID)
 			if err := frozenAccount.Freeze(); err != nil {
 				t.Fatal(err)
