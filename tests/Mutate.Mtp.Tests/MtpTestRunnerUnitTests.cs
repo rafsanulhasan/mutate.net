@@ -15,7 +15,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
     private MtpTestRunnerOptions Options(int concurrency = 1, int? maxConcurrency = null, string? filter = null, Func<DiscoveredTest, bool>? leaveOut = null, int? batchSize = null,
         RunTimings? timings = null, List<CoverageProgress>? progress = null, Func<DiscoveredTest, string?>? fingerprint = null, bool vary = false, TimeSpan? coverageTimeout = null,
-        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null) => new()
+        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null) => new()
         {
             TestApplicationPath = _output.Application,
             MutatedAssemblyPath = mutated ?? (more is null ? _output.Mutated : null),
@@ -42,7 +42,30 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             PropertyInputsFixed = inputs is null ? null : inputs.Add,
             KeepWorkingDirectory = keep,
             Precompiler = precompiler,
+            // Not that of this machine: the hosts and their process ids are made up.
+            Memory = memory ?? new Memory().Shared,
         };
+
+    /// <summary>A machine with room for as many hosts as <see cref="Room"/> says, or any number.</summary>
+    private sealed class Memory
+    {
+        private const long Megabyte = 1024 * 1024;
+
+        public Memory() => Shared = new HostMemory(() => Total == 0 ? default : new MemoryUse((Used + (Running * 100)) * Megabyte, Total * Megabyte), _ => 100 * Megabyte, () => Kills, _ => { }, TimeProvider.System);
+
+        public HostMemory Shared { get; }
+
+        public long Total { get; set; }
+
+        public long Used { get; set; }
+
+        public long Kills { get; set; }
+
+        private int Running => Shared.Running;
+
+        /// <summary>Room for this many hosts beside what must stay free.</summary>
+        public static Memory For(int hosts) => new() { Total = 10_000, Used = 10_000 - 512 - (hosts * 100) };
+    }
 
     private static MtpTestRunner NewRunner(MtpTestRunnerOptions options, ITestPlatforms platforms) => new(options, platforms, new SteppingTime(TimeSpan.FromSeconds(1)));
 
@@ -1829,5 +1852,196 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Multiple(
             () => coverage.Tests.ShouldHaveSingleItem().Fingerprint.ShouldBe(fingerprint),
             () => result.ShouldBe(expected));
+    }
+
+    [Fact]
+    public async Task No_more_hosts_start_than_memory_allows()
+    {
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1));
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 6, memory: Memory.For(hosts: 3).Shared), platforms);
+
+        await Should.NotThrowAsync(() => runner.WarmUpAsync(Token));
+        MutantRunResult[] results = await Task.WhenAll(Enumerable.Range(0, 12).Select(_ => runner.RunMutantAsync(1, ["a"], s_long, Token)));
+
+        Assert.Multiple(
+            () => platforms.Hosts.Count.ShouldBe(3),
+            () => results.ShouldAllBe(r => r.Status == MutantStatus.Killed));
+    }
+
+    [Fact]
+    public async Task A_test_project_without_a_host_gets_the_place_of_an_idle_one_of_another()
+    {
+        Memory memory = Memory.For(hosts: 2);
+        var unitHosts = new FakePlatforms(FakeTest.Kills("a", 1));
+        var integrationHosts = new FakePlatforms(FakeTest.Kills("b", 1));
+        await using MtpTestRunner unit = NewRunner(Options(concurrency: 4, memory: memory.Shared), unitHosts);
+        using var output = new FakeOutput();
+        await using MtpTestRunner integration = NewRunner(new MtpTestRunnerOptions
+        {
+            TestApplicationPath = output.Application,
+            MutatedAssemblyPath = output.Mutated,
+            MutantCount = 5,
+            WorkingDirectory = output.Work,
+            Concurrency = 4,
+            Memory = memory.Shared,
+        }, integrationHosts);
+        await unit.WarmUpAsync(Token);
+        unitHosts.Hosts.Count.ShouldBe(2);
+
+        MutantRunResult result = await integration.RunMutantAsync(1, ["b"], s_long, Token);
+
+        Assert.Multiple(
+            () => result.Status.ShouldBe(MutantStatus.Killed),
+            () => unitHosts.Hosts.Count(h => h.Disposed).ShouldBe(1),
+            () => memory.Shared.Running.ShouldBe(2));
+        // The one that is left still works.
+        (await unit.RunMutantAsync(1, ["a"], s_long, Token)).Status.ShouldBe(MutantStatus.Killed);
+    }
+
+    [Fact]
+    public async Task A_host_that_is_done_ends_when_memory_has_become_short()
+    {
+        Memory memory = Memory.For(hosts: 3);
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1));
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 3, memory: memory.Shared), platforms);
+        await runner.WarmUpAsync(Token);
+        memory.Used += 200;
+
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
+
+        Assert.Multiple(
+            () => platforms.Hosts.Count(h => h.Disposed).ShouldBe(1),
+            () => memory.Shared.Running.ShouldBe(2),
+            // It was asked whether the test passes without the mutant before it went.
+            () => runner.UncheckedVerdicts.ShouldBeEmpty());
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(MtpTestRunner.MaxLost - 1)]
+    public async Task A_mutant_whose_host_the_system_ended_is_tested_again(int times)
+    {
+        var memory = new Memory();
+        int runs = 0;
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1))
+        {
+            Configure = h => h.BeforeRun = _ =>
+            {
+                if (++runs <= times)
+                {
+                    memory.Kills++;
+                    throw new HostFailedException("gone");
+                }
+
+                return Task.CompletedTask;
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(memory: memory.Shared), platforms);
+
+        MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, Token);
+
+        Assert.Multiple(
+            () => result.Status.ShouldBe(MutantStatus.Killed),
+            () => platforms.Hosts.Count.ShouldBe(times + 1));
+    }
+
+    [Fact]
+    public async Task A_host_that_crashes_by_itself_is_a_runtime_error()
+    {
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1)) { Configure = h => h.BeforeRun = _ => throw new HostFailedException("gone") };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        (await runner.RunMutantAsync(1, ["a"], s_long, Token)).Status.ShouldBe(MutantStatus.RuntimeError);
+        platforms.Hosts.Count.ShouldBe(1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Hosts_that_the_system_ends_again_and_again_end_the_run_with_the_reason(bool coverage)
+    {
+        var memory = new Memory { Total = 1000 };
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1))
+        {
+            Configure = h => h.BeforeRun = _ =>
+            {
+                memory.Kills++;
+                throw new HostFailedException("gone");
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(memory: memory.Shared), platforms);
+
+        (await Should.ThrowAsync<NotEnoughMemoryException>(() => coverage ? runner.RunCoveragePassAsync(Token) : runner.RunMutantAsync(1, ["a"], s_long, Token)))
+            .Message.ShouldStartWith("Not enough memory: the system ended test processes again and again, also with only 1 at a time.");
+    }
+
+    [Fact]
+    public async Task A_batch_of_the_coverage_pass_whose_host_the_system_ended_runs_again()
+    {
+        var memory = new Memory();
+        int runs = 0;
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1), FakeTest.Kills("b", 2))
+        {
+            Configure = h => h.BeforeRun = _ =>
+            {
+                if (++runs == 1)
+                {
+                    memory.Kills++;
+                    throw new HostFailedException("gone");
+                }
+
+                return Task.CompletedTask;
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(memory: memory.Shared), platforms);
+        CoverageResult? coverage = null;
+
+        await Should.NotThrowAsync(async () => coverage = await runner.RunCoveragePassAsync(Token));
+
+        Assert.Multiple(
+            () => coverage!.Tests.Select(t => t.TestId).ShouldBe(["a", "b"]),
+            () => coverage!.Tests.ShouldAllBe(t => t.Passed),
+            () => coverage!.Tests.Select(t => t.CoveredMutantIds.Single()).ShouldBe([1, 2]));
+    }
+
+    [Fact]
+    public async Task Verdicts_are_unchecked_until_the_host_has_been_looked_at()
+    {
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1), FakeTest.Kills("b", 2));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        runner.UncheckedVerdicts.ShouldBeEmpty();
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
+        await runner.RunMutantAsync(3, ["b"], s_long, Token);
+
+        runner.UncheckedVerdicts.Order().ShouldBe([1, 3]);
+        await runner.FindDoubtfulVerdictsAsync(Token);
+
+        runner.UncheckedVerdicts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task A_host_whose_tests_are_given_up_is_not_used_again()
+    {
+        using var stop = new CancellationTokenSource();
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1))
+        {
+            Configure = h => h.BeforeRun = host =>
+            {
+                if (host.ActiveMutant != 1)
+                {
+                    return Task.CompletedTask;
+                }
+
+                stop.Cancel();
+                return Task.Delay(Timeout.Infinite, CancellationToken.None);
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+
+        await Should.ThrowAsync<OperationCanceledException>(() => runner.RunMutantAsync(1, ["a"], s_long, stop.Token));
+
+        Assert.Multiple(
+            () => platforms.Hosts.ShouldHaveSingleItem().Disposed.ShouldBeTrue(),
+            () => runner.UncheckedVerdicts.ShouldBeEmpty());
     }
 }

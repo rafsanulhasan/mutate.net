@@ -332,7 +332,12 @@ C# and F# runs start one test host per logical core (at most 16) instead of one 
 the hosts leaving cores idle (tests that wait on I/O, delays or locks) they raise it, up to three times the cores (at most
 24); they also add hosts while mutants run. Runs in the other languages start with half the cores, look at the cores every second while mutants run and add
 processes when cores sit idle, up to twice the cores; JavaScript/TypeScript gets at most one per core. None is added when memory is over 70%
-full. An explicit `--concurrency` is kept as given. See [docs/performance.md](docs/performance.md#enterprise-solutions).
+full. An explicit `--concurrency` is kept as given, unless C# or F# test hosts [do not fit in memory](docs/performance.md#little-memory). See [docs/performance.md](docs/performance.md#enterprise-solutions).
+
+### Stopping a run
+
+Ctrl+C (or SIGTERM) ends a run in order: it keeps the verdicts it reached, writes the reports, deletes its work folder and exits with code 4. The next run
+tests only the rest. See [docs/budgets.md](docs/budgets.md#a-run-that-is-stopped).
 
 ### Mutant and time budgets
 
@@ -438,7 +443,7 @@ mutants. **Timeouts, hit limits and compile errors do not count as mutants:** th
 score (killed ÷ (killed + survived + no coverage)), and every report shows their counts on their own, next to runtime
 errors and ignored mutants. The HTML report draws the score against the thresholds
 and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
-arguments or config, 3 score below `--break-at`, 4 the run is incomplete (cancelled, or a budget left mutants untested),
+arguments or config, 3 score below `--break-at`, 4 the run is incomplete (stopped, or a budget left mutants untested),
 5 a mutant survived and `--fail-on-survivors` is set.
 
 Commands: `run` (default), `list-mutators`, `init` (writes `mutate.json`), `migrate` (converts Stryker.NET configs),

@@ -150,6 +150,9 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
     }
 
     /// <inheritdoc />
+    public IReadOnlyCollection<int> UncheckedVerdicts => [.. runners.SelectMany(r => r.UncheckedVerdicts).Distinct()];
+
+    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         foreach (ITestRunner runner in runners)

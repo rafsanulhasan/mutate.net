@@ -402,6 +402,23 @@ The preview8 column is from another container of the same size. What changed for
   `Bank.Application` with all tests took 82 s with 12 hosts and 105 s with 8. This costs memory: 5 GB instead of 3.7 GB. Nothing is added when memory is over
   70% full, and `--concurrency` fixes the number.
 
+### Little memory
+
+C# and F# runs start only as many test hosts as fit in the memory of the machine or the container, also with `--concurrency`. About a tenth stays free. When
+memory gets short, idle hosts end, and a test project that needs a host gets the place of an idle one of another project. If the system ends a
+host all the same, its mutant is tested again with fewer hosts. The run says "memory is short" with the number of hosts.
+
+`Bank.Application` with all tests, on 4 cores:
+
+| Memory | Before | Now |
+| ---: | --- | --- |
+| No limit | 93 s | 84 s |
+| 1.5 GB | the system ended the run | 3 min 1 s |
+| 1 GB | the system ended the run | 3 min 15 s |
+
+When not even one host can stay, the run stops with exit code 4, keeps its verdicts and says how much memory there is. Below about 900 MB it warns at
+the start: the system can then end mutate.net itself, which no program can report.
+
 What is left on fast unit tests is the request itself: Mutato calls xUnit inside its worker process, and mutate.net sends each request over
 Microsoft.Testing.Platform.
 

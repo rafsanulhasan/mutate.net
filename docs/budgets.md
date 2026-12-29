@@ -82,5 +82,23 @@ A run in which a budget left mutants untested is incomplete:
 A budget that covers every mutant that needs a test run leaves the run complete, and its exit code is that of any
 other run (0, or 3 or 5 when the score or a survivor fails it).
 
+## A run that is stopped
+
+Ctrl+C, the stop signal that CI servers and containers send (SIGTERM) and a closed terminal all end a run the same way, in every language:
+
+- The mutants being tested are given up at once. The verdicts so far are kept, except those from the last 200 ms, because the signal can reach
+  a test process first and make it look like a killed mutant. C# and F# runs take up to 5 seconds to check the verdicts they have.
+- The reports are written, and the mutants without a verdict are `Ignored` ("Not tested: the run was stopped before.").
+- The verdicts are saved, so the next run tests only the rest. On the Calculator in C#, a run stopped after 42 of 604 mutants was followed by one that
+  tested 562.
+- The test processes end and the work folder is deleted. The exit code is 4.
+
+Asked a second time, more than a second later, the process ends at once.
+
+A run that is killed (`kill -9`, or by a system without memory) cannot do any of this. C#, F# and the other languages save their verdicts every 10 seconds
+for that case, and the next run cleans up the work folder. On Linux a test that a mutant made loop ends by itself soon after.
+
+Two runs cannot share an output folder. The second one stops with exit code 1 and a message; `--output` gives it a folder of its own.
+
 Budgets sit in the scheduler that every language shares, so they work the same for C#, F#, JavaScript/TypeScript,
 Rust, Go, Python, Java, C, C++ and PHP, and for solution runs, where the budget is for the whole solution.

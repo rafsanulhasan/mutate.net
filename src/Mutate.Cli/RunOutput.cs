@@ -19,7 +19,7 @@ internal enum OutputFormat
 /// What a run records for its end-of-run summary and exit code: the output format, the completion state, the
 /// report and the files written. Filled in as the run goes, so even a run that fails early can be summarized.
 /// </summary>
-internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
+internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : IDisposable
 {
     /// <summary>Most survivors listed in the JSON summary.</summary>
     public const int MaxSurvivors = 20;
@@ -65,6 +65,39 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null)
 
     /// <summary>Shows the run on a dashboard while it goes on; null when that is off.</summary>
     public LiveReporter? Live { get; set; }
+
+    /// <summary>True for one part of a run over projects of several languages.</summary>
+    public bool IsPart { get; init; }
+
+    /// <summary>Which <c>--mutate</c> patterns match a file.</summary>
+    public MutatePatterns Patterns { get; } = new();
+
+    private OutputLock? _lock;
+
+    /// <summary>Takes the output folder until the run ends; false, with the reason on <paramref name="error"/>, when another run has it.</summary>
+    public bool TryLock(string outputDirectory, TextWriter error)
+    {
+        if (_lock?.Directory == outputDirectory)
+        {
+            return true;
+        }
+
+        _lock?.Dispose();
+        _lock = OutputLock.TryTake(outputDirectory);
+        if (_lock is null)
+        {
+            error.WriteLine(OutputLock.InUse(outputDirectory));
+        }
+
+        return _lock is not null;
+    }
+
+    /// <summary>Gives the output folder back.</summary>
+    public void Dispose()
+    {
+        _lock?.Dispose();
+        _lock = null;
+    }
 
     private readonly TimeProvider _time = time ?? TimeProvider.System;
 

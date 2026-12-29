@@ -319,8 +319,8 @@ public static class CliApp
                                         without it they run in a fresh process, with every test, or for a
                                         C# or F# static field or property the tests that read it.
               --no-test                 Only build the mutated assembly and the report; run no tests.
-              --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
-                                        others keep earlier results or are ignored.
+              --since <git-ref>         Only test mutants in files (or covered by tests) changed since the branch
+                                        left the ref; others keep earlier results or are ignored.
               --no-result-cache         Run every mutant, ignoring results saved by earlier runs, and save none.
               --incremental             Reuse verdicts from the portable incremental file and update it, so another
                                         machine or a fresh clone (CI) reuses them: commit it or keep it in a CI cache.
@@ -670,7 +670,7 @@ public static class CliApp
     /// </summary>
     private static async Task<int> RunWithSummaryAsync(CommandLine commandLine, string commandName, TextWriter output, TextWriter error, CliHost host, CancellationToken cancellationToken)
     {
-        var run = new RunRecord(output, host.Time);
+        using var run = new RunRecord(output, host.Time);
         if (RunRecord.ParseFormat(commandLine.Value("--format")) is not { } format)
         {
             error.WriteLine($"Unknown format '{commandLine.Value("--format")}'. Use text or json.");
@@ -715,6 +715,11 @@ public static class CliApp
         long start = host.Time.GetTimestamp();
         var steps = new StepReporter(output, commandLine.Has("--verbose"), host.Time);
         steps.Detail(string.Create(CultureInfo.InvariantCulture, $"mutate.net {Version} on .NET {Environment.Version}, {Environment.ProcessorCount} logical cores; tool start-up took {StepReporter.SinceProcessStart().TotalSeconds:F1} s"));
+
+        if (HostMemory.Warning() is { } littleMemory)
+        {
+            steps.Line(littleMemory);
+        }
 
         // Config files first, command line on top. A Stryker.NET config is converted when there is no file of our own.
         string here = host.CurrentDirectory;
@@ -780,6 +785,12 @@ public static class CliApp
 
         run.FailOnSurvivors |= config.FailOnSurvivors == true;
 
+        if (CheckMutatorNames(commandLine, files, language, selection) is { } unknownName)
+        {
+            error.WriteLine(unknownName);
+            return UsageError;
+        }
+
         // A mutate.json's paths are relative to its own folder; a Stryker config's to the folder Stryker runs in.
         string baseDirectory = files.BaseDirectory;
         string configNames = files.Paths.Count == 0 ? "none" : string.Join(", ", files.Paths);
@@ -792,6 +803,47 @@ public static class CliApp
         return selection is { IsSingle: false, Others.Count: > 0 }
             ? await ProjectsRun.RunAsync(request, selection, cancellationToken)
             : await RunSelectionAsync(request, steps, cancellationToken);
+    }
+
+    /// <summary>Tells which <c>--mutate</c> patterns match no file; false when that is all of them, and the run has to stop.</summary>
+    internal static bool CheckPatterns(RunRecord run, TextWriter error)
+    {
+        if (run.Patterns.MatchNothing)
+        {
+            error.WriteLine(run.Patterns.Error());
+            return false;
+        }
+
+        if (run.Patterns.Warning() is { } warning)
+        {
+            error.WriteLine(warning);
+        }
+
+        return true;
+    }
+
+    /// <summary>What is wrong with a mutator's name on the command line or in the settings of the run; null when nothing is.</summary>
+    private static string? CheckMutatorNames(CommandLine commandLine, ConfigFiles files, string? language, ProjectSelection? selection)
+    {
+        string?[] languages = selection is null ? [language] : [.. ProjectsRun.Languages(selection)];
+        MutateConfig[] configs = [.. languages.Select(files.ConfigFor)];
+        return MutatorNames.Check(
+            [
+                ("--exclude-mutator", commandLine.Values("--exclude-mutator")),
+                ("--include-mutator", commandLine.Values("--include-mutator")),
+                ("\"excludeMutators\"", configs.SelectMany(c => c.ExcludeMutators)),
+                ("\"includeMutators\"", configs.SelectMany(c => c.IncludeMutators)),
+            ],
+            [.. commandLine.Values("--disable-equivalent-filter"), .. configs.SelectMany(c => c.DisableEquivalentFilters)]);
+    }
+
+    /// <summary>Tells about names on the command line that are for another language than the run's. Settings files can serve many.</summary>
+    private static void TellNamesOfOtherLanguages(CommandLine commandLine, IReadOnlyList<string> components, RunRecord run, StepReporter steps)
+    {
+        if (!run.IsPart && MutatorNames.OfOtherLanguages([.. commandLine.Values("--exclude-mutator"), .. commandLine.Values("--include-mutator")], components) is { Count: > 0 } others)
+        {
+            steps.Line($"note: {string.Join(", ", others)}: a mutator of another language; it changes nothing here.");
+        }
     }
 
     /// <summary>What a run is asked to do, once its config is read.</summary>
@@ -874,6 +926,12 @@ public static class CliApp
             }
         }
 
+        if (!run.TryLock(solutionOptions.OutputDirectory, error))
+        {
+            return Failure;
+        }
+
+        TellNamesOfOtherLanguages(commandLine, s_dotnetLanguages, run, steps);
         steps.Live = run.Live ??= await StartLiveAsync(solutionOptions.Live, commandLine, config, several.Folder, startedAt, error, host, cancellationToken);
         return await SolutionRun.RunAsync(new SolutionRun.Context(commandLine, config, configNames, baseDirectory, several, solutionOptions, steps, output, error, startedAt, start, solutionIlMode) { Run = run, Host = host, FSharpFilter = fsharpOptions.Filter, FSharpConfig = fsharpConfig }, cancellationToken);
     }
@@ -1068,6 +1126,12 @@ public static class CliApp
             steps.Line("note: --runsettings applies to C# and F# projects only.");
         }
 
+        if (!run.TryLock(outputDirectory, error))
+        {
+            return Failure;
+        }
+
+        TellNamesOfOtherLanguages(commandLine, [component], run, steps);
         steps.Live = run.Live ??= await StartLiveAsync(runOptions.Live, commandLine, config, Path.GetDirectoryName(project)!, startedAt, error, host, cancellationToken);
 
         // Build the tests first: that also builds the project, so the mutation load below finds its outputs.
@@ -1153,6 +1217,11 @@ public static class CliApp
             }
         }
 
+        if (!runTests && dotnet && TestProjects.References(project).Count > 0)
+        {
+            await SolutionRun.BuildReferencesAsync(project, Path.GetFileName(project), properties, steps, host, cancellationToken);
+        }
+
         if (FrameworkRun.ByFramework(testApplications, t => t, project).Count > 1)
         {
             // The test projects load builds of the project for different frameworks, and each needs mutants of its own.
@@ -1224,6 +1293,15 @@ public static class CliApp
             error.WriteLine($"warning: {warning}");
         }
 
+        if (result.Errors.Count == 0)
+        {
+            run.Patterns.Look(filter.IncludeFiles, Path.GetDirectoryName(project)!, component, result.Mutants.Select(m => m.FilePath));
+            if (!run.IsPart && !CheckPatterns(run, error))
+            {
+                return UsageError;
+            }
+        }
+
         foreach (string line in EquivalentDetails(result.EquivalentMutants))
         {
             steps.Detail(line);
@@ -1272,7 +1350,7 @@ public static class CliApp
                 HashSet<string> changed;
                 try
                 {
-                    changed = await GitChanges.SinceAsync(Path.GetDirectoryName(project)!, since, cancellationToken);
+                    changed = await GitChanges.SinceAsync(Path.GetDirectoryName(project)!, since, cancellationToken, steps.Line);
                 }
                 catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
                 {
@@ -1286,7 +1364,16 @@ public static class CliApp
             }
 
             ResultCache? cache = await LoadResultCacheAsync(commandLine, cachePath, incrementalPath, force, result.Mutants, projectDirectory, steps, host, cancellationToken);
-            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests);
+            Func<ResultCache, CancellationToken, Task> Save(IReadOnlyCollection<Mutant> judged) => async (verdicts, token) =>
+            {
+                await verdicts.SaveAsync(cachePath, judged, token, projectDirectory);
+                if (incrementalPath is not null)
+                {
+                    await verdicts.SaveAsync(incrementalPath, judged, token, projectDirectory);
+                }
+            };
+
+            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests, Checkpoint(result.Mutants, Save));
 
             try
             {
@@ -1348,7 +1435,7 @@ public static class CliApp
                         ProjectDirectory = projectDirectory,
                         Concurrency = schedulerOptions.MaxConcurrency ?? schedulerOptions.Concurrency,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, runOptions.Memory, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1358,10 +1445,10 @@ public static class CliApp
 
                 if (cache is not null)
                 {
-                    await cache.SaveAsync(cachePath, result.Mutants, cancellationToken, projectDirectory);
+                    // Also when the run is asked to stop only now: the verdicts are there.
+                    await Save(result.Mutants)(cache, CancellationToken.None);
                     if (incrementalPath is not null)
                     {
-                        await cache.SaveAsync(incrementalPath, result.Mutants, cancellationToken, projectDirectory);
                         output.WriteLine($"Incremental file: wrote {host.RelativeToCurrent(incrementalPath)}: {testing.Reused} verdicts reused, {testing.Tested} tested");
                     }
                 }
@@ -1377,23 +1464,18 @@ public static class CliApp
                 error.WriteLine("Fix the failing tests first: a mutant can only be judged against a passing test suite.");
                 return Failure;
             }
-            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException or TreeRunFailedException or CompiledRunFailedException)
+            catch (Exception ex) when (ex is HostFailedException or TestServerFailedException or RustRunFailedException or GoRunFailedException or PythonRunFailedException or TreeRunFailedException or CompiledRunFailedException or NotEnoughMemoryException)
             {
                 error.WriteLine(ex.Message);
                 return Failure;
             }
             finally
             {
-                // The runners delete their own sandboxes; drop the folder that held them once it is empty.
-                string work = Path.Combine(outputDirectory, "work");
-                if (Directory.Exists(work) && !Directory.EnumerateFileSystemEntries(work).Any())
-                {
-                    Directory.Delete(work);
-                }
+                DeleteEmptyWork(outputDirectory);
             }
         }
 
-        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null || result.Errors.Count > 0 ? null : await codeCoverage.ResultAsync(steps, $"mutate.net {Version}", cancellationToken);
+        Dictionary<string, CodeCoverage>? coverage = codeCoverage is null || result.Errors.Count > 0 ? null : await CoverageOfAsync(codeCoverage, testing, steps, cancellationToken);
         if (!dotnet && coverage?.Remove(project, out CodeCoverage? measured) == true)
         {
             // The module names the project file its own way.
@@ -1404,7 +1486,7 @@ public static class CliApp
         List<string> reportPaths;
         using (timings.Measure("reports"))
         {
-            reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, ReadSourceOf(result), host.Variable, cancellationToken);
+            reportPaths = await WriteReportsAsync(report, reporters, outputDirectory, thresholds, ReadSourceOf(result), host.Variable, testing is null ? cancellationToken : CancellationToken.None);
         }
 
         run.Report = report;
@@ -1417,7 +1499,10 @@ public static class CliApp
         {
             output.Write(TimingsReport.Format([result], testing, timings, schedulerOptions.Concurrency, host.Time.GetElapsedTime(start)));
         }
-        await PublishAsync(report, reporters, commandLine, config, Path.GetDirectoryName(project)!, ReadSourceOf(result), output, error, host, cancellationToken);
+        if (testing is not { Stopped: true })
+        {
+            await PublishAsync(report, reporters, commandLine, config, Path.GetDirectoryName(project)!, ReadSourceOf(result), output, error, host, cancellationToken);
+        }
 
         if (result.Errors.Count > 0)
         {
@@ -1435,6 +1520,38 @@ public static class CliApp
         }
 
         return run.ScoreExitCode(report, thresholds, error);
+    }
+
+    /// <summary>The runners delete their own sandboxes; this drops the folder that held them once it is empty.</summary>
+    internal static void DeleteEmptyWork(string outputDirectory)
+    {
+        string work = Path.Combine(outputDirectory, "work");
+        if (Directory.Exists(work) && !Directory.EnumerateFileSystemEntries(work).Any())
+        {
+            Directory.Delete(work);
+        }
+    }
+
+    /// <summary>Saves what is judged so far: every mutant but those whose verdict is still to be checked.</summary>
+    internal static Func<ResultCache, IReadOnlySet<int>, CancellationToken, Task> Checkpoint(IReadOnlyList<Mutant> mutants, Func<IReadOnlyCollection<Mutant>, Func<ResultCache, CancellationToken, Task>> save) =>
+        (verdicts, toCheck, token) => save([.. mutants.Where(m => !toCheck.Contains(m.Id))])(verdicts, token);
+
+    /// <summary>The code coverage of a run that tested its mutants; null when it was asked to stop, which must not wait for it.</summary>
+    internal static async Task<Dictionary<string, CodeCoverage>?> CoverageOfAsync(CodeCoverageRun run, SchedulerResult? testing, StepReporter steps, CancellationToken cancellationToken)
+    {
+        if (testing is { Stopped: true })
+        {
+            return null;
+        }
+
+        try
+        {
+            return await run.ResultAsync(steps, $"mutate.net {Version}", cancellationToken);
+        }
+        catch (OperationCanceledException) when (testing is not null && cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     /// <summary>What a run does with its report besides writing files: GitHub annotations, and the upload to a dashboard.</summary>
@@ -1560,7 +1677,8 @@ public static class CliApp
         /// <param name="completion">Where a run cut short is marked.</param>
         /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it; null for C# and F# projects together.</param>
         /// <param name="browserTests">See <see cref="TimeoutBase"/>.</param>
-        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false) => new()
+        /// <param name="checkpoint">See <see cref="SchedulerOptions.Checkpoint"/>.</param>
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false, Func<ResultCache, IReadOnlySet<int>, CancellationToken, Task>? checkpoint = null) => new()
         {
             Clock = Scheduler.Clock,
             Concurrency = Scheduler.Concurrency,
@@ -1584,10 +1702,14 @@ public static class CliApp
             // can leave more cores idle.
             AddWhenIdle = true,
             Cache = cache,
+            Checkpoint = checkpoint,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
             Completion = completion,
         };
+
+        /// <summary>Shares the memory of the machine among the .NET test hosts of the run.</summary>
+        internal HostMemory Memory { get; init; } = new();
 
         /// <summary>The .runsettings files of the test projects.</summary>
         internal RunSettingsSelection RunSettings { get; init; } = new();
@@ -2342,8 +2464,9 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, HostMemory memory, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
     {
+        memory.Limited = LittleMemoryPrinter(steps);
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
         int mutantCount = result.Mutants.Max(m => m.Id);
@@ -2368,6 +2491,7 @@ public static class CliApp
                 PropertySeed = propertySeed,
                 HitCountsVary = hitCountsVary,
                 Precompiler = precompiler,
+                Memory = memory,
                 PlaywrightTimeout = playwrightTimeout,
                 PlaywrightTimeoutSet = PlaywrightTimeoutPrinter(steps, testApplications[i], playwrightTimeout),
                 PropertyInputsFixed = PropertyInputsPrinter(steps, testApplications[i], propertySeed),
@@ -2415,6 +2539,7 @@ public static class CliApp
         CancellationToken cancellationToken)
     {
         await using var runner = new CompositeTestRunner(runners);
+        await using CancellationTokenRegistration stopping = SayWhenStopping(steps, cancellationToken);
         int pending = result.Mutants.Count(m => m.Status == MutantStatus.Pending);
         Action<SchedulerProgress> print = MutantProgressPrinter(steps, options.Concurrency, time);
         var progress = new SyncProgress<SchedulerProgress>(p =>
@@ -2429,6 +2554,14 @@ public static class CliApp
             () => MutantScheduler.RunAsync(result.Mutants, runner, options, progress, cancellationToken),
             cancellationToken);
     }
+
+    /// <summary>Says, once a run is asked to stop, that it still finishes what it is at.</summary>
+    internal static CancellationTokenRegistration SayWhenStopping(StepReporter steps, CancellationToken cancellationToken) =>
+        cancellationToken.Register(() => steps.Line("Stopping. The verdicts so far are kept; ask again to end at once."));
+
+    /// <summary>Says when memory, not the cores, decides how many test hosts run.</summary>
+    internal static Action<int> LittleMemoryPrinter(StepReporter steps) => hosts =>
+        steps.Line(string.Create(CultureInfo.InvariantCulture, $"  memory is short: no more than {hosts} test host(s) at once for now, so the run takes longer"));
 
     /// <summary>Prints the mutants tested so far, and the hosts that automatic concurrency adds.</summary>
     internal static Action<SchedulerProgress> MutantProgressPrinter(StepReporter steps, int concurrency, TimeProvider time)

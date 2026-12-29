@@ -6,6 +6,30 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ## [Unreleased]
 
+### Added
+
+- A run that is stopped keeps its verdicts, in every language: Ctrl+C, SIGTERM and a closed terminal end it in order, with the reports, the saved verdicts and
+  exit code 4. The next run tests only the rest. Verdicts are also saved every 10 seconds, for a run that is killed. See
+  [docs/budgets.md](docs/budgets.md#a-run-that-is-stopped).
+- C# and F# runs start only as many test hosts as memory allows, and move them to the test project that needs them. The Bank finishes with 1 GB; the system
+  ended it without a word before. See [docs/performance.md](docs/performance.md#little-memory).
+
+### Changed
+
+- `--since` compares with the commit where the branch left the ref, not with the ref's tip. What others added to `main` since no longer counts as changed.
+- `--mutate` patterns that match no file stop the run with exit code 2; it was a success before, also with `--break-at`. When only some match nothing,
+  the run warns.
+- An unknown name in `--exclude-mutator`, `--include-mutator`, `--disable-equivalent-filter` or their settings stops the run with exit code 2 and the
+  nearest name. It was ignored before.
+
+### Fixed
+
+- Two runs in one output folder crashed or mixed their results. The second one now stops with a message.
+- SIGTERM left the work folder and test processes behind.
+- `--no-test` on a solution or a project with references failed when they were never built. It builds them first.
+- Rust: a `match` whose `_` arm is behind `#[cfg]` no longer keeps the mutated crate from compiling.
+- After `kill -9`, a test that a mutant made loop kept a core busy for ever. On Linux it now ends by itself.
+
 ## [1.0.0-preview8] - 2026-12-27
 
 ### Added

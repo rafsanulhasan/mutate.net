@@ -30,6 +30,11 @@ internal static class ProjectsRun
             return CliApp.UsageError;
         }
 
+        if (!run.TryLock(options.OutputDirectory, error))
+        {
+            return CliApp.Failure;
+        }
+
         List<Part> parts = Parts(selection);
         IReadOnlyCollection<string> languages = Languages(selection);
         run.Kind = "projects";
@@ -44,11 +49,20 @@ internal static class ProjectsRun
         int? mutantsLeft = options.Scheduler.MaxMutants;
         TimeSpan? timeLeft = options.Scheduler.TimeBudget;
         int highestId = 0;
+        bool stopped = false;
         for (int i = 0; i < parts.Count; i++)
         {
             Part part = parts[i];
             string files = string.Join(", ", part.Files.Select(host.RelativeToCurrent));
             output.WriteLine($"mutate.net {CliApp.Version}: {i + 1} of {parts.Count}: {files}");
+            if (stopped)
+            {
+                string reason = $"Stopped before {files}.";
+                output.WriteLine($"  not run: {reason}");
+                run.Completion.MarkIncomplete(reason);
+                continue;
+            }
+
             if (mutantsLeft <= 0 || timeLeft <= TimeSpan.Zero)
             {
                 string reason = $"The budget ran out before {files}.";
@@ -88,16 +102,31 @@ internal static class ProjectsRun
             }
 
             var errors = new KeptWriter(error);
-            var record = new RunRecord(output, host.Time)
+            using var record = new RunRecord(output, host.Time)
             {
+                IsPart = true,
                 Live = run.Live,
                 FailOnSurvivors = config.FailOnSurvivors == true && !run.FailOnSurvivors,
             };
             run.Live?.NextPart(highestId);
-            int code = await RunPartAsync(
-                request with { CommandLine = ownLine, Config = config, Selection = part.Selection, Error = errors, Run = record },
-                cancellationToken);
+            int code;
+            try
+            {
+                code = await RunPartAsync(
+                    request with { CommandLine = ownLine, Config = config, Selection = part.Selection, Error = errors, Run = record },
+                    cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested && reports.Count > 0)
+            {
+                // Before it had a verdict; the projects before it have theirs.
+                stopped = true;
+                run.Completion.MarkIncomplete($"Stopped during {files}.");
+                continue;
+            }
+
+            stopped = cancellationToken.IsCancellationRequested;
             codes.Add(code);
+            run.Patterns.Add(record.Patterns);
             foreach (string reason in record.Completion.Reasons)
             {
                 run.Completion.MarkIncomplete(reason);
@@ -121,13 +150,22 @@ internal static class ProjectsRun
             output.WriteLine();
         }
 
+        // A part that failed or did not run had no look at its files.
+        if (codes.Count == parts.Count && !codes.Any(c => c is CliApp.Failure or CliApp.UsageError) && !stopped && !CliApp.CheckPatterns(run, error))
+        {
+            return CliApp.UsageError;
+        }
+
         MutationReport all = MutationReport.Combine(reports, request.StartedAt, host.Time.GetUtcNow(), options.Thresholds);
         string? Read(ReportProject project, string file) => readers[project.Path](project, file);
         run.Report = all;
         run.Testing = SchedulerResult.Combine(results);
-        run.ReportPaths = await CliApp.WriteReportsAsync(all, options.Reporters, options.OutputDirectory, options.Thresholds, Read, host.Variable, cancellationToken);
+        run.ReportPaths = await CliApp.WriteReportsAsync(all, options.Reporters, options.OutputDirectory, options.Thresholds, Read, host.Variable, CancellationToken.None);
         WriteSummary(output, all, options.Thresholds, run, host.Time.GetElapsedTime(request.Start));
-        await CliApp.PublishAsync(all, options.Reporters, commandLine, request.Config, request.BaseDirectory, Read, output, error, host, cancellationToken);
+        if (!stopped)
+        {
+            await CliApp.PublishAsync(all, options.Reporters, commandLine, request.Config, request.BaseDirectory, Read, output, error, host, cancellationToken);
+        }
 
         // A failure of any project first, then what the whole run says, then what a part's own thresholds say.
         if (codes.FirstOrDefault(c => c is CliApp.Failure or CliApp.UsageError) is not CliApp.Success and var failure)

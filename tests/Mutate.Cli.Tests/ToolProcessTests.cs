@@ -60,8 +60,11 @@ public sealed class ToolProcessTests : IDisposable
         Assert.StartsWith("Unknown option --é漢.\n", error, StringComparison.Ordinal);
     }
 
-    [Fact]
-    public async Task Ctrl_C_ends_the_run_as_incomplete()
+    [Theory]
+    [InlineData("-INT")]
+    [InlineData("-TERM")]
+    [InlineData("-HUP")]
+    public async Task A_signal_to_stop_ends_the_run_as_incomplete(string signal)
     {
         Assert.SkipWhen(OperatingSystem.IsWindows(), "On Windows Ctrl+C goes to every process of the console, the tests too.");
         using var engine = new FakeCommand(new FakeAnswer { DelayMilliseconds = 60_000 });
@@ -72,7 +75,7 @@ public sealed class ToolProcessTests : IDisposable
             await Task.Delay(20, TestContext.Current.CancellationToken);
         }
 
-        using Process kill = Process.Start("kill", ["-INT", process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
+        using Process kill = Process.Start("kill", [signal, process.Id.ToString(System.Globalization.CultureInfo.InvariantCulture)]);
         string error = await process.StandardError.ReadToEndAsync(TestContext.Current.CancellationToken);
         await process.WaitForExitAsync(TestContext.Current.CancellationToken);
 

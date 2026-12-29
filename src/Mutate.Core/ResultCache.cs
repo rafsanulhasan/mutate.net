@@ -48,6 +48,15 @@ public sealed class ResultCache
     /// </summary>
     public IReadOnlyDictionary<string, string> FileHashes { get; }
 
+    /// <summary>The cache as it is now; later verdicts do not change it.</summary>
+    public ResultCache Copy()
+    {
+        lock (_lock)
+        {
+            return new ResultCache(new Dictionary<MutantKey, Entry>(_entries), FileHashes);
+        }
+    }
+
     /// <summary>Loads a cache file; a missing, unreadable or other-version file gives an empty cache.</summary>
     public static async Task<ResultCache> LoadAsync(string path, CancellationToken cancellationToken)
     {

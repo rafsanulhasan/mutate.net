@@ -122,6 +122,49 @@ public sealed partial class MutatorDocumentTests
         Assert.Empty(unexplained);
     }
 
+    /// <summary>The names that <c>--exclude-mutator</c> is checked against, without a start of the engines: src/Mutate.Cli/mutators.txt.</summary>
+    [Theory]
+    [InlineData("js", "javascript")]
+    [InlineData("rust")]
+    [InlineData("go")]
+    [InlineData("python")]
+    [InlineData("java")]
+    [InlineData("cpp", "cpp", "assembly")]
+    [InlineData("php")]
+    [InlineData("wasm")]
+    [InlineData("native")]
+    [InlineData("llvm")]
+    public async Task The_names_that_options_are_checked_against_are_those_of_the_engine(string component, params string[] languages)
+    {
+        var ids = new SortedSet<string>(StringComparer.Ordinal);
+        foreach (string language in languages.DefaultIfEmpty(component))
+        {
+            ids.UnionWith((await ListAsync(language)).Select(m => m.Id));
+        }
+
+        if (Environment.GetEnvironmentVariable("MUTATE_UPDATE_DOCS") == "1")
+        {
+            string file = Path.Combine(RepositoryRoot(), "src", "Mutate.Cli", "mutators.txt");
+            await s_file.WaitAsync(TestContext.Current.CancellationToken);
+            try
+            {
+                string text = (await File.ReadAllTextAsync(file, TestContext.Current.CancellationToken)).ReplaceLineEndings("\n");
+                int start = text.IndexOf($"[{component}]\n", StringComparison.Ordinal);
+                int end = text.IndexOf("\n[", start, StringComparison.Ordinal);
+                string section = $"[{component}]\n{string.Join('\n', ids)}\n";
+                await File.WriteAllTextAsync(file, text[..start] + section + (end < 0 ? "" : text[(end + 1)..]), TestContext.Current.CancellationToken);
+            }
+            finally
+            {
+                s_file.Release();
+            }
+
+            return;
+        }
+
+        string.Join('\n', MutatorNames.All[component].Order(StringComparer.Ordinal)).ShouldBe(string.Join('\n', ids), "Run these tests once with MUTATE_UPDATE_DOCS=1.");
+    }
+
     private static string IdFor(string[] ids, int language) => ids.Length == 1 ? ids[0] : ids[language];
 
     private static string DisplayName(string language) => language switch

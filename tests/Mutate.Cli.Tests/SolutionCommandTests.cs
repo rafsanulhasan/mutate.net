@@ -188,6 +188,7 @@ public sealed class SolutionCommandTests : IDisposable
     {
         _cli.Write("old/shop/SHOP.csproj", "<Project />");
         _cli.Write("older/Shop/Shop.csproj", "<Project />");
+        _cli.Write("older/Shop/x.cs");
         Solution("src/Bills/Bills.csproj", "src/Shop/Shop.csproj", "old/shop/SHOP.csproj", "older/Shop/Shop.csproj");
 
         (int exit, string output, string error) = await RunAsync("--no-test", "--no-cache", "--il", "all", "--property", "A=b", "--mutate", "x.cs");

@@ -156,6 +156,12 @@ public abstract class TestHost : IAsyncDisposable
 
             return new HostRunResult(current.Results, stopped, elapsed) { StopReason = stopReason };
         }
+        catch (OperationCanceledException)
+        {
+            // Its tests go on, with the mutant active.
+            IsReusable = false;
+            throw;
+        }
         finally
         {
             Gate.Release();
