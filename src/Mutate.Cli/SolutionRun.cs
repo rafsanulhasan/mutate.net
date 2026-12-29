@@ -764,6 +764,12 @@ internal static class SolutionRun
         var progress = new CliApp.SyncProgress<SchedulerProgress>(p =>
         {
             steps.Live?.Report(p);
+            if (p.Auditing)
+            {
+                steps.Line(CliApp.AuditStarts);
+                return;
+            }
+
             if (p.Last is null && CliApp.AutoConcurrencyLine(p, options.Concurrency) is { } line)
             {
                 steps.Line(line);
@@ -957,6 +963,8 @@ internal static class SolutionRun
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
             }
+
+            text.Append(CliApp.AuditLines(testing));
 
             var survivors = report.Projects
                 .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (Project: p.Name, File: f.Path, Mutant: m))))

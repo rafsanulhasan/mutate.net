@@ -153,6 +153,15 @@ public static class PdfReport
                 Paragraph("Flaky tests (they fail on the original code too): " + string.Join(", ", flaky), PdfFont.Regular, 9.5, s_warning);
             }
 
+            if (_report.Audit is { } audit)
+            {
+                Paragraph("Audit: " + audit.Summary, PdfFont.Regular, 9.5, audit.Findings.Any() ? s_warning : s_text);
+                foreach (AuditedMutant mutant in audit.Findings)
+                {
+                    Paragraph(ReportFormats.AuditLine(mutant), PdfFont.Regular, 9.5, s_warning);
+                }
+            }
+
             foreach (ReportProject project in _report.Projects)
             {
                 foreach (string error in project.Errors)

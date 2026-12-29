@@ -358,6 +358,16 @@ public sealed class ResultCache
         }
     }
 
+    /// <summary>Drops a verdict that cannot be trusted, so that the next run tests the mutant.</summary>
+    public void Forget(Mutant mutant)
+    {
+        ArgumentNullException.ThrowIfNull(mutant);
+        lock (_lock)
+        {
+            _entries.Remove(KeyOf(mutant));
+        }
+    }
+
     /// <summary>
     /// A portable hash of a text file's content: XxHash128 of its UTF-8 text with line endings normalized to
     /// <c>\n</c>, so a checkout with CRLF endings hashes the same as one with LF.

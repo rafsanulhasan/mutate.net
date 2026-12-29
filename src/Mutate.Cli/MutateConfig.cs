@@ -193,6 +193,12 @@ public sealed class MutateConfig
     public int? ConfirmRuns { get; set; }
 
     /// <summary>
+    /// The share of the mutants, in percent, to test again after the run with every test in a fresh process, to check the verdicts
+    /// (<c>--audit</c>).
+    /// </summary>
+    public double? Audit { get; set; }
+
+    /// <summary>
     /// The most run requests a mutant's covering tests are split into, fastest first, each next one only when nothing
     /// failed yet (default 3; 1 runs them in one request).
     /// </summary>

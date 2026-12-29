@@ -45,6 +45,7 @@ internal sealed class CommandLine
         ["--hit-limit-factor"] = "--hit-limit-factor",
         ["--max-mutants"] = "--max-mutants",
         ["--confirm-runs"] = "--confirm-runs",
+        ["--audit"] = "--audit",
         ["--time-budget"] = "--time-budget",
         ["--test-stages"] = "--test-stages",
         ["--since"] = "--since",

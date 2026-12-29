@@ -300,6 +300,9 @@ public static class CliApp
                                         (no mutant, a fresh process). A test that fails there is flaky: each mutant
                                         it killed is tested again without it, and survives if nothing else kills it.
               --confirm-runs <n>        How many times --confirm-kills runs the killing tests (default: 2).
+              --audit <percent>         After the run, test this share of the mutants again with every test in a fresh
+                                        process, and report any difference: a check of the verdicts, reused ones
+                                        included. It takes some of every outcome and changes no verdict.
               --property-seed <n>       C#, F#: the seed FsCheck and CsCheck tests generate their inputs from, the same
                                         in every run (default: 0), so that verdicts repeat. random leaves them
                                         random. A test that sets its own seed keeps it.
@@ -1642,6 +1645,19 @@ public static class CliApp
             + $"{testing.RetestedKills} mutant(s) tested again without them, {testing.UnconfirmedKills} now survive.";
     }
 
+    /// <summary>The summary lines of <c>--audit</c>; empty when it did not run.</summary>
+    internal static string AuditLines(SchedulerResult testing)
+    {
+        if (testing.Audit is not { } audit)
+        {
+            return "";
+        }
+
+        AuditedMutant[] findings = [.. audit.Findings];
+        string[] more = findings.Length > 20 ? [$"  and {findings.Length - 20} more, in the report"] : [];
+        return string.Concat(((string[])[$"Audit     {audit.Summary}", .. findings.Take(20).Select(m => "  " + ReportFormats.AuditLine(m)), .. more]).Select(l => l + Environment.NewLine));
+    }
+
     /// <summary>How a Python run collected coverage.</summary>
     internal static string PythonCoverageLine(PythonCoverageMode used, double switchOverhead) => used == PythonCoverageMode.Monitoring
         ? string.Create(CultureInfo.InvariantCulture, $"Python coverage: monitoring; instrumented code ran {switchOverhead:0.00}x the plain time in calibration")
@@ -1706,6 +1722,7 @@ public static class CliApp
             TimeBudget = Scheduler.TimeBudget,
             IgnoreStatic = Scheduler.IgnoreStatic,
             ConfirmKills = Scheduler.ConfirmKills,
+            AuditPercent = Scheduler.AuditPercent,
             // The runner for compiled code runs one test at a time and stops at the first that fails.
             MaxTestStages = component is "wasm" or "native" or "llvm" ? 1 : Scheduler.MaxTestStages,
             Timings = Scheduler.Timings,
@@ -1968,6 +1985,7 @@ public static class CliApp
             ConfirmKills = commandLine.Has("--confirm-kills") || config.ConfirmKills == true || commandLine.Value("--confirm-runs") is not null
                 ? ParseInt(commandLine.Value("--confirm-runs")) ?? config.ConfirmRuns ?? DefaultConfirmRuns
                 : 0,
+            AuditPercent = ParseDouble(commandLine.Value("--audit")) ?? config.Audit ?? 0,
             MaxTestStages = ParseInt(commandLine.Value("--test-stages")) ?? config.TestStages ?? TestStages.DefaultMaxStages,
             Timings = new RunTimings(),
         };
@@ -1980,6 +1998,12 @@ public static class CliApp
         if (schedulerOptions.ConfirmKills < 0 || (commandLine.Value("--confirm-runs") is not null && schedulerOptions.ConfirmKills < 1))
         {
             error = "--confirm-runs (\"confirmRuns\") must be at least 1.";
+            return null;
+        }
+
+        if (schedulerOptions.AuditPercent is not (>= 0 and <= 100) || (commandLine.Value("--audit") is not null && schedulerOptions.AuditPercent == 0))
+        {
+            error = "--audit (\"audit\") must be a percentage above 0, up to 100.";
             return null;
         }
 
@@ -2589,7 +2613,11 @@ public static class CliApp
         long mutantsStart = 0;
         return p =>
         {
-            if (p.Last is null)
+            if (p.Auditing)
+            {
+                steps.Line(AuditStarts);
+            }
+            else if (p.Last is null)
             {
                 if (p.BusyCores is null)
                 {
@@ -2608,6 +2636,9 @@ public static class CliApp
             }
         };
     }
+
+    /// <summary>What a run says when its audit begins.</summary>
+    internal const string AuditStarts = "  auditing: testing a share of the mutants again, every test in a fresh process";
 
     /// <summary>The line that says automatic concurrency raised the hosts, or null when it did not.</summary>
     internal static string? AutoConcurrencyLine(SchedulerProgress start, int configured) =>
@@ -2755,6 +2786,8 @@ public static class CliApp
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
             }
+
+            text.Append(AuditLines(testing));
 
             text.AppendLine();
             IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);

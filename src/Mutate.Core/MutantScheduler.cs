@@ -162,6 +162,15 @@ public sealed class SchedulerOptions
     /// flaky, and each mutant it killed is tested again without it.
     /// </summary>
     public int ConfirmKills { get; init; }
+
+    /// <summary>
+    /// The share of the mutants, in percent, that <see cref="VerdictAudit"/> tests again after the run, with every test in a fresh process
+    /// (<c>--audit</c>); 0 (default) for none.
+    /// </summary>
+    public double AuditPercent { get; init; }
+
+    /// <summary>Picks the mutants of the audit; tests replace it.</summary>
+    internal Random Random { get; init; } = Random.Shared;
 }
 
 /// <summary>What every test of a run depends on.</summary>
@@ -185,6 +194,9 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
     /// of the cores that was busy before.
     /// </summary>
     public double? BusyCores { get; init; }
+
+    /// <summary>Set in the report made when the audit starts (<see cref="SchedulerOptions.AuditPercent"/>).</summary>
+    public bool Auditing { get; init; }
 }
 
 /// <summary>What a scheduling run did.</summary>
@@ -225,6 +237,9 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
 
     /// <summary>Time spent confirming kills.</summary>
     public TimeSpan ConfirmTime { get; init; }
+
+    /// <summary>With <see cref="SchedulerOptions.AuditPercent"/>: which verdicts were checked, and what was found.</summary>
+    public AuditReport? Audit { get; init; }
 
     /// <summary>Allocations and CPU time of this process during the coverage pass (test hosts not included).</summary>
     public ResourceUse? CoverageUse { get; init; }
@@ -274,6 +289,7 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
             UnconfirmedKills = results.Sum(r => r.UnconfirmedKills),
             UncheckedKills = results.Sum(r => r.UncheckedKills),
             ConfirmTime = TimeSpan.FromTicks(results.Sum(r => r.ConfirmTime.Ticks)),
+            Audit = AuditReport.Combine(results.Select(r => (r.Audit, 0))),
             Untested = results.Sum(r => r.Untested),
             IncompleteReason = results.Any(r => r.Incomplete) ? string.Join(" ", results.Select(r => r.IncompleteReason).OfType<string>().Distinct(StringComparer.Ordinal)) : null,
             Concurrency = results.Max(r => r.Concurrency),
@@ -362,6 +378,7 @@ public static class MutantScheduler
         int stopped = 0;
         string? outOfMemory = null;
         Confirmation confirmation = default;
+        AuditReport? audit = null;
         try
         {
             await RunJobsAsync(jobs, rerun: false);
@@ -384,6 +401,14 @@ public static class MutantScheduler
                     // The verdicts stand, unconfirmed.
                 }
             }
+
+            if (options.AuditPercent > 0 && !cancellationToken.IsCancellationRequested && outOfMemory is null)
+            {
+                progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, null) { Auditing = true });
+                Dictionary<int, long>? hits = HitCounts(coverage);
+                audit = await VerdictAudit.RunAsync(
+                    mutants, runner, tests, m => hits is null ? 0 : HitLimit(hits.GetValueOrDefault(m.Id), options), coverage.RunOverhead, concurrency, options, cancellationToken);
+            }
         }
         finally
         {
@@ -404,6 +429,7 @@ public static class MutantScheduler
             UnconfirmedKills = confirmation.Unconfirmed,
             UncheckedKills = confirmation.Unchecked,
             ConfirmTime = confirmation.Time,
+            Audit = audit,
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
             Untested = overMax + outOfTime + stopped,
