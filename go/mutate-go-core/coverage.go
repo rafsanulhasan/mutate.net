@@ -76,6 +76,8 @@ func readProfile(name string) (map[string][]profileBlock, error) {
 type fileCoverage struct {
 	Lines   [][2]int `json:"lines"`
 	Methods [][2]any `json:"methods"`
+	// Functions within one line: the statement around a function literal runs without it.
+	Parts [][3]any `json:"parts"`
 }
 
 // coverage turns a coverage profile into lines and functions: a line counts when a statement is on it, and a function when it
@@ -142,13 +144,18 @@ func coverFile(name string, source []byte, blocks []profileBlock) (fileCoverage,
 			}
 		}
 	}
-	result := fileCoverage{Lines: [][2]int{}, Methods: [][2]any{}}
+	result := fileCoverage{Lines: [][2]int{}, Methods: [][2]any{}, Parts: [][3]any{}}
 	function := func(name string, body *ast.BlockStmt) {
 		if body == nil || len(body.List) == 0 {
 			return
 		}
 		if block := around(body.List[0].Pos()); block != nil {
-			result.Methods = append(result.Methods, [2]any{fmt.Sprintf("%s:%d", name, at(body.Pos()).Line), number(block.covered)})
+			start := at(body.Pos())
+			name := fmt.Sprintf("%s:%d:%d", name, start.Line, start.Column)
+			result.Methods = append(result.Methods, [2]any{name, number(block.covered)})
+			if start.Line == at(body.End()).Line {
+				result.Parts = append(result.Parts, [3]any{name, start.Line, number(block.covered)})
+			}
 		}
 	}
 	ast.Inspect(file, func(n ast.Node) bool {

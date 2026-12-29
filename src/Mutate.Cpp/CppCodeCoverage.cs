@@ -122,7 +122,7 @@ public static partial class CppCodeCoverage
         }
 
         LlvmCoverage.Read(
-            await LlvmCoverage.ExportAsync(Path.GetDirectoryName(reader)!, counted, Directory.EnumerateFiles(build, Everything, SearchOption.AllDirectories).Where(HasCounters), branches: true, work, cancellationToken),
+            await LlvmCoverage.ExportAsync(Path.GetDirectoryName(reader)!, counted, Directory.EnumerateFiles(build, Everything, SearchOption.AllDirectories).Where(HasCounters), work, cancellationToken),
             path => Path.GetRelativePath(sandbox, path).Replace('\\', '/') is { } file && files.Contains(file) ? file : null,
             (_, _) => false,
             coverage);
@@ -176,7 +176,7 @@ public static partial class CppCodeCoverage
     {
         string? file = null;
         int number = 0;
-        var functions = new List<bool>();
+        var functions = new List<(string Name, bool Ran)>();
         var branches = new List<(bool Taken, string Kind)>();
         foreach (string line in text.Split('\n').Select(l => l.TrimEnd('\r')))
         {
@@ -184,7 +184,7 @@ public static partial class CppCodeCoverage
             {
                 if (!function.Groups["name"].Value.StartsWith("_GLOBAL_", StringComparison.Ordinal) && !function.Groups["name"].Value.Contains("__static_initialization_and_destruction", StringComparison.Ordinal))
                 {
-                    functions.Add(function.Groups["count"].Value != "0");
+                    functions.Add((function.Groups["name"].Value, function.Groups["count"].Value != "0"));
                 }
             }
             else if (Branch().Match(line) is { Success: true } branch)
@@ -214,9 +214,13 @@ public static partial class CppCodeCoverage
                         coverage.AddLine(file, number, char.IsAsciiDigit(count[0]));
                     }
 
-                    foreach (bool ran in functions)
+                    foreach ((string name, bool lambda, bool ran) in Told(functions, number))
                     {
-                        coverage.AddMethod(file, number.ToString(CultureInfo.InvariantCulture), ran);
+                        coverage.AddMethod(file, name, ran);
+                        if (lambda)
+                        {
+                            coverage.AddPart(file, name, number, ran);
+                        }
                     }
                 }
 
@@ -254,6 +258,40 @@ public static partial class CppCodeCoverage
             branches.Clear();
         }
     }
+
+    /// <summary>
+    /// Tells the functions of a line apart. The copies of a template are one function; so are those of a lambda in it, but two lambdas
+    /// of the same function are two.
+    /// </summary>
+    private static IEnumerable<(string Name, bool Lambda, bool Ran)> Told(IEnumerable<(string Name, bool Ran)> functions, int line)
+    {
+        var within = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        foreach ((string name, bool ran) in functions.OrderBy(f => f.Name, StringComparer.Ordinal))
+        {
+            if (Lambda().Match(name) is not { Success: true } lambda)
+            {
+                yield return (line.ToString(CultureInfo.InvariantCulture), false, ran);
+                continue;
+            }
+
+            string outer = lambda.Groups["outer"].Value;
+            if (!within.TryGetValue(outer, out List<string>? known))
+            {
+                within[outer] = known = [];
+            }
+
+            if (!known.Contains(lambda.Groups["lambda"].Value))
+            {
+                known.Add(lambda.Groups["lambda"].Value);
+            }
+
+            yield return (string.Create(CultureInfo.InvariantCulture, $"{line}:{known.IndexOf(lambda.Groups["lambda"].Value)}"), true, ran);
+        }
+    }
+
+    // _ZZ3runiENKUliE0_clEi is the second lambda with an int in run(int).
+    [GeneratedRegex(@"^(?<outer>_ZZ.+?NK?)(?<lambda>Ul.+?E\d*_)cl")]
+    private static partial Regex Lambda();
 
     [GeneratedRegex(@"^(?<prefix>.*-)?(?:gcc|g\+\+|cc|c\+\+)(?:-[\d.]+)?$")]
     private static partial Regex GccName();

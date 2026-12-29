@@ -1,8 +1,9 @@
 # Code coverage next to the mutation score
 
 Every report shows the line, branch and method coverage of the project next to its mutation score, new in 1.0.0-preview8. It
-works for all languages that mutate.net mutates in their source code. The figures are those the language's usual coverage tool gives for the
-same tests, such as [Coverlet](https://github.com/coverlet-coverage/coverlet) for C#. Where a language's tools cannot tell a figure, the report says so.
+works for all languages that mutate.net mutates in their source code. Lines are counted as the language's usual coverage tool counts them, such as
+[Coverlet](https://github.com/coverlet-coverage/coverlet) for C#. [Lambdas and an `if` without `else`](#two-gaps-that-other-tools-hide) are told more exactly
+than some of those tools do. Where a language's tools cannot tell a figure, the report says so.
 
 ```text
 Mutants   556: Killed 86.7% (482) · Survived 4.0% (22) · No coverage 9.4% (52)
@@ -32,13 +33,44 @@ that run the code without looking at the result.
 
 A report never guesses: without what it needs, a run ends as usual, and the line `Code coverage` says `not measured` and why.
 
+## Two gaps that other tools hide
+
+New in Preview 9, in every language that has the figure:
+
+- **A lambda that never ran.** `none.Select(n => n + 1)` runs the line, but not the lambda when `none` is empty. The lambda counts as a method that is not
+  covered, and its line as partly covered: amber in the HTML report, and in `partlyCoveredLines`. The line itself still counts as covered.
+- **An `if` without `else` whose condition was only ever true.** The code after it runs either way, so that code says nothing about the condition. A branch
+  counts only when the condition itself went that way.
+
+```csharp
+if (total > 10)          // partly covered: total was never 10 or less
+{
+    off = 1;
+}
+int sum = none.Select(n => n + 1).Sum();   // partly covered: the lambda never ran
+```
+
+On these two cases, the same code and the same run (C#, debug build, Linux, 30 Dec 2026):
+
+| Tool | The `if` | The lambda |
+| --- | --- | --- |
+| mutate.net | 1 of 2 branches | Method not covered, line partly covered |
+| mutate.net, Preview 8 | 2 of 2 branches | Covered |
+| coverlet.console 10.1.1 | 1 of 2 branches | Covered |
+| dotnet-coverage 18.12.0 (Microsoft) | 2 of 2 branches | Method not covered |
+
+So the figures can be lower than in Preview 8 for the same tests. The code and the tests did not get worse; the gaps were there and are now shown.
+
+Limits: PCOV does not tell closures in PHP, and with PHPUnit 9 the branches are still those PHPUnit counts. C and C++ compilers leave out a lambda that no code
+uses at all.
+
 ## What is counted in C# and F#
 
 | Figure | What it is |
 | --- | --- |
 | Lines | Lines with code that ran at least once. Blank lines, comments and declarations do not count. |
-| Branches | The ways each condition can go: two for an `if`, `?:`, `??` or `&&`, one for each `case`. A branch is covered when the code it leads to ran. |
-| Methods | Methods, property accessors, constructors, lambdas and local functions with a line of their own, of which some line ran. |
+| Branches | The ways each condition can go: two for an `if`, `?:`, `??` or `&&`, one for each `case`. A branch is covered when the condition was asked and went that way. |
+| Methods | Methods, property accessors and constructors with a line of their own, and every lambda and local function, of which some line ran. |
 
 Left out, as in Coverlet:
 
@@ -51,9 +83,9 @@ Left out, as in Coverlet:
 - **Files.** The files that mutate.net can mutate, so tests are not among them. `--mutate` narrows them. C# and F# report every file of the project.
 - **Lines** are lines on which a statement begins (JavaScript, TypeScript, Python, Go) or that have machine code or bytecode (Java, C, C++, Rust, PHP).
 - **Branches** are the ways a condition can go. In JavaScript and TypeScript each operand of `&&`, `||` and `??` is a branch and so is a default value, as
-  in Istanbul. In Python a branch is one of the two ways of an `if`, `elif`, `while`, `for` or `case`, as in coverage.py. In PHP it is a stretch of code without a jump in it, as in
-  Xdebug and PHPUnit.
-- **Methods** are functions and methods of which some line ran. PHPUnit counts a method only when all its lines ran, so its own figure can be lower.
+  in Istanbul. In Python a branch is one of the two ways of an `if`, `elif`, `while`, `for` or `case`, as in coverage.py. In PHP they are the ways
+  Xdebug saw, so PHPUnit's own figure differs: it counts stretches of code without a jump in them.
+- **Methods** are functions, methods and lambdas of which some line ran. PHPUnit counts a method only when all its lines ran, so its own figure can be lower.
 - **C++:** GCC sees two ways on after each call that can throw an exception. mutate.net leaves them out. Templates count once, whatever number of types
   they are used with. With Clang, a function in a header that is never called counts as not covered; GCC does not see it.
 - **PHP with Xdebug:** branches are known only for files that some test loads. The report says how many files that leaves out.
@@ -116,22 +148,25 @@ The report says `not measured` and why.
 
 ## Next to Coverlet
 
-Checked with coverlet.console 10.1.1 on the samples, the same build and tests, on Linux, on 25 Dec 2026. Covered / total:
+Checked with coverlet.console 10.1.1 on the samples, the same build and tests, on Linux. Coverlet's figures are of 25 Dec 2026, those of mutate.net of 30 Dec
+2026. Covered / total:
 
 | Project | Lines, both | Branches, mutate.net | Branches, Coverlet | Methods, mutate.net | Methods, Coverlet |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Calculator (C#) | 390/427 | 234/252 | 233/252 | 43/56 | 43/56 |
-| Calculator (F#) | 204/236 | 214/237 | 214/237 | 54/67 | 54/71 |
-| Bank.Application | 858/2592 | 344/934 | 344/958 | 120/363 | 120/363 |
-| Bank.Domain (VSTest) | 361/464 | 210/338 | 209/338 | 97/124 | 97/124 |
-| Bank.Api | 80/97 | 14/20 | 14/20 | 9/10 | 9/13 |
-| Bank.Infrastructure | 70/86 | 17/22 | 17/22 | 25/33 | 25/33 |
+| Calculator (F#) | 204/236 | 214/237 | 214/237 | 60/73 | 54/71 |
+| Bank.Application | 858/2592 | 344/934 | 344/958 | 243/601 | 120/363 |
+| Bank.Domain | 361/464 | 209/338 | 209/338 | 98/125 | 97/124 |
+| Bank.Api | 80/97 | 14/20 | 14/20 | 28/29 | 9/13 |
+| Bank.Infrastructure | 70/86 | 15/22 | 17/22 | 29/41 | 25/33 |
 
 The lines are the same. The differences in the rest:
 
 - Coverlet counts two jumps that the compiler makes for each `await foreach`. mutate.net leaves them out.
-- Coverlet counts lambdas and closures without a line of their own as methods. mutate.net does not.
-- One branch in the Calculator and one in Bank.Domain are covered here and not in Coverlet. Why was not found out.
+- mutate.net counts every lambda as a method. Coverlet does not when the lambda is within a line of the method around it.
+- Two branches in Bank.Infrastructure are not covered here and are in Coverlet: `configure?.Invoke(options)`, which these tests run only one way, and a `switch`
+  over a pair of currencies.
+- One branch in the Calculator is covered here and not in Coverlet. Why was not found out.
 
 ## Next to the tools of the other languages
 
@@ -143,6 +178,6 @@ Checked on the Calculator and Bank samples and on the test projects of mutate.ne
 | JavaScript, TypeScript | istanbul-lib-instrument, over 828 files | 802 files the same in all three; 26 differ by a few, most of them in functions that are values of class fields and in default values without a name | | |
 | C | gcovr | Same (490/495) | Same (323/336) | Same (69/69) |
 | C++ (GCC) | gcovr | Same (360/360) | 311/336; gcovr, which keeps one half of each exception branch, 407/432 | Same (61/61) |
-| PHP (Xdebug) | PHPUnit's own report | Same (251/251) | Same (299/301) | 53/53; PHPUnit 51/53, since it wants all lines of a method |
+| PHP (Xdebug) | PHPUnit's own report | Same (251/251) | Counted in another way since Preview 9: 231/233; PHPUnit 299/301 | 53/53; PHPUnit 51/53, since it wants all lines of a method |
 | Java | The figures are JaCoCo's | | | |
 | Go, Rust | The figures are those of `go test -cover` and `llvm-cov`, by line | | | |

@@ -155,6 +155,42 @@ if (class_exists(PHPUnit\TextUI\Application::class) && class_exists(PHPUnit\Even
         }
     }
 
+    /** Which ways the code went, by Xdebug. PHPUnit keeps only which code ran, so this looks before PHPUnit throws the rest away after each test. */
+    final class MutateNetWays implements PHPUnit\Event\Tracer\Tracer
+    {
+        /** @var array<string, array<string, array<int, array<int, true>>>> */
+        public array $taken = [];
+
+        /** @param list<string|false> $sources */
+        public function __construct(private array $sources)
+        {
+        }
+
+        public function trace(PHPUnit\Event\Event $event): void
+        {
+            if (!$event instanceof PHPUnit\Event\Test\Passed && !$event instanceof PHPUnit\Event\Test\Failed && !$event instanceof PHPUnit\Event\Test\Errored
+                && !$event instanceof PHPUnit\Event\Test\Skipped && !$event instanceof PHPUnit\Event\Test\MarkedIncomplete) {
+                return;
+            }
+
+            foreach (xdebug_get_code_coverage() as $file => $data) {
+                if (array_filter($this->sources, static fn (string|false $source): bool => $source !== false && ($file === $source || str_starts_with($file, $source . DIRECTORY_SEPARATOR))) === []) {
+                    continue;
+                }
+
+                foreach ($data['functions'] ?? [] as $function => $found) {
+                    foreach ($found['branches'] as $id => $block) {
+                        foreach ($block['out_hit'] as $way => $hit) {
+                            if ($hit) {
+                                $this->taken[$file][$function][$id][$block['out'][$way]] = true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     function mutate_net_phpunit(MutateNetRun $run, array $arguments): int
     {
         PHPUnit\Event\Facade::instance()->registerTracer(new MutateNetTracer($run));
@@ -352,8 +388,10 @@ function mutate_net_fork(array $request): array
  * Reads what PHPUnit's coverage found: lines, branches when Xdebug told them, and functions and methods.
  *
  * @param object $coverage SebastianBergmann\CodeCoverage\CodeCoverage
+ * @param array<string, array<string, array<int, array<int, true>>>>|null $taken the ways that were taken, by file, function, from and to;
+ *                                                                               null when they are not known
  */
-function mutate_net_measured(object $coverage, bool $branches): array
+function mutate_net_measured(object $coverage, bool $branches, ?array $taken): array
 {
     $root = realpath(getcwd()) . DIRECTORY_SEPARATOR;
     $name = static fn (string $file): string => str_replace('\\', '/', str_starts_with($file, $root) ? substr($file, strlen($root)) : $file);
@@ -361,7 +399,7 @@ function mutate_net_measured(object $coverage, bool $branches): array
     $files = [];
     $unknown = 0;
     foreach ($coverage->getData()->lineCoverage() as $file => $lines) {
-        $found = ['lines' => [], 'branches' => [], 'methods' => []];
+        $found = ['lines' => [], 'branches' => [], 'methods' => [], 'parts' => []];
         foreach ($lines as $line => $tests) {
             if ($tests !== null) {
                 $found['lines'][] = [$line, $tests === [] ? 0 : 1];
@@ -395,13 +433,58 @@ function mutate_net_measured(object $coverage, bool $branches): array
         $unknown = count(array_filter(array_diff_key($coverage->getData()->lineCoverage(), $coverage->getData()->functionCoverage())));
         foreach ($coverage->getData()->functionCoverage() as $file => $functions) {
             foreach ($functions as $function => $data) {
-                // As PHPUnit: only of functions and methods, not of closures and of code outside them.
-                if (str_contains($function, '{') || (!str_contains($function, '->') && !isset($named[$function]))) {
+                $closure = str_contains($function, '{closure');
+                // Only of functions, methods and closures, not of code outside them.
+                if (!$closure && (str_contains($function, '{') || (!str_contains($function, '->') && !isset($named[$function])))) {
                     continue;
                 }
 
-                foreach ($get($data, 'branches') as $id => $branch) {
-                    $files[$name($file)]['branches'][] = ["$function:$id", $get($branch, 'line_start'), $get($branch, 'hit') === [] ? 0 : 1];
+                $blocks = $get($data, 'branches');
+                if ($closure) {
+                    // PHPUnit does not count them. The line that one is in runs without it.
+                    $start = min(array_map(static fn ($block): int => $get($block, 'line_start'), $blocks));
+                    $end = max(array_map(static fn ($block): int => $get($block, 'line_end'), $blocks));
+                    $ran = array_filter($blocks, static fn ($block): bool => $get($block, 'hit') !== []) === [] ? 0 : 1;
+                    $files[$name($file)]['methods'][] = [$function, $ran];
+                    if ($start === $end) {
+                        $files[$name($file)]['parts'][] = [$function, $start, $ran];
+                    }
+                }
+
+                if ($taken === null) {
+                    foreach ($blocks as $id => $block) {
+                        $files[$name($file)]['branches'][] = ["$function:$id", $get($block, 'line_start'), $get($block, 'hit') === [] ? 0 : 1];
+                    }
+
+                    continue;
+                }
+
+                $went = $taken[$file][$function] ?? [];
+                // A test in a process of its own tells only the paths it took.
+                foreach ($get($data, 'paths') as $path) {
+                    if ($get($path, 'hit') !== []) {
+                        $steps = array_values($get($path, 'path'));
+                        for ($i = 1; $i < count($steps); $i++) {
+                            $went[$steps[$i - 1]][$steps[$i]] = true;
+                        }
+                    }
+                }
+
+                // PHP asks twice for one decision, such as whether a foreach has a first element and then a next one: a way was taken when
+                // its block ran and one on the same line went there.
+                $goals = [];
+                foreach ($blocks as $id => $block) {
+                    if (count(array_unique($get($block, 'out'))) > 1) {
+                        $goals[$get($block, 'line_end')] = ($goals[$get($block, 'line_end')] ?? []) + ($went[$id] ?? []);
+                    }
+                }
+
+                foreach ($blocks as $id => $block) {
+                    $ways = array_unique($get($block, 'out'));
+                    foreach (count($ways) > 1 ? $ways : [] as $to) {
+                        $line = $get($block, 'line_end');
+                        $files[$name($file)]['branches'][] = ["$function:$id>$to", $line, isset($went[$id], $goals[$line][$to]) ? 1 : 0];
+                    }
                 }
             }
         }
@@ -444,8 +527,13 @@ if ($mode === 'coverage') {
         array_push($arguments, '--coverage-filter', $source);
     }
 
+    $ways = null;
     if ($request['branches']) {
         $arguments[] = '--path-coverage';
+        if (class_exists(MutateNetWays::class, false)) {
+            $ways = new MutateNetWays(array_map(realpath(...), $request['sources']));
+            PHPUnit\Event\Facade::instance()->registerTracer($ways);
+        }
     }
 
     if (($filter = mutate_net_filter($request['tests'])) !== null) {
@@ -453,9 +541,9 @@ if ($mode === 'coverage') {
     }
 
     // A test may end the process, and older versions of PHPUnit do.
-    register_shutdown_function(static function () use ($report, $second, $request): void {
+    register_shutdown_function(static function () use ($report, $second, $request, $ways): void {
         if (is_file($report)) {
-            file_put_contents($second, json_encode(mutate_net_measured(require $report, $request['branches']), JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
+            file_put_contents($second, json_encode(mutate_net_measured(require $report, $request['branches'], $ways?->taken), JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
         }
     });
     class_exists(PHPUnit\TextUI\Application::class) ? (new PHPUnit\TextUI\Application())->run($arguments) : (new PHPUnit\TextUI\Command())->run($arguments, false);

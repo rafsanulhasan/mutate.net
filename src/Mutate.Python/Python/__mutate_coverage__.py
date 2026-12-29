@@ -21,6 +21,18 @@ def _position(node):
     return (node.lineno, node.col_offset), (node.end_lineno, node.end_col_offset)
 
 
+def _lambdas(statement):
+    """The lambdas in a statement, not those in the statements within it."""
+    waiting = [child for child in ast.iter_child_nodes(statement)]
+    while waiting:
+        node = waiting.pop()
+        if isinstance(node, (ast.stmt, ast.excepthandler, ast.match_case)):
+            continue
+        if isinstance(node, ast.Lambda):
+            yield node
+        waiting.extend(ast.iter_child_nodes(node))
+
+
 def _never_runs(node):
     """Code that is there for type checkers: "if TYPE_CHECKING:" and functions with only "..."."""
     if isinstance(node, ast.If):
@@ -55,6 +67,8 @@ class _File:
         self.first = {}  # line -> first line of the statement it belongs to
         self.lines = {}  # first line of a statement with code -> it ran
         self.methods = {}  # (first line, name) of a function -> it ran
+        self.lambdas = {}  # (start, end) of the body of a lambda -> it ran
+        self.inline = set()  # the functions and lambdas within one line, which runs without them
         self.branches = []
         with open(path, "rb") as file:
             source = file.read()
@@ -82,6 +96,13 @@ class _File:
             if function:
                 first = min([node.lineno] + [d.lineno for d in node.decorator_list])
                 self.methods[first, node.name] = False
+                if first == node.end_lineno:
+                    self.inline.add((first, node.name))
+            for function_within in _lambdas(node):
+                body = _position(function_within.body)
+                self.lambdas[body] = False
+                if function_within.lineno == function_within.end_lineno:
+                    self.inline.add(body)
             if isinstance(node, (ast.If, ast.While)) and not isinstance(node.test, ast.Constant) and getattr(node.test, "id", None) != "__debug__":
                 self.branches.append(_Branch(node.lineno, node.test, node.test, node.body))
             elif isinstance(node, ast.For):
@@ -115,7 +136,17 @@ class _File:
             if hasattr(constant, "co_lines") and constant.co_name != "__annotate__":
                 self.find_code(constant)
 
+    def lambda_ran(self, code):
+        """Its code has places within its body; the innermost body with all of them is the one."""
+        places = [((line, column), (end, last)) for line, end, column, last in code.co_positions() if None not in (line, end, column, last)]
+        # The start of a function has the place of its first line only.
+        places = [p for p in places if p[0] < p[1]]
+        around = [b for b in self.lambdas if places and all(b[0] <= p[0] and p[1] <= b[1] for p in places)]
+        if around:
+            self.lambdas[max(around)] = True
+
     def result(self):
+        lambdas = [(f"lambda:{line}:{column}", line, body in self.inline, ran) for body, ran in sorted(self.lambdas.items()) for line, column in body[:1]]
         return {
             "lines": [[line, int(ran)] for line, ran in sorted(self.lines.items())],
             "branches": [
@@ -124,7 +155,9 @@ class _File:
                 if b.line in self.lines
                 for way, ran in b.ways.items()
             ],
-            "methods": [[f"{name}:{line}", int(ran)] for (line, name), ran in sorted(self.methods.items())],
+            "methods": [[f"{name}:{line}", int(ran)] for (line, name), ran in sorted(self.methods.items())] + [[name, int(ran)] for name, _, _, ran in lambdas],
+            "parts": [[f"{name}:{line}", line, int(ran)] for (line, name), ran in sorted(self.methods.items()) if (line, name) in self.inline]
+            + [[name, line, int(ran)] for name, line, inline, ran in lambdas if inline],
         }
 
 
@@ -139,15 +172,16 @@ class _Monitor:
         monitoring.use_tool_id(tool, "mutate.net coverage")
         events = monitoring.events
         monitoring.register_callback(tool, events.LINE, self.line)
+        monitoring.register_callback(tool, events.PY_START, self.start)
         if hasattr(events, "BRANCH_LEFT"):
             # Python 3.14: each way is switched off on its own.
             monitoring.register_callback(tool, events.BRANCH_LEFT, self.way)
             monitoring.register_callback(tool, events.BRANCH_RIGHT, self.way)
-            monitoring.set_events(tool, events.LINE | events.BRANCH_LEFT | events.BRANCH_RIGHT)
+            monitoring.set_events(tool, events.LINE | events.PY_START | events.BRANCH_LEFT | events.BRANCH_RIGHT)
         else:
             self.seen = {}  # (id of code, offset) -> code, destinations
             monitoring.register_callback(tool, events.BRANCH, self.branch)
-            monitoring.set_events(tool, events.LINE | events.BRANCH)
+            monitoring.set_events(tool, events.LINE | events.PY_START | events.BRANCH)
 
     def file(self, code):
         name = code.co_filename
@@ -161,9 +195,17 @@ class _Monitor:
             first = file.first.get(number)
             if first in file.lines:
                 file.lines[first] = True
+        return self.disable
+
+    def start(self, code, offset):
+        """A function within one line has no event for the line."""
+        file = self.file(code)
+        if file is not None:
             method = code.co_firstlineno, code.co_name
             if method in file.methods:
                 file.methods[method] = True
+            elif code.co_name == "<lambda>":
+                file.lambda_ran(code)
         return self.disable
 
     def branch(self, code, offset, destination):

@@ -270,6 +270,8 @@ public sealed class CppCodeCoverageTests : IDisposable
     [InlineData("a function that did not", "function f called 0 returned 0% blocks executed 0%|    #####:    2:f", "0/1 0/0 0/1")]
     [InlineData("functions of the compiler", "function _GLOBAL__sub_I_f called 1 returned 100% blocks|function _Z41__static_initialization_and_destruction_0v called 1 returned 100% blocks|        1:    2:f", "1/1 0/0 0/0")]
     [InlineData("a function of the file before", "function f called 1 returned 100% blocks|        -:    0:Source:../src/a.c|        1:    2:f", "1/1 0/0 0/0")]
+    [InlineData("two lambdas and the function around them", "function _Z3runi called 1 returned 100% blocks|function _ZZ3runiENKUliE_clEi called 0 returned 0% blocks|function _ZZ3runiENKUliE0_clEi called 1 returned 100% blocks|        1:    2:f", "1/1 0/0 2/3 partly 2")]
+    [InlineData("a lambda of two copies of a template", "function _ZZ4eachIiEiT_ENKUliE_clEi called 0 returned 0% blocks|function _ZZ4eachIdEiT_ENKUldE_clEd called 1 returned 100% blocks|        1:    2:f", "1/1 0/0 1/1")]
     [InlineData("a decision", "        1:    2:if|branch  0 taken 1 (fallthrough)|branch  1 taken 0", "1/1 1/2 0/0")]
     [InlineData("a decision that went both ways", "        2:    2:if|branch  0 taken 1 (fallthrough)|branch  1 taken 1", "1/1 2/2 0/0")]
     [InlineData("a decision that nothing reached", "    #####:    2:if|branch  0 never executed (fallthrough)|branch  1 never executed", "0/1 0/2 0/0")]
@@ -286,8 +288,9 @@ public sealed class CppCodeCoverageTests : IDisposable
             ("        -:    0:Source:../src/a.c|" + text).Replace("|", "\r\n", StringComparison.Ordinal), Build, Sandbox, new HashSet<string> { "a.c" }, coverage));
 
         ReportCoverage report = coverage.ToReport();
+        string[] partly = [.. report.Files?.SelectMany(f => f.PartlyCoveredLines) ?? []];
         static string Of(CoverageFigure? figure) => figure is null ? "0/0" : $"{figure.Covered}/{figure.Total}";
-        $"{Of(report.Lines)} {Of(report.Branches)} {Of(report.Methods)}".ShouldBe(expected, what);
+        $"{Of(report.Lines)} {Of(report.Branches)} {Of(report.Methods)}{(partly.Length > 0 && report.Branches!.Total == 0 ? " partly " + string.Join(' ', partly) : "")}".ShouldBe(expected, what);
     }
 
     [Fact]
@@ -308,15 +311,15 @@ public sealed class CppCodeCoverageTests : IDisposable
             Tool("clang"),
             new FakeAnswer { WhenArgument = "-print-prog-name=llvm-cov", Output = cov + "\n" },
             new FakeAnswer { WhenArgument = "merge" },
-            new FakeAnswer { WhenArgument = "--format=lcov", Output = $"SF:{source}\nFN:1,f\nFNDA:1,f\nDA:1,1\nDA:2,0\nBRDA:1,0,0,1\nBRDA:1,0,1,0\nend_of_record\nSF:/usr/include/x.h\nDA:1,1\nend_of_record\n" },
-            new FakeAnswer { WhenArgument = "--skip-functions", Output = """{"data":[{"files":[]}]}""" },
+            new FakeAnswer { WhenArgument = "--format=lcov", Output = $"SF:{source}\nDA:1,1\nDA:2,0\nBRDA:1,0,0,1\nBRDA:1,0,1,0\nend_of_record\nSF:/usr/include/x.h\nDA:1,1\nend_of_record\n" },
+            new FakeAnswer { WhenArgument = "export", Output = JsonSerializer.Serialize(new { data = new[] { new { files = Array.Empty<string>(), functions = new[] { new { count = 1, filenames = new[] { source }, regions = new[] { new[] { 1, 1, 2, 2 } } } } } } }) },
             new FakeAnswer { WhenArgument = "--run", FilePath = counts, FileText = "counts" });
 
         ReportCoverage report = await ReportAsync(MutationFilter.All);
 
         Assert.Multiple(
             () => report.Text().ShouldBe("lines 50.0% (1/2) · branches 50.0% (1/2) · methods 100.0% (1/1)"),
-            () => _tools.Calls.ShouldContain(c => c.Arguments.Contains("--skip-functions")),
+            () => _tools.Calls.Count(c => c.Arguments.Contains("export")).ShouldBe(2),
             () => report.Files!.Select(f => f.Path).ShouldBe(["a.c"]));
         (await File.ReadAllLinesAsync(Path.Combine(Work, "programs.txt"), TestContext.Current.CancellationToken)).ShouldBe([$"\"--object\" \"{own.Replace('\\', '/')}\""]);
         (await File.ReadAllLinesAsync(Path.Combine(Work, "counts.txt"), TestContext.Current.CancellationToken)).ShouldBe([counts]);

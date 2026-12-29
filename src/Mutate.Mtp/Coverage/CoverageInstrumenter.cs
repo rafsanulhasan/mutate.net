@@ -8,9 +8,8 @@ using MutateNet.Core;
 namespace MutateNet.Mtp;
 
 /// <summary>
-/// Writes a copy of a project's original assembly that records which of its code runs, the way Coverlet does: a probe at
-/// each statement (a sequence point of the .pdb) and one on each way a conditional jump can go. A probe adds to its own
-/// counter on the <see cref="ControlPage"/> of the test host, so nothing has to be written when the host ends, and several
+/// Writes a copy of a project's original assembly that records which of its code runs: a probe at each statement (a sequence
+/// point of the .pdb), as Coverlet has, and one on each way a conditional jump can go. A probe adds to its own counter on the <see cref="ControlPage"/> of the test host, so nothing has to be written when the host ends, and several
 /// assemblies can share a page.
 /// </summary>
 /// <remarks>
@@ -26,8 +25,16 @@ internal sealed partial class CoverageInstrumenter
 
     private readonly List<Probe> _probes = [];
 
-    /// <summary>What a probe stands for.</summary>
-    private sealed record Probe(string Project, string File, int StartLine, int EndLine, string Method, string? Branch);
+    private int _goals;
+
+    /// <summary>What a probe stands for: a statement, or one way of a jump.</summary>
+    private sealed record Probe(string Project, string File, int StartLine, int EndLine, string Method, bool Lambda, Way? Way);
+
+    /// <summary>A way that a jump can go.</summary>
+    /// <param name="Name">Tells it from the other ways in the file.</param>
+    /// <param name="Jump">The jump, by its first probe.</param>
+    /// <param name="Goal">The code it leads to; the same number for all ways there from the same statement.</param>
+    private sealed record Way(string Name, int Jump, int Goal);
 
     /// <summary>The highest counter in use, for the size of the page.</summary>
     public int Count => _probes.Count;
@@ -113,12 +120,19 @@ internal sealed partial class CoverageInstrumenter
         return projects;
     }
 
-    // As Coverlet counts, so that the figures agree with it.
+    // Lines are counted as Coverlet does, so that the figures agree with it.
     private static void Read(string file, (Probe Probe, bool Covered)[] probes, CodeCoverage coverage)
     {
+        // A compiler asks several times for one decision: "a || b" and the cases of a switch have several jumps to the same code. So a
+        // way was taken when its jump ran and one of the jumps of the statement went there. Code that ran because the code before it
+        // ended says nothing: after an if without else, that happens when the condition was true.
+        Way[] taken = [.. probes.Where(p => p.Covered).Select(p => p.Probe.Way).OfType<Way>()];
+        HashSet<int> jumps = [.. taken.Select(w => w.Jump)];
+        HashSet<int> goals = [.. taken.Select(w => w.Goal)];
+
         // How long the shortest statement on each line is.
         var shortest = new Dictionary<int, int>();
-        foreach ((Probe probe, _) in probes.Where(p => p.Probe.Branch is null))
+        foreach ((Probe probe, _) in probes.Where(p => p.Probe.Way is null))
         {
             for (int line = probe.StartLine; line <= probe.EndLine; line++)
             {
@@ -130,17 +144,26 @@ internal sealed partial class CoverageInstrumenter
         var owners = new Dictionary<int, string>();
         foreach ((Probe probe, bool covered) in probes)
         {
-            if (probe.Branch is { } branch)
+            if (probe.Way is { } way)
             {
-                coverage.AddBranch(file, branch, probe.StartLine, covered);
+                coverage.AddBranch(file, way.Name, probe.StartLine, jumps.Contains(way.Jump) && goals.Contains(way.Goal));
                 continue;
+            }
+
+            if (probe.Lambda)
+            {
+                coverage.AddMethod(file, probe.Method, covered);
             }
 
             for (int line = probe.StartLine; line <= probe.EndLine; line++)
             {
                 // A line belongs to the first method on it, and a method without a line of its own (the properties of a one-line
-                // record, a lambda within a statement) does not count as one.
+                // record) does not count as one. A lambda always does: the statement around it runs without it.
                 owners.TryAdd(line, probe.Method);
+                if (probe.Lambda)
+                {
+                    coverage.AddPart(file, probe.Method, line, covered);
+                }
 
                 // A statement over several lines says nothing about the lines of a lambda in it: that has statements of its own.
                 if (covered && shortest[line] == probe.EndLine - probe.StartLine)
@@ -150,10 +173,14 @@ internal sealed partial class CoverageInstrumenter
             }
         }
 
+        HashSet<string> lambdas = [.. probes.Where(p => p.Probe.Lambda).Select(p => p.Probe.Method)];
         foreach ((int line, string method) in owners)
         {
             coverage.AddLine(file, line, ran.Contains(line));
-            coverage.AddMethod(file, method, ran.Contains(line));
+            if (!lambdas.Contains(method))
+            {
+                coverage.AddMethod(file, method, ran.Contains(line));
+            }
         }
     }
 
@@ -167,6 +194,7 @@ internal sealed partial class CoverageInstrumenter
         }
 
         string name = method.FullName;
+        bool lambda = IsLambda(method);
         // The branches first: which ones count is decided on the code as it was compiled.
         var branches = new List<(Instruction Jump, SequencePoint Point)>();
         SequencePoint? current = null;
@@ -188,58 +216,93 @@ internal sealed partial class CoverageInstrumenter
             }
         }
 
-        var probes = new Dictionary<Instruction, List<int>>();
-        void Place(Instruction before, Probe probe)
-        {
-            _probes.Add(probe);
-            if (!probes.TryGetValue(before, out List<int>? ids))
-            {
-                probes[before] = ids = [];
-            }
-
-            ids.Add(_probes.Count);
-        }
-
+        var statements = new List<(Instruction Start, int Id)>();
         foreach ((Instruction start, SequencePoint point) in points.Where(p => !p.Value.IsHidden))
         {
             if (files.Find(point.Document.Url) is { } file)
             {
-                Place(start, new Probe(project, file, point.StartLine, Math.Max(point.StartLine, point.EndLine), name, null));
+                _probes.Add(new Probe(project, file, point.StartLine, Math.Max(point.StartLine, point.EndLine), name, lambda, null));
+                statements.Add((start, _probes.Count));
             }
         }
 
         // Numbered within the method and line, so that builds for other frameworks give the same names.
+        var ways = new List<(Instruction Jump, int First)>();
+        // F# asks before "for i in 1..n" whether there is a turn at all, and after each whether it was the last: two statements of one line.
+        bool byLine = method.Module.AssemblyReferences.Any(a => a.Name == "FSharp.Core");
+        var goals = new Dictionary<(object, Instruction), int>();
         foreach ((int ordinal, (Instruction jump, SequencePoint point)) in branches.GroupBy(b => (b.Point.Document.Url, b.Point.StartLine)).SelectMany(line => line.Index()))
         {
             string file = files.Find(point.Document.Url)!;
-            Instruction[] ways = [jump.Next, .. jump.Operand as Instruction[] ?? [(Instruction)jump.Operand]];
-            for (int way = 0; way < ways.Length; way++)
+            int first = _probes.Count + 1;
+            object statement = byLine ? point.StartLine : point;
+            ways.Add((jump, first));
+            foreach ((int way, Instruction to) in WaysOf(jump).Index())
             {
-                // Like Coverlet, a branch is covered once the code it leads to ran, whichever way it was reached.
-                Place(Destination(ways[way], points), new Probe(project, file, point.StartLine, point.StartLine, name, string.Create(CultureInfo.InvariantCulture, $"{name}#{ordinal}.{way}")));
+                Instruction destination = Destination(to, points);
+                if (!goals.TryGetValue((statement, destination), out int goal))
+                {
+                    goals[(statement, destination)] = goal = ++_goals;
+                }
+
+                _probes.Add(new Probe(project, file, point.StartLine, point.StartLine, name, lambda, new Way(string.Create(CultureInfo.InvariantCulture, $"{name}#{ordinal}.{way}"), first, goal)));
             }
         }
 
         body.SimplifyMacros();
         ILProcessor il = body.GetILProcessor();
-        foreach ((Instruction start, List<int> ids) in probes)
+        foreach ((Instruction jump, int first) in ways)
         {
-            // The probes take the place of the instruction, which moves behind them: jumps, exception handlers and the
-            // sequence point all refer to the instruction object, and so arrive at the first probe.
+            PlaceWays(il, page, jump, first);
+        }
+
+        foreach ((Instruction start, int id) in statements)
+        {
+            // The probe takes the place of the instruction, which moves behind it: jumps, exception handlers and the
+            // sequence point all refer to the instruction object, and so arrive at the probe.
             Instruction original = il.Create(OpCodes.Nop);
             (original.OpCode, original.Operand) = (start.OpCode, start.Operand);
-            Instruction[] code = [.. ids.SelectMany(id => ProbeCode(il, page, id))];
+            Instruction[] code = ProbeCode(il, page, id);
             (start.OpCode, start.Operand) = (code[0].OpCode, code[0].Operand);
-            Instruction last = start;
-            foreach (Instruction next in code.Skip(1).Append(original))
-            {
-                il.InsertAfter(last, next);
-                last = next;
-            }
+            InsertAfter(il, start, code.Skip(1).Append(original));
         }
 
         return true;
     }
+
+    /// <summary>The ways a jump can go: on, and to each of its targets.</summary>
+    private static Instruction[] WaysOf(Instruction jump) => [jump.Next, .. jump.Operand as Instruction[] ?? [(Instruction)jump.Operand]];
+
+    /// <summary>
+    /// Puts a probe on each way of a jump itself, not at the code it leads to, which other code can reach too:
+    /// <c>jump W; probe; br next; W: probe; br target; next:</c>. All of it is next to the jump, since a jump can't leave a try block.
+    /// </summary>
+    private static void PlaceWays(ILProcessor il, FieldReference page, Instruction jump, int first)
+    {
+        Instruction[] targets = WaysOf(jump);
+        Instruction[][] code = [.. targets.Select((to, way) => (Instruction[])[.. ProbeCode(il, page, first + way), il.Create(OpCodes.Br, to)])];
+        jump.Operand = jump.Operand is Instruction[] ? code.Skip(1).Select(c => c[0]).ToArray() : code[1][0];
+        InsertAfter(il, jump, code.SelectMany(c => c));
+    }
+
+    private static void InsertAfter(ILProcessor il, Instruction last, IEnumerable<Instruction> code)
+    {
+        foreach (Instruction next in code)
+        {
+            il.InsertAfter(last, next);
+            last = next;
+        }
+    }
+
+    /// <summary>Whether a method is a lambda or a local function; the code of an async one is in a class with its name.</summary>
+    private static bool IsLambda(MethodDefinition method) =>
+        LambdaName().IsMatch(method.Name) || LambdaName().IsMatch(method.DeclaringType.Name)
+        // F# makes a class of each, with a name such as total@12.
+        || (method.Name is "Invoke" && method.DeclaringType is { BaseType: { } function } type && type.Name.Contains('@', StringComparison.Ordinal)
+            && function.FullName.Contains("Microsoft.FSharp.Core.", StringComparison.Ordinal));
+
+    [GeneratedRegex(">[bg]__")]
+    private static partial Regex LambdaName();
 
     /// <summary>Where a jump ends up when it only leads to other jumps, unless they are statements (<c>continue</c>).</summary>
     private static Instruction Destination(Instruction instruction, IDictionary<Instruction, SequencePoint> points)

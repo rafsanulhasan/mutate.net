@@ -130,7 +130,14 @@ public static class JavaCodeCoverage
                     foreach (XElement method in type.Elements("method"))
                     {
                         bool ran = method.Elements("counter").Any(c => (string?)c.Attribute("type") == "METHOD" && Number(c, "covered") > 0);
-                        coverage.AddMethod(file, $"{(string?)type.Attribute("name")}.{(string?)method.Attribute("name")}{(string?)method.Attribute("desc")}", ran);
+                        string name = $"{(string?)type.Attribute("name")}.{(string?)method.Attribute("name")}{(string?)method.Attribute("desc")}";
+                        coverage.AddMethod(file, name, ran);
+
+                        // javac makes a method of a lambda. The line it is in runs without it.
+                        if (((string?)method.Attribute("name"))?.StartsWith("lambda$", StringComparison.Ordinal) == true && method.Attribute("line") is not null)
+                        {
+                            coverage.AddPart(file, name, Number(method, "line"), ran);
+                        }
                     }
                 }
             }

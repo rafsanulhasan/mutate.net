@@ -5,6 +5,7 @@
     <IsPackable>false</IsPackable>
     <RootNamespace>MutateNet.FSharp.Tests</RootNamespace>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <NoWarn>$(NoWarn);CA1707;CA1515;CA1861</NoWarn>
   </PropertyGroup>
   <ItemGroup>
