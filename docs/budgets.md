@@ -93,6 +93,9 @@ Ctrl+C, Ctrl+Break on Windows, the stop signal that CI servers and containers se
   tested 562.
 - The test processes end and the work folder is deleted. The exit code is 4.
 
+Closing the window on Windows differs in two ways. Windows reports the exit code 0xC000013A instead of 4, and because it ends the test processes too, some more
+of the last verdicts can be missing. The next run tests those mutants again.
+
 Asked a second time, more than a second later, the process ends at once.
 
 A run that is killed (`kill -9`, or by a system without memory) cannot do any of this. C#, F# and the other languages save their verdicts every 10 seconds
