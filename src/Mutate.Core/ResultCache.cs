@@ -7,7 +7,7 @@ namespace MutateNet.Core;
 /// <summary>
 /// Verdicts from earlier runs, keyed by <see cref="MutantKey"/>. A verdict is reused only when the mutant's key
 /// is unchanged (same file, member, member tokens, mutator and position), the same tests cover it, and every one
-/// of those tests has the same source fingerprint. A test without a fingerprint makes the mutant run again.
+/// of those tests has the same fingerprint, which stands for all that the test can reach. A test without a fingerprint makes the mutant run again.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -18,14 +18,14 @@ namespace MutateNet.Core;
 /// <c>\n</c> line endings, so an unchanged run writes the same bytes and a changed one gives a small diff.
 /// </para>
 /// <para>
-/// The key covers the mutated member only. A change elsewhere in the production code that alters what the
-/// member does (a helper it calls, a constant it reads) is not seen; run with <c>--force</c> to re-check all.
+/// The key covers the mutated member only. What else its verdict depends on (helpers, fixtures, packages, settings) is in the
+/// fingerprints of the tests, which each test runner makes: see docs/incremental.md.
 /// </para>
 /// </remarks>
 public sealed class ResultCache
 {
     /// <summary>Bumped when the meaning of an entry changes; files with another version are ignored.</summary>
-    public const int FormatVersion = 3;
+    public const int FormatVersion = 4;
 
     private readonly Dictionary<MutantKey, Entry> _entries;
     private readonly Lock _lock = new();

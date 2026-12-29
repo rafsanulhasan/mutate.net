@@ -725,55 +725,72 @@ public static class MutantScheduler
         TimeSpan TimeLimit(IEnumerable<string> ids, bool hitLimited) =>
             options.TimeLimit(Sum(ids.Select(tests.GetValueOrDefault).OfType<TestCoverage>()) + coverage.RunOverhead, hitLimited);
 
-        string[] killingTests = [.. killed.Select(j => killers[j.Mutant.Id]).Distinct(StringComparer.Ordinal)];
-        (IReadOnlySet<string> flaky, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, killingTests, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken);
+        var flaky = new HashSet<string>(StringComparer.Ordinal);
+        var unfinished = new HashSet<string>(StringComparer.Ordinal);
+        var passed = new HashSet<string>(StringComparer.Ordinal);
         int confirmed = 0;
         int retested = 0;
         int unconfirmed = 0;
         int uncheckedKills = 0;
-        foreach (Job job in killed)
+        // The flaky test that killed the mutant first, once it was tested again.
+        List<(Job Job, string Killer, string? First)> kills = [.. killed.Select(j => (j, killers[j.Mutant.Id], (string?)null))];
+        while (kills.Count > 0)
         {
-            string killer = killers[job.Mutant.Id];
-            if (unfinished.Contains(killer))
+            // A test that killed only after a flaky one was left out gets the same check, or its kill would prove as little.
+            string[] unknown = [.. kills.Select(k => k.Killer).Distinct(StringComparer.Ordinal).Where(t => !passed.Contains(t) && !flaky.Contains(t) && !unfinished.Contains(t))];
+            if (unknown.Length > 0)
             {
-                // The kill stands, but nothing shows that the test passes without the mutant.
-                uncheckedKills++;
-                continue;
+                KillCheck check = await KillConfirmation.CheckAsync(runner, unknown, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken);
+                flaky.UnionWith(check.Failing);
+                unfinished.UnionWith(check.Unfinished);
+                passed.UnionWith(unknown.Where(t => !check.Failing.Contains(t) && !check.Unfinished.Contains(t)));
             }
 
-            if (!flaky.Contains(killer))
+            var again = new List<(Job, string, string?)>();
+            foreach ((Job job, string killer, string? first) in kills)
             {
-                job.Mutant.KillConfirmed = true;
-                confirmed++;
-                continue;
-            }
+                if (passed.Contains(killer))
+                {
+                    job.Mutant.KillConfirmed = true;
+                    confirmed += first is null ? 1 : 0;
+                    continue;
+                }
 
-            retested++;
-            string? flakyName = NameOf(killer, tests);
-            string[] others = [.. job.TestIds.Where(t => !flaky.Contains(t))];
-            if (others.Length == 0)
-            {
-                Settle(job.Mutant, MutantStatus.Survived, $"Killed only by {flakyName}, which also fails without the mutant; no other test covers it.");
-                unconfirmed++;
+                if (!flaky.Contains(killer))
+                {
+                    // The kill stands, but nothing shows that the test passes without the mutant.
+                    uncheckedKills += first is null ? 1 : 0;
+                    continue;
+                }
+
+                retested += first is null ? 1 : 0;
+                string? flakyName = first ?? NameOf(killer, tests);
+                string[] others = [.. job.TestIds.Where(t => !flaky.Contains(t))];
+                if (others.Length == 0)
+                {
+                    Settle(job.Mutant, MutantStatus.Survived, job.TestIds.Count(flaky.Contains) == 1
+                        ? $"Killed only by {flakyName}, which also fails without the mutant; no other test covers it."
+                        : $"Killed only by tests that also fail without the mutant, such as {flakyName}.");
+                    unconfirmed++;
+                    options.Cache?.Record(job.Mutant, job.Covering);
+                    continue;
+                }
+
+                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken);
+                Settle(job.Mutant, result.Status, result.Status == MutantStatus.Killed ? null : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.", NameOf(result.KillingTestId, tests));
+                if (result.Status != MutantStatus.Killed)
+                {
+                    unconfirmed++;
+                }
+                else if (result.KillingTestId is { } other && others.Contains(other))
+                {
+                    again.Add((job, other, flakyName));
+                }
+
                 options.Cache?.Record(job.Mutant, job.Covering);
-                continue;
             }
 
-            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken);
-            string? reason = again.Status == MutantStatus.Killed
-                ? null
-                : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.";
-            Settle(job.Mutant, again.Status, reason, NameOf(again.KillingTestId, tests));
-            if (again.Status == MutantStatus.Killed)
-            {
-                job.Mutant.KillConfirmed = again.KillingTestId is { } other && !flaky.Contains(other) && !unfinished.Contains(other);
-            }
-            else
-            {
-                unconfirmed++;
-            }
-
-            options.Cache?.Record(job.Mutant, job.Covering);
+            kills = again;
         }
 
         string[] flakyNames = [.. flaky.Select(t => NameOf(t, tests)!).Order(StringComparer.Ordinal)];

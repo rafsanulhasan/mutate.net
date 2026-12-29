@@ -63,7 +63,8 @@ public static partial class ProjectFiles
                 {
                     foreach (string entry in Directory.EnumerateFileSystemEntries(path))
                     {
-                        if (Directory.Exists(entry) ? !IsSkipped(entry) : !IsSkippedFile(entry))
+                        // By name first: a process that ends may delete its folder right now.
+                        if (!s_skipped.Contains(Path.GetFileName(entry)) && (Directory.Exists(entry) ? !IsSkipped(entry) : !IsSkippedFile(entry)))
                         {
                             left.Push(entry);
                         }
@@ -81,9 +82,9 @@ public static partial class ProjectFiles
                         left.Push(outside);
                     }
                 }
-                else
+                else if (new FileInfo(path).LinkTarget is not null)
                 {
-                    // A link that leads nowhere.
+                    // It leads nowhere; anything else was deleted just now.
                     found[Relative(root, path)] = "";
                 }
             }
@@ -127,8 +128,7 @@ public static partial class ProjectFiles
         string name = Path.GetFileName(folder);
         string parent = Path.GetDirectoryName(folder)!;
         bool Beside(params string[] files) => files.Any(f => File.Exists(Path.Combine(parent, f)));
-        return s_skipped.Contains(name)
-            || File.Exists(Path.Combine(folder, "CACHEDIR.TAG")) || File.Exists(Path.Combine(folder, "pyvenv.cfg")) || File.Exists(Path.Combine(folder, "CMakeCache.txt"))
+        return File.Exists(Path.Combine(folder, "CACHEDIR.TAG")) || File.Exists(Path.Combine(folder, "pyvenv.cfg")) || File.Exists(Path.Combine(folder, "CMakeCache.txt"))
             || name.EndsWith(".egg-info", StringComparison.Ordinal)
             || name switch
             {

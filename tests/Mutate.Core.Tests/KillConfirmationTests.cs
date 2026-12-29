@@ -169,6 +169,40 @@ public sealed class KillConfirmationTests
         Assert.Equal((0, 1, 1, 0), (result.ConfirmedKills, result.UncheckedKills, result.RetestedKills, result.UnconfirmedKills));
     }
 
+    [Fact]
+    public async Task The_test_that_kills_after_a_flaky_one_is_checked_too()
+    {
+        // "a" and "b" fail without a mutant too; "b" shows only once "a" is left out. "c" kills 1 for real, nothing kills 2.
+        Mutant[] mutants = [M(1), M(2)];
+        var runner = new Runner(new CoverageResult([T("a", 1, 2), T("b", 1, 2), T("c", 1)], []), new() { [1] = ["c"] });
+        runner.Broken.UnionWith(["a", "b"]);
+
+        SchedulerResult result = await MutantScheduler.RunAsync(mutants, runner, new SchedulerOptions { ConfirmKills = 1 }, null, TestContext.Current.CancellationToken);
+
+        Assert.Multiple(
+            () => Assert.Equal([(MutantStatus.Killed, "Name.c", true), (MutantStatus.Survived, null, false)], mutants.Select(m => (m.Status, m.KillingTest, m.KillConfirmed))),
+            () => Assert.Equal("Killed only by tests that also fail without the mutant, such as Name.a.", mutants[1].StatusReason),
+            () => Assert.Equal((0, 0, 2, 1), (result.ConfirmedKills, result.UncheckedKills, result.RetestedKills, result.UnconfirmedKills)),
+            () => Assert.Equal(["Name.a", "Name.b"], result.FlakyTests),
+            // Each test once, however many kills it is asked about.
+            () => Assert.Equal(["a", "b", "c"], runner.OriginalRuns.SelectMany(r => r.Tests).Order()));
+    }
+
+    [Fact]
+    public async Task A_kill_by_a_test_that_did_not_run_is_not_confirmed()
+    {
+        Mutant mutant = M(1);
+        ITestRunner runner = Substitute.For<ITestRunner>();
+        runner.RunCoveragePassAsync(Arg.Any<CancellationToken>()).Returns(new CoverageResult([T("a", 1), T("b", 1)], []));
+        // Whatever runs, "a" is named.
+        runner.RunMutantAsync(Arg.Any<int>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<TimeSpan>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(new MutantRunResult(MutantStatus.Killed, "a", TimeSpan.Zero));
+
+        await MutantScheduler.RunAsync([mutant], runner, new SchedulerOptions { ConfirmKills = 1 }, null, TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromMinutes(1), TestContext.Current.CancellationToken);
+
+        Assert.Equal((MutantStatus.Killed, false), (mutant.Status, mutant.KillConfirmed));
+    }
+
     public static TheoryData<MutantStatus, string?> UnclearEnds => new()
     {
         { MutantStatus.Timeout, null },
@@ -231,7 +265,8 @@ public sealed class KillConfirmationTests
 
         TimeSpan limit = TimeSpan.FromSeconds(seconds);
         // The original code, which has no hit limit, runs between the mutant's two runs.
-        Assert.Equal([(1, limit, hitLimit), (0, TimeSpan.FromSeconds(1), 0), (1, limit, hitLimit)], runner.Limits);
+        // The second test that kills gets its own check.
+        Assert.Equal([(1, limit, hitLimit), (0, TimeSpan.FromSeconds(1), 0), (1, limit, hitLimit), (0, TimeSpan.FromSeconds(1), 0)], runner.Limits);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { analyzeProject, instrumentFile } from '../src/project.mjs';
+import { analyzeProject, findFiles, instrumentFile } from '../src/project.mjs';
 import { catalog } from '../src/mutators.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -79,4 +79,8 @@ test('a Rust engine that cannot run falls back to Babel', () => {
   const fallback = withCore(missing, () => analyzeProject(root, ['src/a.js']));
   const babel = withCore('babel', () => analyzeProject(root, ['src/a.js']));
   assert.deepEqual(summary(fallback), summary(babel));
+});
+
+test('a pattern that matches folders too finds only files', () => {
+  assert.deepEqual(findFiles(project(), ['src/**']), ['src/a.js']);
 });
