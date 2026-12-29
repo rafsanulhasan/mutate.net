@@ -26,9 +26,9 @@ internal static class HandEdits
     /// <param name="prepare">Makes a copy ready, once per copy.</param>
     /// <param name="passes">Builds and tests a copy with the project's own tools; throws <see cref="NotCompiledException"/> when it doesn't build.</param>
     /// <param name="folder">The folder in the project that the mutants' files are relative to.</param>
-    /// <param name="edit">What to write by hand for a mutant, when it is not its replacement text.</param>
+    /// <param name="edit">The file with a mutant's edit in it, given the file, when it is more than putting the replacement text in; or null.</param>
     public static async Task<IReadOnlyList<string>> CheckAsync(
-        string project, string scratch, IEnumerable<Mutant> mutants, int every, int copies, Func<string, Task> prepare, Func<string, Task<bool>> passes, string folder = "", Func<Mutant, string>? edit = null)
+        string project, string scratch, IEnumerable<Mutant> mutants, int every, int copies, Func<string, Task> prepare, Func<string, Task<bool>> passes, string folder = "", Func<Mutant, string, string?>? edit = null)
     {
         Mutant[] judged = [.. mutants.Where(m => m.Status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.NoCoverage)];
         Mutant[] chosen = Environment.GetEnvironmentVariable(Variable) == "all" ? judged : [.. judged.Where((_, i) => i % every == 0)];
@@ -47,7 +47,7 @@ internal static class HandEdits
                 string source = await File.ReadAllTextAsync(file);
                 int start = mutant.Location.SpanStart;
                 Assert.Equal(mutant.OriginalText, source.Substring(start, mutant.Location.SpanLength));
-                await File.WriteAllTextAsync(file, source[..start] + (edit?.Invoke(mutant) ?? mutant.ReplacementText) + source[(start + mutant.Location.SpanLength)..]);
+                await File.WriteAllTextAsync(file, edit?.Invoke(mutant, source) ?? source[..start] + mutant.ReplacementText + source[(start + mutant.Location.SpanLength)..]);
                 bool passed, killed = mutant.Status == MutantStatus.Killed;
                 try
                 {

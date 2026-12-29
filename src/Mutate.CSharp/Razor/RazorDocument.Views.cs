@@ -249,6 +249,13 @@ internal sealed partial class RazorDocument
                 }
             }
 
+            if (statement is IfStatementSyntax check && check.Statement.DescendantNodes().OfType<IdentifierNameSyntax>().Any(n => n.Identifier.ValueText == "InvalidTagHelperIndexerAssignment"))
+            {
+                // It looks whether the dictionary for asp-route-* is there, and that alone makes an empty one, with which a form still gets an action.
+                pending.Add(statement);
+                continue;
+            }
+
             if (statement is not ExpressionStatementSyntax { Expression: InvocationExpressionSyntax call })
             {
                 continue;
@@ -265,7 +272,9 @@ internal sealed partial class RazorDocument
                             break;
 
                         case "AddTagHelperAttribute" when AttributeName(arguments) is { } property:
-                            bound.Add(new(property, pending.Select(HelperSetBy).FirstOrDefault(), [.. pending, statement]));
+                            // The mutant is made at the first statement, which has to be an expression statement.
+                            StatementSyntax[] settings = [.. pending.OrderBy(s => s is IfStatementSyntax), statement];
+                            bound.Add(new(property, pending.OfType<ExpressionStatementSyntax>().Select(HelperSetBy).FirstOrDefault(), [.. settings]));
                             pending.Clear();
                             break;
 

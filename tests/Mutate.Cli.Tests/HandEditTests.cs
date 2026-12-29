@@ -173,16 +173,46 @@ await File.WriteAllTextAsync(Path.Combine(copy, project, "MutantHelpers.g.cs"), 
         wrong.ShouldBeEmpty();
     }
 
-    // A condition with an out variable still runs when it is replaced, for the variable has to have its value.
-    private static string Edit(Mutant mutant) => mutant.MutatorId switch
+    // Some mutants are shown shorter than what one has to write for them.
+    private static string? Edit(Mutant mutant, string source)
     {
-        "conditional.to-true" when mutant.OriginalText.Contains("out ", StringComparison.Ordinal) => $"(({mutant.OriginalText}) || true)",
-        "conditional.to-false" when mutant.OriginalText.Contains("out ", StringComparison.Ordinal) => $"(({mutant.OriginalText}) && false)",
-        // As a statement of its own, an assignment has no parentheses.
-        "reactiveui.skip-notification" => mutant.ReplacementText.Trim('(', ')'),
-        "property.performance.slow-down" => mutant.ReplacementText.Replace("Slow()", "Slow(true)", StringComparison.Ordinal),
-        _ => mutant.ReplacementText,
-    };
+        int start = mutant.Location.SpanStart, end = start + mutant.Location.SpanLength;
+        string original = mutant.OriginalText, replacement = mutant.ReplacementText;
+        string With(string text) => source[..start] + text + source[end..];
+        return mutant.MutatorId switch
+        {
+            // A condition with an out variable still runs, for the variable has to have its value.
+            "conditional.to-true" when original.Contains("out ", StringComparison.Ordinal) => With($"(({original}) || true)"),
+            "conditional.to-false" when original.Contains("out ", StringComparison.Ordinal) => With($"(({original}) && false)"),
+            // As a statement of its own, an assignment has no parentheses.
+            "reactiveui.skip-notification" => With(replacement.Trim('(', ')')),
+            "property.performance.slow-down" => With(replacement.Replace("Slow()", "Slow(true)", StringComparison.Ordinal)),
+            // @bind:after takes a method.
+            "blazor.skip-bind-after" => With("() => " + replacement),
+            "blazor.remove-child-content" when EndOfTag(source, end) is var open and > 0 =>
+                source[..(open + 1)] + source[source.IndexOf("</" + original[1..], open, StringComparison.Ordinal)..],
+            "razorpages.remove-section" when source.IndexOf("\n}", end, StringComparison.Ordinal) is var close and > 0 => source[..start] + source[(close + 2)..],
+            // Inside a tag there is no room for a comment.
+            _ when replacement == "@* removed *@" && !original.StartsWith('<') && original.Contains('=', StringComparison.Ordinal) => With(""),
+            _ => null,
+        };
+    }
+
+    /// <summary>The first <c>&gt;</c> that is not between quotes.</summary>
+    private static int EndOfTag(string source, int from)
+    {
+        bool quoted = false;
+        for (int i = from; i < source.Length; i++)
+        {
+            quoted ^= source[i] == '"';
+            if (source[i] == '>' && !quoted)
+            {
+                return i;
+            }
+        }
+
+        return -1;
+    }
 
     private static async Task<bool> PassesAsync(string folder, string program, params string[] arguments) => (await StartAsync(folder, program, arguments)).ExitCode == 0;
 
