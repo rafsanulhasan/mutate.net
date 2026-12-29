@@ -3,75 +3,52 @@
 What each milestone of mutate.net covers and where it stands. Milestones 1 to 9 built the core and the first languages.
 Since then each preview release is a milestone; [the release plan](../release-plan.md) has previews 5 to 7 feature by feature.
 
+The newest comes first.
+
 Status: **done**, **in progress**, **not started** (planned for the release that is being made), **planned**, **to be decided** or **proposed** (suggested, not approved yet).
 
 | Milestone | What it covers | Status |
 | --- | --- | --- |
-| M1 | Load a C# project, find its mutants and compile them all into one assembly ([measurements](../performance.md)) | done |
-| [M2](m2.md) | Run the tests against every mutant | done |
-| [M3](m3.md) | Incremental runs and reports | done |
-| [M4](m4.md) | JavaScript and TypeScript, with Vitest | done |
-| [M5](m5.md) | Jest | done |
-| [M6](m6.md) | The JavaScript engine in Rust | done |
-| [M7](m7.md) | Rust | done |
-| [M8](m8.md) | Go | done |
-| [M9](m9.md) | Python | done |
-| [Preview 5](../release-plan.md#100-preview5) | Dashboard, IL mutation, incremental file, hit limit, solution-wide runs | done, released 2026-12-21 |
-| [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
-| [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
-| [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 and 9.2 done, 9.3 to 9.6 not started |
-| [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
+| [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 and 9.2 done, 9.3 to 9.6 not started |
+| [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
+| [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
+| [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
+| [Preview 5](../release-plan.md#100-preview5) | Dashboard, IL mutation, incremental file, hit limit, solution-wide runs | done, released 2026-12-21 |
+| [M9](m9.md) | Python | done |
+| [M8](m8.md) | Go | done |
+| [M7](m7.md) | Rust | done |
+| [M6](m6.md) | The JavaScript engine in Rust | done |
+| [M5](m5.md) | Jest | done |
+| [M4](m4.md) | JavaScript and TypeScript, with Vitest | done |
+| [M3](m3.md) | Incremental runs and reports | done |
+| [M2](m2.md) | Run the tests against every mutant | done |
+| M1 | Load a C# project, find its mutants and compile them all into one assembly ([measurements](../performance.md)) | done |
 
-## Preview 7
+## After 1.0
 
-Status: done. Released on 2026-12-24 as `1.0.0-preview7`. See [the release notes](../release-notes/1.0.0-preview7.md).
+- 1.1: editor support through the Mutation Server Protocol, and the best wishes from preview 10.
+- Later: a separate worker for test runs started from the dashboard, if people use them.
 
-| Item | Status |
-| --- | --- |
-| VSTest projects (xUnit v2, NUnit, MSTest) and TUnit projects | done |
-| [Every test runner StrykerJS supports](../javascript-test-runners.md) | done |
-| [F# mutators level with C#](../fsharp.md) | done |
-| Mutators for [Blazor components](../blazor.md), [architecture tests](../architecture-tests.md), and [FsCheck and CsCheck tests](../property-testing.md) | done |
-| [Kill confirmation](../kill-confirmation.md) and [suggested tests for survivors](../suggested-tests.md) | done |
-| [TOON and PDF reports](../reports.md) | done |
-| [Dashboard as a service and container](../dashboard.md) | done; not tested on a Mac |
-| [Standalone installers](../installation.md) for Windows, Linux and macOS | done; not tested on a Mac, and not in winget, apt, Homebrew or npm yet |
+## 1.0
 
-## Preview 8
+Status: planned. First a release candidate, with fixes only.
 
-Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes](../release-notes/1.0.0-preview8.md). The new languages and everything below source level are experimental.
+- Signed installers, or a clear statement that they are not signed.
+- Packages in winget, apt, Homebrew and npm.
+- CI passes on Windows, Linux and macOS.
+- From then on, a change to the score, the options or the settings needs a new major version.
 
-| # | Item | What it adds | Status |
-| ---: | --- | --- | --- |
-| 1 | [Java](../java.md), [C, C++](../c-and-cpp.md) and [PHP](../php.md) | Four more languages, with the same command. Experimental. | done |
-| 2 | [Assembly](../assembly.md) | GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental. | done; tried on Linux only |
-| 3 | [Playwright.NET mutators](../playwright.md) | Mutants for browser tests written in C#. | done |
-| 4 | [Razor Pages and MVC views](../razor-pages.md) | `.cshtml` files are mutated, C# and markup, and so are the answers of page handlers. | done |
-| 5 | [Redux, Fluxor and other stores](../stores.md) | Mutants for reducers, effects, middleware and selectors in C#, F#, JavaScript, TypeScript, Rust and Go. | done |
-| 6 | [Rx.NET, RxJS, ReactiveUI and other reactive libraries](../reactive.md) | Mutants for streams in nine languages, and for the view models of ReactiveUI. | done; RxPHP only tried on source text |
-| 7 | [MAUI, browser WebAssembly and target frameworks](../platforms.md) | The framework that the tests load is found and mutated, or several in one report. | done; no tests on Android, iOS and Mac devices yet |
-| 8 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address. The dashboard can also run the tests, once an admin allows it. | done |
-| 9 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | Developers watch a run while it is going. | done |
-| 10 | Dashboard on Blazor | The pages use Blazor's auto render mode. | done |
-| 11 | [Mutation at WASM level](../wasm.md) | Mutants in compiled WebAssembly from Rust, C and C++. | done |
-| 12 | [Java bytecode mutation](../java.md#mutating-the-compiled-classes) | Mutants in compiled classes, for generated code and for Kotlin, Scala and Groovy. | done |
-| 13 | [LLVM IR mutation](../llvm.md) | Mutants for clang and Rust builds, C++ templates and headers included. | done |
-| 14 | [Machine code mutation](../native.md) | Mutants in native programs for x64 and Arm64. | done; Windows on x64 only, not tested on a Mac |
-| 15 | [Faster .NET runs](../performance.md#what-mutato-shows) | Faster than Mutato on [five of six runs](../benchmarks.md#next-to-mutato), where preview 7 was on one. | done; Mutato still leads on fast unit tests and on mutate.net's own code |
-| 16 | [The tests that matter first](../performance.md#the-tests-that-matter-first) | C# and F# runs start with the tests that are likely to kill a mutant. | done |
-| 17 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | With a read key set, every page, the API and live runs need a key or a sign-in. | done |
-| 18 | [Several projects and test projects in one run](../several-projects.md) | Also projects of different languages, in one report. | done |
-| 19 | [Code coverage in the reports](../code-coverage.md) | Line, branch and method coverage next to the mutation score, in all languages. | done |
-| 20 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
-| 21 | [How to kill `ConfigureAwait` mutants](../configure-await.md) | Tests that fail when the call is changed. The mutants stay in the score. | done |
-| 22 | [Mutants of parallel tasks](../parallel-tasks.md) | `Task.WhenAll`, `Task.WhenAny`, `Parallel.ForEach` and `Parallel.ForEachAsync`, in C# and F#. | done |
-| 23 | [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small package for test projects, with the `CountingContext` those tests need. | done, on [NuGet](https://www.nuget.org/packages/MutateNet.Testing) |
-| 24 | [Settings files](../configuration.md) | Settings for each language, in one file or several, in JSON or TOON. | done |
-| 25 | [`.runsettings`](../runsettings.md) | C# and F# test projects that depend on the file run as they do in `dotnet test`. | done |
-| 26 | A place for feedback | Issue forms, [GitHub Discussions](https://github.com/rafsanulhasan/mutate.net/discussions) and a [call for testers](../../README.md#help-test-it). | done |
-| 27 | [Comparison with Mutato](../comparison.md#next-to-mutato-a-new-c-and-f-tool) | A benchmark against [Mutato](https://mutato.dev/), and its place in the comparison. | done |
+## Preview 10
+
+Status: planned. A public beta: other people use mutate.net on their own projects.
+
+- Bugs are fixed for 1.0. New wishes go to 1.1.
+- SARIF and GitLab reports (survivors in GitHub code scanning and GitLab Code Quality) and an MCP server for coding agents, marked beta.
+- An experimental part that passes the same tests as the others loses the label. One that does not keeps it in 1.0.
+
+Done when no serious bug is open, and people outside the project have run it on macOS, on ARM64 and on real solutions.
 
 ## Preview 9
 
@@ -354,26 +331,51 @@ Done when:
 - The docs give a support level for every language and say what changed in the score since preview 7.
 - The score, the command line, the report format and `mutate.json` are frozen.
 
-## Preview 10
+## Preview 8
 
-Status: planned. A public beta: other people use mutate.net on their own projects.
+Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes](../release-notes/1.0.0-preview8.md). The new languages and everything below source level are experimental.
 
-- Bugs are fixed for 1.0. New wishes go to 1.1.
-- SARIF and GitLab reports (survivors in GitHub code scanning and GitLab Code Quality) and an MCP server for coding agents, marked beta.
-- An experimental part that passes the same tests as the others loses the label. One that does not keeps it in 1.0.
+| # | Item | What it adds | Status |
+| ---: | --- | --- | --- |
+| 1 | [Java](../java.md), [C, C++](../c-and-cpp.md) and [PHP](../php.md) | Four more languages, with the same command. Experimental. | done |
+| 2 | [Assembly](../assembly.md) | GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental. | done; tried on Linux only |
+| 3 | [Playwright.NET mutators](../playwright.md) | Mutants for browser tests written in C#. | done |
+| 4 | [Razor Pages and MVC views](../razor-pages.md) | `.cshtml` files are mutated, C# and markup, and so are the answers of page handlers. | done |
+| 5 | [Redux, Fluxor and other stores](../stores.md) | Mutants for reducers, effects, middleware and selectors in C#, F#, JavaScript, TypeScript, Rust and Go. | done |
+| 6 | [Rx.NET, RxJS, ReactiveUI and other reactive libraries](../reactive.md) | Mutants for streams in nine languages, and for the view models of ReactiveUI. | done; RxPHP only tried on source text |
+| 7 | [MAUI, browser WebAssembly and target frameworks](../platforms.md) | The framework that the tests load is found and mutated, or several in one report. | done; no tests on Android, iOS and Mac devices yet |
+| 8 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address. The dashboard can also run the tests, once an admin allows it. | done |
+| 9 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | Developers watch a run while it is going. | done |
+| 10 | Dashboard on Blazor | The pages use Blazor's auto render mode. | done |
+| 11 | [Mutation at WASM level](../wasm.md) | Mutants in compiled WebAssembly from Rust, C and C++. | done |
+| 12 | [Java bytecode mutation](../java.md#mutating-the-compiled-classes) | Mutants in compiled classes, for generated code and for Kotlin, Scala and Groovy. | done |
+| 13 | [LLVM IR mutation](../llvm.md) | Mutants for clang and Rust builds, C++ templates and headers included. | done |
+| 14 | [Machine code mutation](../native.md) | Mutants in native programs for x64 and Arm64. | done; Windows on x64 only, not tested on a Mac |
+| 15 | [Faster .NET runs](../performance.md#what-mutato-shows) | Faster than Mutato on [five of six runs](../benchmarks.md#next-to-mutato), where preview 7 was on one. | done; Mutato still leads on fast unit tests and on mutate.net's own code |
+| 16 | [The tests that matter first](../performance.md#the-tests-that-matter-first) | C# and F# runs start with the tests that are likely to kill a mutant. | done |
+| 17 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | With a read key set, every page, the API and live runs need a key or a sign-in. | done |
+| 18 | [Several projects and test projects in one run](../several-projects.md) | Also projects of different languages, in one report. | done |
+| 19 | [Code coverage in the reports](../code-coverage.md) | Line, branch and method coverage next to the mutation score, in all languages. | done |
+| 20 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
+| 21 | [How to kill `ConfigureAwait` mutants](../configure-await.md) | Tests that fail when the call is changed. The mutants stay in the score. | done |
+| 22 | [Mutants of parallel tasks](../parallel-tasks.md) | `Task.WhenAll`, `Task.WhenAny`, `Parallel.ForEach` and `Parallel.ForEachAsync`, in C# and F#. | done |
+| 23 | [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small package for test projects, with the `CountingContext` those tests need. | done, on [NuGet](https://www.nuget.org/packages/MutateNet.Testing) |
+| 24 | [Settings files](../configuration.md) | Settings for each language, in one file or several, in JSON or TOON. | done |
+| 25 | [`.runsettings`](../runsettings.md) | C# and F# test projects that depend on the file run as they do in `dotnet test`. | done |
+| 26 | A place for feedback | Issue forms, [GitHub Discussions](https://github.com/rafsanulhasan/mutate.net/discussions) and a [call for testers](../../README.md#help-test-it). | done |
+| 27 | [Comparison with Mutato](../comparison.md#next-to-mutato-a-new-c-and-f-tool) | A benchmark against [Mutato](https://mutato.dev/), and its place in the comparison. | done |
 
-Done when no serious bug is open, and people outside the project have run it on macOS, on ARM64 and on real solutions.
+## Preview 7
 
-## 1.0
+Status: done. Released on 2026-12-24 as `1.0.0-preview7`. See [the release notes](../release-notes/1.0.0-preview7.md).
 
-Status: planned. First a release candidate, with fixes only.
-
-- Signed installers, or a clear statement that they are not signed.
-- Packages in winget, apt, Homebrew and npm.
-- CI passes on Windows, Linux and macOS.
-- From then on, a change to the score, the options or the settings needs a new major version.
-
-## After 1.0
-
-- 1.1: editor support through the Mutation Server Protocol, and the best wishes from preview 10.
-- Later: a separate worker for test runs started from the dashboard, if people use them.
+| Item | Status |
+| --- | --- |
+| VSTest projects (xUnit v2, NUnit, MSTest) and TUnit projects | done |
+| [Every test runner StrykerJS supports](../javascript-test-runners.md) | done |
+| [F# mutators level with C#](../fsharp.md) | done |
+| Mutators for [Blazor components](../blazor.md), [architecture tests](../architecture-tests.md), and [FsCheck and CsCheck tests](../property-testing.md) | done |
+| [Kill confirmation](../kill-confirmation.md) and [suggested tests for survivors](../suggested-tests.md) | done |
+| [TOON and PDF reports](../reports.md) | done |
+| [Dashboard as a service and container](../dashboard.md) | done; not tested on a Mac |
+| [Standalone installers](../installation.md) for Windows, Linux and macOS | done; not tested on a Mac, and not in winget, apt, Homebrew or npm yet |
