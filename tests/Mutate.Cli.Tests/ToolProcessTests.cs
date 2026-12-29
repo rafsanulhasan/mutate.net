@@ -62,6 +62,7 @@ public sealed class ToolProcessTests : IDisposable
 
     [Theory]
     [InlineData("-INT")]
+    [InlineData("-QUIT")]
     [InlineData("-TERM")]
     [InlineData("-HUP")]
     public async Task A_signal_to_stop_ends_the_run_as_incomplete(string signal)

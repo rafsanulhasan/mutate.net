@@ -84,7 +84,7 @@ other run (0, or 3 or 5 when the score or a survivor fails it).
 
 ## A run that is stopped
 
-Ctrl+C, the stop signal that CI servers and containers send (SIGTERM) and a closed terminal all end a run the same way, in every language:
+Ctrl+C, Ctrl+Break on Windows, the stop signal that CI servers and containers send (SIGTERM) and a closed terminal all end a run the same way, in every language:
 
 - The mutants being tested are given up at once. The verdicts so far are kept, except those from the last 200 ms, because the signal can reach
   a test process first and make it look like a killed mutant. C# and F# runs take up to 5 seconds to check the verdicts they have.
@@ -92,6 +92,9 @@ Ctrl+C, the stop signal that CI servers and containers send (SIGTERM) and a clos
 - The verdicts are saved, so the next run tests only the rest. On the Calculator in C#, a run stopped after 42 of 604 mutants was followed by one that
   tested 562.
 - The test processes end and the work folder is deleted. The exit code is 4.
+
+Closing the window on Windows differs in two ways. Windows reports the exit code 0xC000013A instead of 4, and because it ends the test processes too, some more
+of the last verdicts can be missing. The next run tests those mutants again.
 
 Asked a second time, more than a second later, the process ends at once.
 
