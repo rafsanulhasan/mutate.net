@@ -8,7 +8,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
-- A run that is stopped keeps its verdicts, in every language: Ctrl+C, SIGTERM and a closed terminal end it in order, with the reports, the saved verdicts and
+- A run that is stopped keeps its verdicts, in every language: Ctrl+C, Ctrl+Break on Windows, SIGTERM and a closed terminal end it in order, with the reports, the saved verdicts and
   exit code 4. The next run tests only the rest. Verdicts are also saved every 10 seconds, for a run that is killed. See
   [docs/budgets.md](docs/budgets.md#a-run-that-is-stopped).
 - C# and F# runs start only as many test hosts as memory allows, and move them to the test project that needs them. The Bank finishes with 1 GB; the system

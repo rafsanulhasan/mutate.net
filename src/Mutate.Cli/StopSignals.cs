@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 namespace MutateNet.Cli;
 
 /// <summary>
-/// Turns what asks a program to stop into a cancelled token, so that a run ends in order: Ctrl+C, the stop signal that
-/// CI servers, containers and <c>kill</c> send (SIGTERM), and a terminal that is closed (SIGHUP). Asked a second time,
-/// the process ends at once.
+/// Turns what asks a program to stop into a cancelled token, so that a run ends in order: Ctrl+C, Ctrl+Break on Windows
+/// (Ctrl+\ elsewhere, SIGQUIT), the stop signal that CI servers, containers and <c>kill</c> send (SIGTERM), and a terminal
+/// that is closed (SIGHUP). Asked a second time, the process ends at once.
 /// </summary>
 public sealed class StopSignals : IDisposable
 {
@@ -28,14 +28,14 @@ public sealed class StopSignals : IDisposable
     public StopSignals()
         : this(TimeProvider.System)
     {
-        foreach (PosixSignal signal in (PosixSignal[])[PosixSignal.SIGINT, PosixSignal.SIGTERM, PosixSignal.SIGHUP])
+        foreach (PosixSignal signal in (PosixSignal[])[PosixSignal.SIGINT, PosixSignal.SIGQUIT, PosixSignal.SIGTERM, PosixSignal.SIGHUP])
         {
             _registrations.Add(PosixSignalRegistration.Create(signal, context =>
             {
                 context.Cancel = Request();
-                if (OperatingSystem.IsWindows() && context.Signal != PosixSignal.SIGINT)
+                if (OperatingSystem.IsWindows() && context.Signal is PosixSignal.SIGTERM or PosixSignal.SIGHUP)
                 {
-                    // Windows ends the process as soon as this returns.
+                    // Windows ends the process as soon as this returns, unlike after Ctrl+C and Ctrl+Break.
                     _ended.Wait(s_windowsLimit);
                 }
             }));

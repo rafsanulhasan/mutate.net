@@ -83,7 +83,7 @@ no dates, because 9.2 and 9.5 depend on causes that are not known yet.
 
 | Milestone | What it covers | Items | Status |
 | --- | --- | --- | --- |
-| [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | built; its tests still have to run on Windows |
+| [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac |
 | [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | planned, after 9.1 |
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | | planned, after 9.2 |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14 | planned, after 9.3 |
@@ -132,6 +132,8 @@ What came of it:
   [little memory](../performance.md#little-memory) and [`--since`](../incremental.md#relation-to-the-result-cache).
 - Stopping, killing, two runs at once and patterns that match nothing behave the same on the Calculator in C#, F#, TypeScript, Rust, Go, Python, Java, C, C++
   and PHP. This found one more gap: after `kill -9`, a test that a mutant made loop went on for ever. On Linux it now ends by itself.
+- The tests pass on Windows too. The signals themselves are sent by a test on Linux; on Windows, Ctrl+C, Ctrl+Break, a closed window and a kill were tried by
+  hand on the Calculator. This found that Ctrl+Break ended a run without saving anything, which is fixed.
 - Four packages from their registries ran to the end: `github.com/google/uuid` 1.6.0 (Go, 188 mutants), `semver` 1.0.23 (Rust, 363), and `inflection` 0.5.1 and
   `semver` 3.0.2 (Python, 692 and 1,069). The Rust one found a bug, now fixed: a `match` whose `_` arm is behind `#[cfg]` did not compile once mutated.
 
@@ -189,6 +191,18 @@ The targets are proposals. One that is missed gets a written cause and does not 
 | Bank React module, per mutant | 462 ms; StrykerJS 440 ms | no slower than StrykerJS |
 | Loading `Mutate.Cli` | about 5 min | under 1 min |
 | `Bank.Application`, all tests | 88 s, 6 GB | no slower, no more memory |
+
+A starting point for a project with slow tests: `PatternMutator.cs` of `Mutate.CSharp`, tested with 1,141 tests, 4 at once on 4 cores of a cloud machine, one
+run each on Dec 29. All three ran on the code of 9.1, without the slowest tests, like the runs in
+[self-mutation](../self-mutation.md).
+
+| Tool | Time | Killed |
+| --- | --- | --- |
+| mutate.net, 9.1 | 4 min 11 s | 115 of 115 |
+| Mutato 0.9.14 | 8 min 57 s | 68 of 68 |
+| Stryker.NET 5.2.0 | 22 min 16 s | 69 of 69 |
+
+mutate.net spends 1 min 46 s of its time finding out which test reaches which code.
 
 ### 9.6 Proof and freeze
 
