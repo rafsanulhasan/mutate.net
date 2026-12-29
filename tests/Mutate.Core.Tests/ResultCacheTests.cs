@@ -43,6 +43,25 @@ public sealed class ResultCacheTests : IDisposable
         Assert.Equal((MutantStatus.Killed, "A"), (status, killer));
     }
 
+    [Fact]
+    public async Task A_verdict_that_was_forgotten_is_not_reused()
+    {
+        ResultCache cache = ResultCache.Empty();
+        Mutant first = M(1, 10, MutantStatus.Killed), second = M(2, 11, MutantStatus.Survived);
+        first.KillingTest = "A";
+        cache.Record(first, [T("A", "fa", 1)]);
+        cache.Record(second, [T("A", "fa", 1)]);
+
+        cache.Forget(first);
+        ResultCache loaded = await RoundTripAsync(cache, first, second);
+
+        Assert.Multiple(
+            () => loaded.TryReuse(M(1, 10), [T("A", "fa")], out _, out _).ShouldBeFalse(),
+            () => loaded.TryReuse(M(2, 11), [T("A", "fa")], out _, out _).ShouldBeTrue(),
+            () => Should.NotThrow(() => cache.Forget(first)),
+            () => Should.Throw<ArgumentNullException>(() => cache.Forget(null!)));
+    }
+
     [Theory]
     [InlineData("A", "changed")]
     [InlineData("C", "fa")]

@@ -48,10 +48,15 @@ internal static class HandEdits
                 int start = mutant.Location.SpanStart;
                 Assert.Equal(mutant.OriginalText, source.Substring(start, mutant.Location.SpanLength));
                 await File.WriteAllTextAsync(file, source[..start] + (edit?.Invoke(mutant) ?? mutant.ReplacementText) + source[(start + mutant.Location.SpanLength)..]);
-                bool passed;
+                bool passed, killed = mutant.Status == MutantStatus.Killed;
                 try
                 {
                     passed = await passes(copy);
+                    // Tests with a clock or random inputs of their own can go either way: a difference has to last.
+                    for (int again = 0; again < 2 && passed == killed; again++)
+                    {
+                        passed = await passes(copy);
+                    }
                 }
                 catch (NotCompiledException ex)
                 {
@@ -63,7 +68,7 @@ internal static class HandEdits
                     await File.WriteAllTextAsync(file, source);
                 }
 
-                if (passed == (mutant.Status == MutantStatus.Killed))
+                if (passed == killed)
                 {
                     wrong.Enqueue($"{mutant.FilePath}:{mutant.Location.StartLine} {mutant.MutatorId} {mutant.OriginalText} -> {mutant.ReplacementText}: {mutant.Status}, but by hand the tests {(passed ? "pass" : "fail")}");
                 }

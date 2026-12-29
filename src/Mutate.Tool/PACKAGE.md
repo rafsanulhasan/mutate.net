@@ -100,7 +100,7 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
   awaits that never complete. `--loop-detection both|hit-limit|timeout` picks what to use.
 - **Counts kept apart:** timeouts, hit limits and compile errors do not count as mutants or in the score; every report
   shows them on their own.
-- **Incremental runs:** results are cached and reused while neither the code nor its tests changed; `--since main`
+- **Incremental runs:** results are cached and reused while nothing they depend on has changed, helpers, packages and settings included; `--since main`
   limits a run to what a branch changed; `--incremental` keeps the verdicts in a portable
   `mutate-incremental.json` that CI and fresh clones reuse (`--force` retests everything).
 - **Solution-wide runs:** `--solution Bank.slnx` (with `--project-filter`) mutates every C# and F# project of a solution with
@@ -118,6 +118,7 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
   stable (3 score below `--break-at`, 4 incomplete, 5 survivors with `--fail-on-survivors`).
 - **Kill confirmation:** `--confirm-kills` reruns each killing test on the original code, so a flaky test's kill
   doesn't count: confirmed kills are marked in the report and flaky tests are named.
+- **A check of the verdicts:** `--audit 5` tests 5% of the mutants again with every test in a fresh process and reports any difference.
 - **Suggested tests for survivors:** `report suggest-tests` asks Claude for a test that kills each surviving mutant,
   in the style of your existing tests, and writes the drafts to `.mutate/suggested-tests.md`. Opt-in, with
   `--dry-run` to see what would be sent.
@@ -250,7 +251,7 @@ for speed and for one tool across languages:
 - **Only the tests that matter.** It records which tests reach each mutant and runs only those.
 - **Warm test hosts.** Tests run in long-lived Microsoft.Testing.Platform or VSTest hosts (or warm JavaScript and pytest
   workers) instead of a new process per mutant.
-- **Incremental runs.** Results are cached and reused when neither the code nor its tests changed; `--since`
+- **Incremental runs.** Results are cached and reused when nothing they depend on has changed; `--since`
   limits a run to what a branch changed, and `--incremental` keeps the results in a portable file that CI and
   fresh clones reuse.
 - **One tool, six languages,** with the same options, config file and report.

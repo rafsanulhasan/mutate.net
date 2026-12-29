@@ -100,9 +100,6 @@ several lines where moving them would change the string.
 - **Equivalent-mutant filters** ([equivalent-mutants.md](equivalent-mutants.md)) are C# only, and
   `// mutate-disable-next-line` comments are not read in F# files.
 - **Signature files** (`.fsi`) are compiled as they are; their implementation files are mutated.
-- **Test fingerprints** for the result cache and the incremental file: an F# test file is fingerprinted as a
-  whole, so any edit to it re-tests every mutant its tests cover (C# tests are fingerprinted per class). C# test
-  projects over an F# library are fingerprinted as usual.
 - **FsCheck tests** get the same generated inputs in every run, but the `property.*` mutators are C# only
   ([property-testing.md](property-testing.md)).
 - `--il` (IL mutation) is C# only. `--test-filter` works, since F# tests run on the same runners as C# tests.

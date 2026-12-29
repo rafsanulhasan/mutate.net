@@ -438,6 +438,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | Mutation levels or profiles | Profiles `default`/`strong`/`all` and Stryker's levels (preview6) | Levels | An option per extra mutator | n/a | Levels and profiles | No | No |
 | Static mutants | Flagged, fresh process, `--ignore-static` (preview6) | No | Fresh process | `ignoreStatic` | No | No | No |
 | Kill confirmation (flaky tests) | `--confirm-kills` (preview7) | No | On by default | No | No | No | `--confirm-kills` |
+| Check of the verdicts | `--audit <percent>`: every test in a fresh process, reused verdicts included (after preview8) | No | `--audit-percent` | No | No | No | No |
 | Suggested tests for survivors | `report suggest-tests`, opt-in LLM (preview7) | No | No; MCP server for coding agents | No | No | No | No |
 | FsCheck and CsCheck tests | Fixed inputs, 17 mutators for each kind of test (preview7) | Runs them with random inputs; verdicts change between runs | Not checked | n/a | Not checked | Not checked | Not checked |
 | Architecture tests (NetArchTest, ArchUnitNET) | Found on their own, 13 `arch.*` mutators, run on the original assembly (preview7) | No mutators for them | No mutators for them | n/a | No mutators for them | No mutators for them | No mutators for them |
@@ -514,7 +515,7 @@ column says where each one went in [the release plan](release-plan.md).
 | 13 | **F# support** as another language module. | Sabota | Medium for F# teams | L | Done in preview6; as many mutators as C# where F# has the syntax in preview7 |
 | 14 | **Suggest a test for a survivor** with an LLM, as an opt-in step after the run. | JitTest | Low to medium | L | Done in preview7 |
 | 15 | **Cheaper test requests.** Run the tests of a mutant without a round trip per request, by calling the test framework inside the test process. | Mutato | High | L | Done another way for preview8: the requests stay, and cost less |
-| 16 | **Isolation audit.** Test a share of the mutants again under other conditions and report changed verdicts. | Mutato (`--audit-percent`) | Medium | M | Planned for preview9 |
+| 16 | **Isolation audit.** Test a share of the mutants again under other conditions and report changed verdicts. | Mutato (`--audit-percent`) | Medium | M | Done for preview9: [`--audit`](audit.md) |
 | 17 | **MCP server**, so that coding agents start runs and read survivors. | Mutato (`mutato mcp`) | Medium | M | Planned for preview10 |
 
 Not worth adopting: a recompile or `dotnet build` per mutant (FrameShift, Walker) is what makes them 10 to 50×

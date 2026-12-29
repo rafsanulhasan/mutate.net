@@ -8,6 +8,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Added
 
+- `--audit <percent>` (`"audit"`) tests a share of the mutants again after the run, every one with all tests in a fresh process, and reports those that
+  end differently. The sample has mutants of every outcome and verdicts from earlier runs. Verdicts, score and exit code stay as they are. See [docs/audit.md](docs/audit.md).
+- Rust verdicts are reused between runs too, like those of every other language.
 - A run that is stopped keeps its verdicts, in every language: Ctrl+C, Ctrl+Break on Windows, SIGTERM and a closed terminal end it in order, with the reports, the saved verdicts and
   exit code 4. The next run tests only the rest. Verdicts are also saved every 10 seconds, for a run that is killed. See
   [docs/budgets.md](docs/budgets.md#a-run-that-is-stopped).
@@ -16,6 +19,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Changed
 
+- **A verdict is reused only while nothing it depends on has changed.** A change to a helper of the tests or the code, a shared file, a fixture, generated code, a
+  package, the SDK or a build setting left old verdicts in place before. In C# and F# an edit tests again the mutants whose tests can reach it; in the other languages
+  any edit in the project tests every mutant again. Where mutate.net cannot tell what a test depends on, it tests the mutant again. See
+  [docs/incremental.md](docs/incremental.md#when-a-verdict-is-reused).
+- The result cache and the incremental file have a new format (version 4) and are for one operating system. Files from earlier versions are ignored, so the first
+  run tests every mutant.
 - `--since` compares with the commit where the branch left the ref, not with the ref's tip. What others added to `main` since no longer counts as changed.
 - `--mutate` patterns that match no file stop the run with exit code 2; it was a success before, also with `--break-at`. When only some match nothing,
   the run warns.
@@ -24,6 +33,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- `--confirm-kills`: when a mutant was tested again without a flaky test, the test that then killed it was not checked itself. Now it is.
+- JavaScript: a `--mutate` pattern that matches a folder, such as `src/**`, stopped the run with "Is a directory".
+- The Bank sample's month-end test depended on a random order, so a few of its mutants were killed in one run and survived the next.
 - Two runs in one output folder crashed or mixed their results. The second one now stops with a message.
 - SIGTERM left the work folder and test processes behind.
 - `--no-test` on a solution or a project with references failed when they were never built. It builds them first.

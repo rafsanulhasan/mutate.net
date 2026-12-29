@@ -178,6 +178,9 @@ await File.WriteAllTextAsync(Path.Combine(copy, project, "MutantHelpers.g.cs"), 
     {
         "conditional.to-true" when mutant.OriginalText.Contains("out ", StringComparison.Ordinal) => $"(({mutant.OriginalText}) || true)",
         "conditional.to-false" when mutant.OriginalText.Contains("out ", StringComparison.Ordinal) => $"(({mutant.OriginalText}) && false)",
+        // As a statement of its own, an assignment has no parentheses.
+        "reactiveui.skip-notification" => mutant.ReplacementText.Trim('(', ')'),
+        "property.performance.slow-down" => mutant.ReplacementText.Replace("Slow()", "Slow(true)", StringComparison.Ordinal),
         _ => mutant.ReplacementText,
     };
 

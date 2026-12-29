@@ -1,8 +1,8 @@
 # Incremental file
 
 `--incremental` keeps mutation verdicts in a portable file, `mutate-incremental.json`, that you commit to the
-repository or keep in a CI cache. A later run on any machine, in any folder (a fresh clone, a CI runner), reuses
-each verdict whose mutant and covering tests are unchanged and tests only the rest. It is mutate.net's answer to
+repository or keep in a CI cache. A later run in any folder and on any machine with the same operating system (a fresh clone, a CI runner) reuses
+each verdict that nothing has changed for, and tests only the rest. It is mutate.net's answer to
 Stryker.NET's `--with-baseline` (a baseline report stored per branch) and StrykerJS's `--incremental` with
 `incrementalFile` (`reports/stryker-incremental.json`).
 
@@ -55,40 +55,51 @@ Exactly as for the [result cache](milestones/m3.md#result-cache): a mutant's ver
    language computes it the same way. Editing the member gives its mutants new keys, so they are tested again;
    editing another member, or reformatting, leaves them alone;
 2. the **same tests** cover it now (by full test name, from this run's coverage pass); and
-3. each covering test has the **same fingerprint** as when the verdict was recorded.
+3. each covering test has the **same fingerprint** as when the verdict was recorded. The fingerprint covers what the test depends on.
 
-Test fingerprints per language:
+What a test depends on, by language:
 
-| Language | A test's fingerprint |
+| Language | A test's fingerprint covers |
 | --- | --- |
-| C# | The tokens of the class that declares the test (trivia ignored), found from the source location the test framework reports ([TestFingerprints](../src/Mutate.CSharp/TestFingerprints.cs)). |
-| F# | The whole test file's text (line endings ignored): any change to an F# test file re-tests the mutants its tests cover. C# tests over an F# library are fingerprinted as above. |
-| Razor (bUnit tests in `.razor` files) | The whole test file's text, as for F#. |
-| JavaScript/TypeScript | The text of the test file. For Cucumber, for browser tests without a file of their own (Karma) and for a plain test command: every source and settings file of the project that is not mutated. |
-| Python | The text of the test file (the part of the pytest node id before `::`). |
-| Go | The names and text of the package's `_test.go` files. |
-| Java, PHP | The text of the test's file. |
-| C, C++ | The text of all code without mutants (tests, headers) and the `CMakeLists.txt` files, as one hash: any change there tests every mutant again. |
-| Rust | None yet: Rust verdicts are always tested again, in the result cache and in the incremental file alike. |
+| C#, F#, Razor | The code that the test can reach, read from the compiled assemblies: the test class, its fixtures and base classes, the code under test, its helpers and their helpers, shared and generated files. Besides that, what counts for every test: set-up code, files next to the test application, the versions of the packages and the runtime, and the operating system. |
+| JavaScript, TypeScript, Python, Go, Rust, Java, PHP, C, C++ | One hash for all tests: every file of the project and its workspace, files outside it that it names by a path, the installed packages, the version of the language's tools, the test options, and the operating system. |
+| Compiled modules (WebAssembly, machine code, LLVM IR) | None: these mutants are always tested again. |
 
-Text fingerprints normalize line endings, so a Windows checkout with CRLF and a Linux one with LF agree. A test
-without a fingerprint (its source was not found) makes its mutants run again.
+So in C# and F# an edit tests again only the mutants whose tests can reach the edited code. It does not matter how a change got in, because the built application
+is compared: a package update, another SDK or a build setting shows as soon as it changes the application. In the other languages **any** edit in the project tests
+every mutant again, apart from the run's own files, build output and logs. Those languages do not tell what a test reaches, and a verdict that is tested once too
+often costs less than one that is wrong.
+
+**When mutate.net cannot tell** what a test depends on, it is careful:
+
+- code that finds other code by reflection depends on all code of the application; so does a test that reaches a mutant in a way the compiled code does not show;
+- code that reads files depends on every file of the repository;
+- code that uses something outside, such as an environment variable, a server or another process, has no fingerprint: its mutants are tested in every run.
 
 Kills, survivors and hit limits (an endless loop caught by counting how often the mutant's code ran) are
 recorded. Timeouts and runtime errors depend on the machine and its load, so they are always tested
 again, as are mutants with no coverage, which take no test time anyway. The coverage pass itself runs every time:
 it is what tells mutate.net which tests cover each mutant now.
 
-**Known limit**, shared with the result cache: the key covers the mutated member only. If a helper it calls
-changes in another member or file, or a test helper outside the test's class (C#) or file (JavaScript, Python, Java, PHP)
-changes, a reused verdict can be stale. Run with `--force` now and then (for example nightly, or on the main
-branch) to refresh every verdict.
+**How this is checked.** Tests in mutate.net's own suite change a small project in one way after the other, and compare the run that reuses verdicts with a run with
+`--force`: a helper, a helper's helper, a shared file, a test fixture, generated code, a package, the SDK, a build setting and more in C#, and the changes that
+apply in F#, JavaScript, Python, Go, Rust, Java, C and PHP. Both runs have to give every mutant the same verdict.
+
+### What is not seen
+
+- Files outside the repository that only the code's own logic leads to, in .NET. In the other languages: files outside the project that no file names by a path.
+- What happens inside a package: an environment variable or a server that only a package reads. Clients of well-known databases, queues and clouds are recognized.
+- The clock, the time zone, random numbers, and the browser that a test drives.
+
+For these, run with `--force` now and then (for example nightly, or on the main branch), or let [`--audit`](audit.md) check a share of the verdicts in every run.
+
+A file is for one operating system: verdicts from Linux are not reused on Windows, because tests can differ there.
 
 ## File format
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "files": {
     "Calculator.cs": "4f61ec16c062448df2d239db4c0aa6bc"
   },
@@ -111,7 +122,7 @@ branch) to refresh every verdict.
 }
 ```
 
-- `version`: the format version. A file with another version is ignored (every mutant is tested and the file is
+- `version`: the format version, 4 since preview9. A file with another version is ignored (every mutant is tested and the file is
   rewritten).
 - `files`: each mutated file's path, relative to the project, with forward slashes, and the hash (XxHash128, LF
   line endings) of its content when the file was written. It is informational, for the "N of M mutated files
