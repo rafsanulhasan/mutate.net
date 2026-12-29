@@ -126,7 +126,7 @@ public sealed class SecondLookTests : IDisposable
     }
 
     [Fact]
-    public async Task A_loop_gets_no_more_than_five_seconds_beside_its_tests()
+    public async Task A_loop_gets_no_more_than_two_seconds_beside_its_tests()
     {
         Mutant mutant = M(1);
 
@@ -134,7 +134,7 @@ public sealed class SecondLookTests : IDisposable
 
         Assert.Multiple(
             () => (mutant.Status, mutant.StatusReason).ShouldBe((MutantStatus.HitLimit, "Loops." + Confirmed)),
-            () => Looks.Select(c => c.Timeout).ShouldBe([Ms(5200)]));
+            () => Looks.Select(c => c.Timeout).ShouldBe([Ms(2200)]));
     }
 
     [Fact]
@@ -146,7 +146,8 @@ public sealed class SecondLookTests : IDisposable
 
         Assert.Multiple(
             () => mutant.Status.ShouldBe(MutantStatus.Survived),
-            () => Looks.Select(c => c.Timeout).ShouldBe([Ms(2400), Ms(7000)]));
+            () => Looks.Select(c => c.Timeout).ShouldBe([Ms(2400), Ms(7000)]),
+            () => _calls.First(c => c.Mutant != 1).Timeout.ShouldBe(TimeSpan.FromSeconds(30), "a busy machine is no sign that the tests hang"));
     }
 
     [Theory]

@@ -20,10 +20,16 @@ internal sealed class SecondLook(ITestRunner runner, IReadOnlyDictionary<string,
     private const int BaselineFactor = 3;
 
     /// <summary>
-    /// The most time that a loop gets to end, beside the time of its tests. Runs with a browser allow far more for each mutant, but that is
-    /// for tests that wait for something, and those do not go past a hit limit.
+    /// The most time that a loop gets to end, beside the time of its tests: enough for 100 million simple passes in C#, and some 10 million
+    /// in Python. The usual time limit is for tests that wait for something, and those do not go past a hit limit.
     /// </summary>
-    private static readonly TimeSpan LoopTime = TimeSpan.FromSeconds(5);
+    internal static readonly TimeSpan LoopTime = TimeSpan.FromSeconds(2);
+
+    /// <summary>
+    /// How long the tests may take without the mutant to say how slow the machine is right now. A new process on a busy machine can need longer
+    /// than the mutant's own limit, which is no sign that the tests hang.
+    /// </summary>
+    private static readonly TimeSpan s_baselineTime = TimeSpan.FromSeconds(30);
 
     // Without a mutant: how long the same tests take, or null when they fail or do not end. By the ids of the tests.
     private readonly ConcurrentDictionary<string, Lazy<Task<TimeSpan?>>> _baselines = new(StringComparer.Ordinal);
@@ -78,7 +84,7 @@ internal sealed class SecondLook(ITestRunner runner, IReadOnlyDictionary<string,
             if (again.Status == MutantStatus.Timeout)
             {
                 // The clock says something only when the same tests end in time without the mutant, on the same busy machine.
-                if (await BaselineAsync(testIds, limit, cancellationToken) is not { } baseline)
+                if (await BaselineAsync(testIds, Durations.Max(BaselineFactor * limit, s_baselineTime), cancellationToken) is not { } baseline)
                 {
                     unclear ??= "Its tests do not pass in time without the mutant either.";
                     continue;
