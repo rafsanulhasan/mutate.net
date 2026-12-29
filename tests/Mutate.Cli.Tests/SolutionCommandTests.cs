@@ -104,10 +104,10 @@ public sealed class SolutionCommandTests : IDisposable
               3/4 tested
               4/4 tested
             Solution  Shop.slnx, 2 project(s)
-              Bills         2 mutants      1 killed      1 survived  score  50.0%
-              Shop          2 mutants      2 killed      0 survived  score 100.0%
+              Bills         2 mutants      1 killed      0 stopped      1 survived  score  50.0%
+              Shop          2 mutants      2 killed      0 stopped      0 survived  score 100.0%
             Mutants   4: Killed 75.0% (3) · Survived 25.0% (1) · No coverage 0%
-            Not counted as mutants: Timeout 0 · Hit limit 0 · Compile error 0
+            Not counted as mutants: Compile error 0
             Score     75.0% ⚠ warning: between low 60% and high 80% (covered code: 75.0%)
             Threshold high 80% · low 60% · break off: passed
             Tests     2, 4 mutants tested, 0 reused from earlier runs
@@ -422,8 +422,8 @@ public sealed class SolutionCommandTests : IDisposable
             [#]   dotnet build Bills.Tests.csproj
             """.ReplaceLineEndings("\n"), output, StringComparison.Ordinal);
         Assert.Contains("[#] mutate.net V: building Shop.Tests.csproj\n[#]   dotnet build Shop.Tests.csproj\n", output, StringComparison.Ordinal);
-        Assert.Contains("\n  Bills         0 mutants      0 killed      0 survived  score    n/a  FAILED\n", output, StringComparison.Ordinal);
-        Assert.Contains("\n  Shop          2 mutants      2 killed      0 survived  score 100.0%\n", output, StringComparison.Ordinal);
+        Assert.Contains("\n  Bills         0 mutants      0 killed      0 stopped      0 survived  score    n/a  FAILED\n", output, StringComparison.Ordinal);
+        Assert.Contains("\n  Shop          2 mutants      2 killed      0 stopped      0 survived  score 100.0%\n", output, StringComparison.Ordinal);
         Assert.Empty(_targetPaths);
         MutationReport report = await ReportAsync();
         Assert.Equal(
@@ -503,8 +503,8 @@ public sealed class SolutionCommandTests : IDisposable
 
         // No assembly came out, so no mutant was placed.
         Assert.Contains("""
-              Bills         0 mutants      0 killed      0 survived  score    n/a  FAILED
-              Shop          0 mutants      0 killed      0 survived  score    n/a  FAILED
+              Bills         0 mutants      0 killed      0 stopped      0 survived  score    n/a  FAILED
+              Shop          0 mutants      0 killed      0 stopped      0 survived  score    n/a  FAILED
             Mutants   0 placed (not counted: 0 compile errors, 0 ignored)
 
             Timings:
@@ -524,7 +524,7 @@ public sealed class SolutionCommandTests : IDisposable
         (int exit, string output, string error) = await RunAsync();
 
         Assert.Equal((1, $"Bills: Bills.Tests: {failure.Message}\n1 of 2 project(s) failed; the report has the others' results.\n"), (exit, error));
-        Assert.Contains("  Shop          2 mutants      2 killed      0 survived  score 100.0%\n", output, StringComparison.Ordinal);
+        Assert.Contains("  Shop          2 mutants      2 killed      0 stopped      0 survived  score 100.0%\n", output, StringComparison.Ordinal);
         Assert.Empty(_runners["Bills.Tests"].Runs);
     }
 

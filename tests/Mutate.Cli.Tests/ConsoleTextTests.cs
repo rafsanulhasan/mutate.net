@@ -227,8 +227,8 @@ public sealed class ConsoleTextTests : IDisposable
     {
         var run = new RunRecord(_output, _time)
         {
-            Report = Report(("Shop", [Mutant(1, MutantStatus.Killed), Mutant(2, MutantStatus.Survived), Mutant(3, MutantStatus.NoCoverage), Mutant(4, MutantStatus.Timeout), Mutant(5, MutantStatus.HitLimit), Mutant(6, MutantStatus.HitLimit), Mutant(7, MutantStatus.CompileError), Mutant(8, MutantStatus.RuntimeError), Mutant(9, MutantStatus.Ignored), Mutant(10)])),
-            Thresholds = new MutationThresholds(80, 60, 40),
+            Report = Report(("Shop", [Mutant(1, MutantStatus.Killed), Mutant(2, MutantStatus.Survived), Mutant(3, MutantStatus.NoCoverage), Mutant(4, MutantStatus.Timeout), Mutant(5, MutantStatus.HitLimit), Mutant(6, MutantStatus.HitLimit), Mutant(7, MutantStatus.CompileError), Mutant(8, MutantStatus.RuntimeError), Mutant(9, MutantStatus.Ignored), Mutant(10), Mutant(11, MutantStatus.Unconfirmed)])),
+            Thresholds = new MutationThresholds(80, 60, 70),
             Target = "Shop.csproj",
             Testing = new SchedulerResult(11, default, default, 12, 13),
             ReportPaths = ["a.json", "b.html"],
@@ -241,9 +241,9 @@ public sealed class ConsoleTextTests : IDisposable
         Assert.Equal(
             $$"""{"tool":"mutate.net","version":"{{CliApp.Version}}","exitCode":3,"result":"score-below-break","complete":true,"incompleteReasons":[],"kind":"project","target":"Shop.csproj","score":"""
             + $$"""{{JsonSerializer.Serialize(Math.Round(score.Score!.Value, 2))}}"""
-            + $$""","coveredScore":{{JsonSerializer.Serialize(Math.Round(score.CoveredScore!.Value, 2))}}"""
-            + $$""","thresholds":{"high":80,"low":60,"break":40,"level":"{{run.Thresholds.Classify(score.Score)}}","passed":false}"""
-            + $$""","counts":{"total":{{score.Total}},"killed":1,"survived":1,"noCoverage":1,"pending":1},"notCounted":{"timeout":1,"hitLimit":2,"compileError":1,"runtimeError":1,"ignored":1}"""
+            + $$""","scoringRule":2,"coveredScore":{{JsonSerializer.Serialize(Math.Round(score.CoveredScore!.Value, 2))}}"""
+            + $$""","thresholds":{"high":80,"low":60,"break":70,"level":"{{run.Thresholds.Classify(score.Score)}}","passed":false}"""
+            + $$""","counts":{"total":{{score.Total}},"killed":1,"timeout":1,"hitLimit":2,"survived":1,"noCoverage":1,"pending":1},"notCounted":{"unconfirmed":1,"compileError":1,"runtimeError":1,"ignored":1}"""
             + ""","tests":11,"tested":12,"reused":13,"durationMs":1235,"reports":["a.json","b.html"]"""
             + ""","survivors":[{"id":2,"project":"Shop","file":"Shop.cs","line":3,"column":5,"mutator":"rel.lt-to-le","original":"a < b","replacement":"a <= b"}]}""",
             json);
@@ -257,10 +257,10 @@ public sealed class ConsoleTextTests : IDisposable
         run.Completion.MarkIncomplete("two");
 
         Assert.Equal(
-            $$"""{"tool":"mutate.net","version":"{{CliApp.Version}}","exitCode":1,"result":"failed","complete":false,"incompleteReasons":["one","two"],"kind":"solution","score":null,"coveredScore":null"""
+            $$"""{"tool":"mutate.net","version":"{{CliApp.Version}}","exitCode":1,"result":"failed","complete":false,"incompleteReasons":["one","two"],"kind":"solution","score":null,"scoringRule":null,"coveredScore":null"""
             + ""","thresholds":{"high":80,"low":60,"break":40,"passed":true},"counts":null,"notCounted":null,"durationMs":0,"reports":[],"survivors":[]}""",
             run.ToJson(CliApp.Failure));
-        Assert.Contains("\"complete\":false,\"incompleteReasons\":[],\"kind\":\"project\",\"score\":null,\"coveredScore\":null,\"thresholds\":null,", new RunRecord(_output, _time).ToJson(CliApp.Incomplete), StringComparison.Ordinal);
+        Assert.Contains("\"complete\":false,\"incompleteReasons\":[],\"kind\":\"project\",\"score\":null,\"scoringRule\":null,\"coveredScore\":null,\"thresholds\":null,", new RunRecord(_output, _time).ToJson(CliApp.Incomplete), StringComparison.Ordinal);
     }
 
     [Theory]

@@ -248,6 +248,24 @@
             }
           },
           "status": "Pending"
+        },
+        {
+          "id": "16",
+          "mutatorName": "rel.lt-to-le",
+          "description": "a change",
+          "replacement": "z",
+          "location": {
+            "start": {
+              "line": 7,
+              "column": 1
+            },
+            "end": {
+              "line": 7,
+              "column": 2
+            }
+          },
+          "status": "Ignored",
+          "statusReason": "Did not finish within 5000 ms. Its tests do not pass in time without the mutant either."
         }
       ]
     },

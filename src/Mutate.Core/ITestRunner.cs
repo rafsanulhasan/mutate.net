@@ -26,6 +26,13 @@ public interface ITestRunner : IAsyncDisposable
         RunMutantAsync(mutantId, testIds, timeout, freshHost, cancellationToken);
 
     /// <summary>
+    /// Runs the tests again on a mutant that a limit stopped, with the higher limits of <see cref="SecondLook"/>. A runner with limits of its
+    /// own raises them too.
+    /// </summary>
+    Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
+
+    /// <summary>
     /// Runs one mutant in one fresh process, stage by stage: the tests of the next stage only when every test so far
     /// passed. The mutant stays active, and its hits count on, from the start of the process to its end, so the verdict is that of a
     /// single request with all the tests. Runners that cannot keep a process for several requests run them all in one.
@@ -170,9 +177,6 @@ public sealed record MutantRunResult(MutantStatus Status, string? KillingTestId,
     /// <summary>The <see cref="Reason"/> of a mutant that made a loop elsewhere in the code endless.</summary>
     public const string EndlessLoopReason = "Hit limit reached: with the mutant, other code ran far more often than without it (likely an endless loop).";
 
-    /// <summary>
-    /// True for a <see cref="HitLimitReason"/>: a timeout by hit count, which unlike one by the clock does not depend
-    /// on machine load, so it can be cached like a kill.
-    /// </summary>
+    /// <summary>True for a <see cref="HitLimitReason"/>: a stop by hit count, not by the clock.</summary>
     public static bool IsHitLimitReason(string? reason) => reason?.StartsWith("Hit limit reached:", StringComparison.Ordinal) == true;
 }

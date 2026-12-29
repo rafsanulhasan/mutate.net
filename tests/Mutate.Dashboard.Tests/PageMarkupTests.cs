@@ -48,7 +48,7 @@ public sealed class PageMarkupTests : BunitContext
     private static string Lines(string html) => string.Join('\n', html.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0));
 
     private static LiveRunView Run(string id = "1", LiveState state = LiveState.Running, int done = 1, int? exitCode = null, string? module = null, string project = "app") =>
-        new(new LiveRunStart(id, project, "main", module, "1.2.3", s_now), state, "testing", done, 4, new LiveCounts(10, 11, 12, 13, 14, 15, 16, 17, 18), exitCode, s_now);
+        new(new LiveRunStart(id, project, "main", module, "1.2.3", s_now), state, "testing", done, 4, new LiveCounts(10, 11, 12, 13, 14, 15, 16, 17, 18, 19, MutationScore.StopsCount), exitCode, s_now);
 
     private static AddedProject Added(string project = "app") => new(project, true, "https://github.com/acme/app", "", "", "", s_now, "0123456789", 2, null, null, null, null, null);
 
@@ -136,7 +136,7 @@ public sealed class PageMarkupTests : BunitContext
             s_info,
             [new VersionSummary("main", "", 90, 10, 3, s_now), new VersionSummary("a/b", "core", 10, 20, 1, s_now.AddDays(1)), new VersionSummary("v1", "", null, 30, 2, s_now)],
             "main",
-            [new ScorePoint(s_now, "", 90, 95, 1, 2, 3, 4, 5, 6, 7, "1.0.0")],
+            [new ScorePoint(s_now, "", 90, 95, 1, 2, 3, 4, 5, 6, 7, "1.0.0", 8, MutationScore.StopsCount)],
             null,
             [Run(project: "github.com/acme/R&D"), Run("2", LiveState.Ended, exitCode: 0)]));
 
@@ -274,7 +274,7 @@ public sealed class PageMarkupTests : BunitContext
     [Fact]
     public void A_score_with_a_fraction_is_drawn_to_a_tenth()
     {
-        ScorePoint[] history = [new(s_now, "", 66.66, 66.66, 1, 2, 3, 4, 5, 6, 7, "1.0.0")];
+        ScorePoint[] history = [new(s_now, "", 66.66, 66.66, 1, 2, 3, 4, 5, 6, 7, "1.0.0", 8, MutationScore.StopsCount)];
 
         IRenderedComponent<ScoreChart> chart = Render<ScoreChart>(p => p.Add(x => x.History, history).Add(x => x.Dashboard, s_info));
 
@@ -302,7 +302,7 @@ public sealed class PageMarkupTests : BunitContext
     [Fact]
     public void The_chart()
     {
-        static ScorePoint Point(double hours, string module, double? score) => new(s_now.AddHours(hours), module, score, score, 1, 2, 3, 4, 5, 6, 7, "1.0.0");
+        static ScorePoint Point(double hours, string module, double? score) => new(s_now.AddHours(hours), module, score, score, 1, 2, 3, 4, 5, 6, 7, "1.0.0", 8, hours < 2 ? MutationScore.StopsLeftOut : MutationScore.StopsCount);
         ScorePoint[] many = [Point(3, "", 90), Point(1, "core", 50.25), Point(2, "", 100), Point(0, "core", 0), .. Enumerable.Range(0, 5).Select(i => Point(4, $"m{i}", 60)), Point(9, "", null)];
 
         Assert.Multiple(

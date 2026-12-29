@@ -221,12 +221,12 @@ public sealed partial class PdfTests
 
     [Fact]
     public void Pdf_breaks_a_legend_of_large_numbers() =>
-        Approved.Matches("legend.pdf.txt", Pdf(WithScore(new MutationScore(1_234_567_890, 123_456_789, 0, 0, 123_456_789, 0, 0, 0, 23_456_789))));
+        Approved.Matches("legend.pdf.txt", Pdf(WithScore(new MutationScore(1_234_567_890, 123_456_789, 0, 0, 123_456_789, 0, 0, 0, 23_456_789, 0, MutationScore.StopsCount))));
 
     [Fact]
     public void Pdf_does_not_break_a_legend_that_just_fits()
     {
-        string pdf = Pdf(WithScore(new MutationScore(1_234_567, 1_234_567, 0, 0, 1_234_567, 0, 0, 0, 12)));
+        string pdf = Pdf(WithScore(new MutationScore(1_234_567, 1_234_567, 0, 0, 1_234_567, 0, 0, 0, 12, 0, MutationScore.StopsLeftOut)));
 
         // The last entry ends less than the gap between two of them before the margin.
         Assert.Matches(@"Tf 60 617\.89 Td \(Killed 1234567 \\\(33\.3%\\\)\)", pdf);

@@ -28,16 +28,16 @@ public sealed class GitHubReporterTests
     {
         MutationReport report = Report(
             ["no build"],
-            ("Shop", [Mutant(1, MutantStatus.Killed), Mutant(2, MutantStatus.Killed), Mutant(3, MutantStatus.Survived), Mutant(4, MutantStatus.Timeout), Mutant(5, MutantStatus.HitLimit), Mutant(6, MutantStatus.HitLimit), Mutant(7, MutantStatus.CompileError)]),
+            ("Shop", [Mutant(1, MutantStatus.Killed), Mutant(2, MutantStatus.Killed), Mutant(3, MutantStatus.Survived), Mutant(4, MutantStatus.Timeout), Mutant(5, MutantStatus.HitLimit), Mutant(6, MutantStatus.HitLimit), Mutant(7, MutantStatus.CompileError), Mutant(8, MutantStatus.Unconfirmed)]),
             ("Bank", []));
 
         Assert.Equal(
             ReportFormats.Markdown(report, 20, MutationThresholds.Default).ReplaceLineEndings("\n") + """
 
-            | Project | Mutants | Killed | Survived | Score | Timeouts | Hit limits | Compile errors |
-            | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-            | Shop | 3 | 2 | 1 | 66.7% | 1 | 2 | 1 |
-            | Bank (failed) | 0 | 0 | 0 | n/a | 0 | 0 | 0 |
+            | Project | Mutants | Killed | Timeouts | Hit limits | Survived | Score | Unconfirmed | Compile errors |
+            | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+            | Shop | 6 | 2 | 1 | 2 | 1 | 83.3% | 1 | 1 |
+            | Bank (failed) | 0 | 0 | 0 | 0 | 0 | n/a | 0 | 0 |
 
 
             """.ReplaceLineEndings("\n"),

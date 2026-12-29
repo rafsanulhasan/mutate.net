@@ -96,15 +96,15 @@ public sealed class ResultCacheTests : IDisposable
     }
 
     [Fact]
-    public async Task Only_killed_and_survived_verdicts_with_fingerprinted_tests_are_kept()
+    public async Task Only_clear_verdicts_with_fingerprinted_tests_are_kept()
     {
         ResultCache cache = ResultCache.Empty();
-        Mutant timeout = M(1, 10, MutantStatus.Timeout);
+        Mutant unclear = M(1, 10, MutantStatus.Unconfirmed);
         Mutant unknownTest = M(2, 20, MutantStatus.Survived);
-        cache.Record(timeout, [T("A", "fa")]);
+        cache.Record(unclear, [T("A", "fa")]);
         cache.Record(unknownTest, [T("A", null)]);
 
-        ResultCache loaded = await RoundTripAsync(cache, timeout, unknownTest);
+        ResultCache loaded = await RoundTripAsync(cache, unclear, unknownTest);
 
         Assert.Equal(0, loaded.Count);
     }
@@ -199,39 +199,34 @@ public sealed class ResultCacheTests : IDisposable
         Assert.Equal(["b.cs"], loaded.ChangedFiles(["a.cs", "b.cs"], source));
     }
 
-    [Fact]
-    public void Hit_limits_are_kept_with_their_reason_but_timeouts_are_not()
+    [Theory]
+    [InlineData(MutantStatus.HitLimit)]
+    [InlineData(MutantStatus.Timeout)]
+    public void Confirmed_stops_are_kept_with_their_reason(MutantStatus stop)
     {
         ResultCache cache = ResultCache.Empty();
-        Mutant loop = M(1, 10, MutantStatus.HitLimit);
-        loop.StatusReason = MutantRunResult.HitLimitReason(1000);
-        Mutant slow = M(2, 20, MutantStatus.Timeout);
-        slow.StatusReason = "Did not finish within 5000 ms.";
+        Mutant loop = M(1, 10, stop);
+        loop.StatusReason = "Stopped. A second look with higher limits confirmed it.";
         cache.Record(loop, [T("A", "fa")]);
-        cache.Record(slow, [T("A", "fa")]);
 
-        ResultCache loaded = ResultCache.Parse(cache.Write([loop, slow]));
+        ResultCache loaded = ResultCache.Parse(cache.Write([loop]));
 
-        Assert.Equal(1, loaded.Count);
         Assert.True(loaded.TryReuse(M(5, 10), [T("A", "fa")], out MutantStatus status, out _, out string? reason));
-        Assert.Equal(MutantStatus.HitLimit, status);
-        Assert.Equal(loop.StatusReason, reason);
+        Assert.Equal((stop, loop.StatusReason), (status, reason));
     }
 
     [Fact]
-    public void A_hit_limit_saved_as_a_timeout_by_an_older_version_is_read_as_a_hit_limit()
+    public void Hit_limits_that_preview_8_stored_are_tested_again()
     {
         ResultCache cache = ResultCache.Empty();
         Mutant loop = M(1, 10, MutantStatus.HitLimit);
-        loop.StatusReason = MutantRunResult.HitLimitReason(1000);
         cache.Record(loop, [T("A", "fa")]);
         string written = System.Text.Encoding.UTF8.GetString(cache.Write([loop]));
-        Assert.Contains("\"HitLimit\"", written, StringComparison.Ordinal);
+        Assert.Contains("\"version\": 5", written, StringComparison.Ordinal);
 
-        ResultCache loaded = ResultCache.Parse(System.Text.Encoding.UTF8.GetBytes(written.Replace("\"HitLimit\"", "\"Timeout\"", StringComparison.Ordinal)));
+        ResultCache loaded = ResultCache.Parse(System.Text.Encoding.UTF8.GetBytes(written.Replace("\"version\": 5", "\"version\": 4", StringComparison.Ordinal)));
 
-        Assert.True(loaded.TryReuse(M(5, 10), [T("A", "fa")], out MutantStatus status, out _, out _));
-        Assert.Equal(MutantStatus.HitLimit, status);
+        Assert.False(loaded.TryReuse(M(5, 10), [T("A", "fa")], out _, out _));
     }
 
     [Fact]

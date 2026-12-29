@@ -37,11 +37,15 @@ BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 657.89 Td (Score no score. Thresholds: hig
 0.847 0.847 0.831 rg 48 633.89 499.28 14 re f
 0.102 0.498 0.216 rg 48 616.89 8 8 re f
 BT 0.122 0.137 0.157 rg /F0 9 Tf 60 617.89 Td (Killed 0 \(0%\)) Tj ET
-0.812 0.133 0.18 rg 125.01 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 137.01 617.89 Td (Survived 0 \(0%\)) Tj ET
-0.431 0.467 0.506 rg 215.03 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 227.03 617.89 Td (No coverage 0 \(0%\)) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 586.89 Td (Not counted as mutants: Timeout 0 \267 Hit limit 0 \267 Compile error 0.) Tj ET
+0.749 0.529 0 rg 125.01 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 137.01 617.89 Td (Timeout 0 \(0%\)) Tj ET
+0.055 0.455 0.565 rg 212.53 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 224.53 617.89 Td (Hit limit 0 \(0%\)) Tj ET
+0.812 0.133 0.18 rg 297.03 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 309.03 617.89 Td (Survived 0 \(0%\)) Tj ET
+0.431 0.467 0.506 rg 387.04 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 399.04 617.89 Td (No coverage 0 \(0%\)) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 586.89 Td (Not counted as mutants: Compile error 0.) Tj ET
 BT 0.122 0.137 0.157 rg /F1 14 Tf 48 552.89 Td (Files) Tj ET
 BT 0.122 0.137 0.157 rg /F1 10 Tf 48 532.89 Td (Calc) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 48 515.89 Td (File) Tj ET
@@ -53,7 +57,7 @@ BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 515.89 Td (Uncovered) Tj ET
 0.847 0.847 0.831 rg 48 511.29 499.28 0.6 re f
 BT 0.396 0.427 0.463 rg /F0 9 Tf 48 497.89 Td (No mutants.) Tj ET
 BT 0.122 0.137 0.157 rg /F1 14 Tf 48 461.89 Td (Undetected mutants \(0\)) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 442.89 Td (None: the tests killed every mutant.) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 442.89 Td (None: the tests found every mutant.) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 48 30 Td (Mutation report: Calc) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 531.71 30 Td (1 / 1) Tj ET
 

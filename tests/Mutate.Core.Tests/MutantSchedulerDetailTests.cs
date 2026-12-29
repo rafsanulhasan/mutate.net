@@ -171,13 +171,14 @@ public sealed class MutantSchedulerDetailTests
             [8] = new(MutantStatus.Killed, null, Ms(1)),
         };
         Mutant[] mutants = [.. results.Keys.Select(id => M(id))];
-        var runner = new Runner(new CoverageResult([T("a", 100, [.. results.Keys])], [])) { Run = c => Task.FromResult(results[c.Mutant]) };
+        var runner = new Runner(new CoverageResult([T("a", 100, [.. results.Keys])], [])) { Run = c => Task.FromResult(results.GetValueOrDefault(c.Mutant, s_survived)) };
 
         await Run(mutants, runner, new SchedulerOptions { TimeoutFactor = 2, TimeoutBase = Ms(1000) });
 
         Assert.Equal(
             [
-                "Did not finish within 1200 ms.", "stuck", "The test host failed without reporting a test result.", "crashed", "loops", null, null, null,
+                "Did not finish within 1200 ms. A second look with higher limits confirmed it.", "stuck A second look with higher limits confirmed it.", "The test host failed without reporting a test result.", "crashed",
+                "loops A second look with higher limits confirmed it.", null, null, null,
             ],
             mutants.Select(m => m.StatusReason));
         // The full name of the test, or what the runner called it when the coverage pass did not see it.
@@ -548,7 +549,7 @@ public sealed class MutantSchedulerDetailTests
         SchedulerResult result = await Run(mutants, runner, new SchedulerOptions { Concurrency = 1, ConfirmKills = 1, Cache = cache, TimeoutFactor = 2, TimeoutBase = Ms(1000) });
 
         Assert.Equal(["Name.y", "Name.z"], result.FlakyTests);
-        Assert.Equal((1, 5, 4), (result.ConfirmedKills, result.RetestedKills, result.UnconfirmedKills));
+        Assert.Equal((1, 5, 3), (result.ConfirmedKills, result.RetestedKills, result.UnconfirmedKills));
         Assert.Equal(
             [MutantStatus.Survived, MutantStatus.Killed, MutantStatus.Survived, MutantStatus.Survived, MutantStatus.Killed, MutantStatus.Timeout],
             mutants.Select(m => m.Status));
@@ -561,7 +562,7 @@ public sealed class MutantSchedulerDetailTests
                 "Killed first by Name.z, which also fails without the mutant; tested again without it.",
                 "Killed only by Name.y, which also fails without the mutant; no other test covers it.",
                 null,
-                "Killed first by Name.z, which also fails without the mutant; tested again without it.",
+                "Did not finish within 1016 ms. A second look with higher limits confirmed it. Killed first by Name.z, which also fails without the mutant; tested again without it.",
             ],
             mutants.Select(m => m.StatusReason));
         // Mutant 3 again, with its other test and that test's time.
@@ -570,7 +571,8 @@ public sealed class MutantSchedulerDetailTests
         Assert.Equal(Ms(8 * 2 + 1000), again.Timeout);
         MutantStatus Cached(int id, params TestCoverage[] tests)
         {
-            Assert.True(cache.TryReuse(mutants[id - 1], tests, out MutantStatus status, out _));
+            // The verdicts depend on the time limits too.
+            Assert.True(cache.TryReuse(mutants[id - 1], [.. tests.Select(t => t with { Fingerprint = t.Fingerprint + "|time=2,1000" })], out MutantStatus status, out _));
             return status;
         }
 

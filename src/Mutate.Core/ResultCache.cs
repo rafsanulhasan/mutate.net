@@ -25,7 +25,7 @@ namespace MutateNet.Core;
 public sealed class ResultCache
 {
     /// <summary>Bumped when the meaning of an entry changes; files with another version are ignored.</summary>
-    public const int FormatVersion = 4;
+    public const int FormatVersion = 5;
 
     private readonly Dictionary<MutantKey, Entry> _entries;
     private readonly Lock _lock = new();
@@ -117,12 +117,6 @@ public sealed class ResultCache
                 {
                     string? reason = m.TryGetProperty("reason", out JsonElement r) ? r.GetString() : null;
                     bool known = Enum.TryParse(m.GetProperty("status").GetString(), ignoreCase: false, out MutantStatus status);
-                    if (status == MutantStatus.Timeout && MutantRunResult.IsHitLimitReason(reason))
-                    {
-                        // Written before a hit limit was an outcome of its own.
-                        status = MutantStatus.HitLimit;
-                    }
-
                     if (!known || !Cacheable(status))
                     {
                         continue;
@@ -324,8 +318,8 @@ public sealed class ResultCache
     }
 
     /// <summary>
-    /// Records a fresh verdict. Kills, survivors and hit limits (an endless loop, found by counting, not by
-    /// the clock) are kept; timeouts and runtime errors depend on the machine and run again.
+    /// Records a fresh verdict. Kills, survivors, and the timeouts and hit limits that a second look confirmed are kept; a mutant
+    /// without a clear verdict (unconfirmed, a runtime error) runs again.
     /// </summary>
     public void Record(Mutant mutant, IReadOnlyList<TestCoverage> covering)
     {
@@ -349,7 +343,7 @@ public sealed class ResultCache
             mutant.KillingTest,
             [.. covering.Select(t => new CachedTest(t.DisplayName, t.Fingerprint!)).DistinctBy(t => t.Name, StringComparer.Ordinal).OrderBy(t => t.Name, StringComparer.Ordinal)])
         {
-            Reason = mutant.Status == MutantStatus.HitLimit ? mutant.StatusReason : null,
+            Reason = SecondLook.IsStop(mutant.Status) ? mutant.StatusReason : null,
             Fresh = true,
         };
         lock (_lock)
@@ -402,11 +396,11 @@ public sealed class ResultCache
     private static string Portable(string path) => path.Replace('\\', '/');
 
     private static bool Cacheable(MutantStatus status) =>
-        status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.HitLimit;
+        status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.HitLimit or MutantStatus.Timeout;
 
     private sealed record Entry(MutantKey Key, string File, string Mutator, MutantStatus Status, string? KillingTest, IReadOnlyList<CachedTest> Tests)
     {
-        /// <summary>The status reason of a hit limit.</summary>
+        /// <summary>The status reason of a hit limit or a timeout.</summary>
         public string? Reason { get; init; }
 
         /// <summary>Written or confirmed by this run, so its test fingerprints are current.</summary>

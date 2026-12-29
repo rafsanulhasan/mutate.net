@@ -90,7 +90,7 @@ internal static class VerdictAudit
     /// <summary>The mutants to test again: the share of each outcome, reused and new ones apart, at least one of each.</summary>
     public static IReadOnlyList<Mutant> Pick(IEnumerable<Mutant> mutants, double percent, Random random) =>
         [.. mutants
-            .Where(m => m.Status is not (MutantStatus.Pending or MutantStatus.CompileError or MutantStatus.Ignored))
+            .Where(m => m.Status is not (MutantStatus.Pending or MutantStatus.CompileError or MutantStatus.Ignored or MutantStatus.Unconfirmed))
             .GroupBy(m => (m.Status, m.Reused))
             .SelectMany(g =>
             {
@@ -132,6 +132,8 @@ internal static class VerdictAudit
             {
                 TimeSpan Limit(IEnumerable<string> ids, bool hitLimited) => options.TimeLimit(ids.Aggregate(overhead, (sum, id) => sum + tests[id].Duration), hitLimited);
 
+                var look = new SecondLook(runner, tests, overhead, options);
+
                 // Tests that only pass on their own, or in a process that is warm, would blame the mutant.
                 (IReadOnlySet<string> failing, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, [.. tests.Keys], ids => Limit(ids, hitLimited: false), runs: 1, cancellationToken);
                 leftOut = [.. failing.Concat(unfinished).Select(id => tests[id].DisplayName).Order(StringComparer.Ordinal)];
@@ -165,10 +167,11 @@ internal static class VerdictAudit
                     });
                 }
 
-                Task<MutantRunResult> TestAsync(Mutant mutant, CancellationToken token)
+                async Task<MutantRunResult> TestAsync(Mutant mutant, CancellationToken token)
                 {
                     int limit = hitLimit(mutant);
-                    return runner.RunMutantAsync(mutant.Id, all, Limit(all, limit > 0), freshHost: true, limit, token);
+                    MutantRunResult result = await runner.RunMutantAsync(mutant.Id, all, Limit(all, limit > 0), freshHost: true, limit, token);
+                    return SecondLook.IsStop(result.Status) ? await look.LookAsync(mutant, [all], limit, freshHost: true, result, token) : result;
                 }
             }
             catch (NotEnoughMemoryException ex)

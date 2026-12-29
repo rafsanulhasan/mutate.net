@@ -29,7 +29,7 @@ public sealed class JsonAndToonReportTests
     [Fact]
     public void Toon_says_that_a_run_is_incomplete_even_without_a_reason()
     {
-        MutationReport report = Copy(Sample.Report(), new MutationScore(1, 799, 0, 0, 0, 0, 0, 0, 0));
+        MutationReport report = Copy(Sample.Report(), new MutationScore(1, 799, 0, 0, 0, 0, 0, 0, 0, 0, MutationScore.StopsCount));
 
         JsonObject json = ToonReport.ToJson(report, null);
 
@@ -111,9 +111,9 @@ public sealed class JsonAndToonReportTests
     public void Percentages_round_halves_away_from_zero()
     {
         // 1 of 800 is 0.125 %.
-        ReportPercentages percentages = ReportPercentages.From(new MutationScore(1, 799, 5, 5, 0, 5, 5, 5, 0));
+        ReportPercentages percentages = ReportPercentages.From(new MutationScore(1, 799, 0, 0, 0, 5, 5, 5, 0, 5, MutationScore.StopsCount));
 
-        Assert.Equal(new ReportPercentages(0.13, 99.88, 0, 0, 0.13, 0.13), percentages);
+        Assert.Equal(new ReportPercentages(0.13, 0, 0, 99.88, 0, 0, 0.13, 0.13), percentages);
     }
 
     [Fact]
@@ -140,11 +140,11 @@ public sealed class JsonAndToonReportTests
     [Fact]
     public void Pending_mutants_count_and_the_other_outcomes_do_not()
     {
-        var score = new MutationScore(Killed: 1, Survived: 2, Timeout: 4, HitLimit: 8, NoCoverage: 16, CompileError: 32, RuntimeError: 64, Ignored: 128, Pending: 256);
+        var score = new MutationScore(Killed: 1, Survived: 2, Timeout: 4, HitLimit: 8, NoCoverage: 16, CompileError: 32, RuntimeError: 64, Ignored: 128, Pending: 256, Unconfirmed: 512, ScoringRule: MutationScore.StopsCount);
 
-        Assert.Equal(275, score.Total);
-        Assert.Equal(236, score.NotCounted);
-        Assert.Equal(100.0 / 275, score.PercentOfTotal(1));
+        Assert.Equal(287, score.Total);
+        Assert.Equal(736, score.NotCounted);
+        Assert.Equal(100.0 / 287, score.PercentOfTotal(1));
     }
 
     [Theory]

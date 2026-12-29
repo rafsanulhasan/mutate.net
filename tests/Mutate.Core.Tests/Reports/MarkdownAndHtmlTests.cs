@@ -162,13 +162,13 @@ public sealed partial class MarkdownAndHtmlTests
     [Fact]
     public void Breakdown_leaves_out_the_count_of_an_outcome_that_did_not_occur()
     {
-        Assert.Equal("Killed 100.0% (3) · Survived 0% · No coverage 0%", ReportFormats.Breakdown(new MutationScore(3, 0, 0, 0, 0, 0, 0, 0, 0)));
-        Assert.Equal("Killed 25.0% (1) · Survived 0% · No coverage 0% · Pending 75.0% (3)", ReportFormats.Breakdown(new MutationScore(1, 0, 0, 0, 0, 0, 0, 0, 3)));
+        Assert.Equal("Killed 100.0% (3) · Survived 0% · No coverage 0%", ReportFormats.Breakdown(new MutationScore(3, 0, 0, 0, 0, 0, 0, 0, 0, 0, MutationScore.StopsLeftOut)));
+        Assert.Equal("Killed 25.0% (1) · Survived 0% · No coverage 0% · Pending 75.0% (3)", ReportFormats.Breakdown(new MutationScore(1, 0, 0, 0, 0, 0, 0, 0, 3, 0, MutationScore.StopsLeftOut)));
     }
 
     [Fact]
     public void Runtime_errors_and_ignored_mutants_are_named_when_there_are_any() =>
-        Assert.Equal("Timeout 1 · Hit limit 2 · Compile error 3 · Runtime error 4 · Ignored 5", ReportFormats.NotCountedLine(new MutationScore(0, 0, 1, 2, 0, 3, 4, 5, 0)));
+        Assert.Equal("Timeout 1 · Hit limit 2 · Compile error 3 · Runtime error 4 · Ignored 5", ReportFormats.NotCountedLine(new MutationScore(0, 0, 1, 2, 0, 3, 4, 5, 0, 0, MutationScore.StopsLeftOut)));
 
     [Fact]
     public void A_run_without_a_score_has_no_verdict()

@@ -287,7 +287,7 @@ public static class CliApp
                                         With FsCheck or CsCheck tests that use threads or time code: 30000.
                                         With Playwright tests: 45000.
               --hit-limit-factor <x>    A mutant whose code runs more than this many times as
-                                        often as in the coverage pass (at least 1000 times) is a HitLimit at
+                                        often as in the coverage pass (at least 1000 times) is stopped at
                                         once, without waiting for the time limit (default: 100; 0: off).
               --max-mutants <n>         Test at most n mutants, picked spread over files and mutator groups (the same
                                         ones every run over the same code); the rest are Ignored as untested, out
@@ -2617,6 +2617,13 @@ public static class CliApp
             {
                 steps.Line(AuditStarts);
             }
+            else if (p.SecondLook is { } stopped)
+            {
+                if (p.Last is null)
+                {
+                    steps.Line(SecondLookStarts(stopped));
+                }
+            }
             else if (p.Last is null)
             {
                 if (p.BusyCores is null)
@@ -2636,6 +2643,14 @@ public static class CliApp
             }
         };
     }
+
+    /// <summary>What a run says when its second look begins.</summary>
+    internal static string SecondLookStarts(int stopped) =>
+        $"  second look: testing {stopped} {(stopped == 1 ? "mutant" : "mutants")} that a limit stopped again, with higher limits";
+
+    /// <summary>The summary's line on the second look; empty when no limit stopped a mutant.</summary>
+    internal static string SecondLookLine(SchedulerResult testing) =>
+        testing.SecondLook is { } look ? $"Stopped   {ReportFormats.SecondLookLine(look)}{Environment.NewLine}" : "";
 
     /// <summary>What a run says when its audit begins.</summary>
     internal const string AuditStarts = "  auditing: testing a share of the mutants again, every test in a fresh process";
@@ -2782,6 +2797,7 @@ public static class CliApp
                 text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
             }
 
+            text.Append(SecondLookLine(testing));
             if (ConfirmLine(testing) is { } confirm)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
@@ -2877,7 +2893,7 @@ public static class CliApp
         text.AppendLine(CultureInfo.InvariantCulture, $"Mutants   {score.Total}: {ReportFormats.Breakdown(score)}");
         text.AppendLine(CultureInfo.InvariantCulture, $"Not counted as mutants: {ReportFormats.NotCountedLine(score)}");
         text.AppendLine(CultureInfo.InvariantCulture, $"Score     {Percent(score.Score)} {ReportFormats.Verdict(score.Score, thresholds)} (covered code: {Percent(score.CoveredScore)})");
-        text.AppendLine(CultureInfo.InvariantCulture, $"Threshold {ReportFormats.ThresholdsText(thresholds)}: {(thresholds.Breaks(score.Score) ? "failed" : "passed")}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"Threshold {ReportFormats.ThresholdsText(thresholds)}: {(thresholds.Breaks(score.Score) ? "failed" : "passed")}{ReportFormats.UnconfirmedNote(score)}");
         return text.ToString();
     }
 

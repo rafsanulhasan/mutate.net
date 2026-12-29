@@ -2,8 +2,8 @@ using MutateNet.Core;
 
 namespace MutateNet.Dashboard;
 
-/// <summary>One upload's score, for the history chart.</summary>
-public sealed record ScorePoint(DateTimeOffset UploadedAt, string Module, double? Score, double? CoveredScore, int Killed, int Survived, int Timeout, int HitLimit, int CompileError, int NoCoverage, int Total, string ToolVersion);
+/// <summary>One upload's score, for the history chart. <paramref name="ScoringRule"/>: see <see cref="MutationScore"/>.</summary>
+public sealed record ScorePoint(DateTimeOffset UploadedAt, string Module, double? Score, double? CoveredScore, int Killed, int Survived, int Timeout, int HitLimit, int CompileError, int NoCoverage, int Total, string ToolVersion, int Unconfirmed, int ScoringRule);
 
 /// <summary>A project in the list, with its most recent upload's version, module and score.</summary>
 public sealed record ProjectSummary(string Project, int Versions, int Uploads, DateTimeOffset LastUpload, string LatestVersion, string LatestModule, double? LatestScore);

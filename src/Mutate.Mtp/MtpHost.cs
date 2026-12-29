@@ -142,6 +142,9 @@ public sealed class HostTimeoutException(TimeSpan timeout) : Exception($"The tes
 {
     /// <summary>The limit that was exceeded.</summary>
     public TimeSpan Timeout { get; } = timeout;
+
+    /// <summary>Which hit limit had stopped the code before; it goes on when it catches what the limit throws.</summary>
+    internal HitLimitCause StopReason { get; init; }
 }
 
 /// <summary>Thrown when the test host fails in a way no test result explains (it crashed or the connection closed).</summary>

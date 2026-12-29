@@ -12,10 +12,10 @@ public enum MutantStatus
     /// <summary>Every covering test passed while the mutant was active.</summary>
     Survived,
 
-    /// <summary>The covering tests did not finish within the time limit.</summary>
+    /// <summary>The covering tests did not finish within the time limit, and a second look with higher limits confirmed it. Counts as killed.</summary>
     Timeout,
 
-    /// <summary>The mutated code ran far more often than without the mutant (an endless loop), so the run was stopped.</summary>
+    /// <summary>The mutated code ran far more often than without the mutant (an endless loop), so the run was stopped, and a second look with higher limits confirmed it. Counts as killed.</summary>
     HitLimit,
 
     /// <summary>No test reaches the mutated code.</summary>
@@ -29,4 +29,7 @@ public enum MutantStatus
 
     /// <summary>Excluded by configuration or an inline suppression comment.</summary>
     Ignored,
+
+    /// <summary>A limit stopped the mutant, and the second look gave no clear answer: it says nothing about the tests and is not counted.</summary>
+    Unconfirmed,
 }

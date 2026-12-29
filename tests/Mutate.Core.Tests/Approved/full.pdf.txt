@@ -27,97 +27,95 @@ stream
 BT 0.122 0.137 0.157 rg /F1 20 Tf 48 779.89 Td (Mutation report) Tj ET
 BT 0.122 0.137 0.157 rg /F1 10 Tf 48 749.39 Td (Bank.Core, Bank.Web, Bank.Api) Tj ET
 BT 0.396 0.427 0.463 rg /F0 9 Tf 48 732.89 Td (mutate.net 1.2.3-preview<4> \267 2026-03-04 00:30 UTC \267 12.3 s) Tj ET
-BT 0.812 0.133 0.18 rg /F1 24 Tf 48 702.89 Td (33.3%) Tj ET
+BT 0.812 0.133 0.18 rg /F1 24 Tf 48 702.89 Td (45.5%) Tj ET
 BT 0.396 0.427 0.463 rg /F0 9 Tf 48 688.89 Td (Mutation score) Tj ET
-BT 0.812 0.133 0.18 rg /F1 24 Tf 214.43 702.89 Td (42.9%) Tj ET
+BT 0.812 0.133 0.18 rg /F1 24 Tf 214.43 702.89 Td (55.6%) Tj ET
 BT 0.396 0.427 0.463 rg /F0 9 Tf 214.43 688.89 Td (Covered code) Tj ET
-BT 0.122 0.137 0.157 rg /F1 24 Tf 380.85 702.89 Td (10) Tj ET
+BT 0.122 0.137 0.157 rg /F1 24 Tf 380.85 702.89 Td (12) Tj ET
 BT 0.396 0.427 0.463 rg /F0 9 Tf 380.85 688.89 Td (Mutants) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 657.89 Td (Score bad: below low 65.5%. Thresholds: high 90% \267 low 65.5% \267 break 12.25%.) Tj ET
-0.102 0.498 0.216 rg 48 633.89 149.78 14 re f
-0.812 0.133 0.18 rg 197.78 633.89 199.71 14 re f
-0.431 0.467 0.506 rg 397.5 633.89 99.86 14 re f
-0.784 0.8 0.82 rg 497.35 633.89 49.93 14 re f
-0.102 0.498 0.216 rg 48 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 60 617.89 Td (Killed 3 \(30.0%\)) Tj ET
-0.812 0.133 0.18 rg 137.52 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 149.52 617.89 Td (Survived 4 \(40.0%\)) Tj ET
-0.431 0.467 0.506 rg 240.05 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 252.05 617.89 Td (No coverage 2 \(20.0%\)) Tj ET
-0.784 0.8 0.82 rg 358.59 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 370.59 617.89 Td (Pending 1 \(10.0%\)) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 586.89 Td (Not counted as mutants: Timeout 1 \267 Hit limit 1 \267 Compile error 1 \267 Runtime error 1 \267 Ignored 1.) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 569.89 Td (Code coverage: lines 71.4% \(5/7\) \267 branches 50.0% \(1/2\) \267 methods 75.0% \(3/4\). Bank.Api: No <branches> here.) Tj ET
-BT 0.604 0.404 0 rg /F1 9.5 Tf 48 552.89 Td (Incomplete run: The --time-budget of 5 min <ran> out. The score covers only the mutants that were tested.) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 535.89 Td (3 static mutants \(code that runs once per process\): 1 tested against every test, 1.2 s of test time, 1 ignored) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 522.89 Td (\(--ignore-static\).) Tj ET
-BT 0.604 0.404 0 rg /F0 9.5 Tf 48 505.89 Td (Flaky tests \(they fail on the original code too\): Tests.Clock, Tests.Network) Tj ET
-BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 488.89 Td (Bank.Web failed: npm failed <1>) Tj ET
-BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 471.89 Td (Bank.Web failed: tsc failed) Tj ET
-BT 0.122 0.137 0.157 rg /F1 14 Tf 48 437.89 Td (Files) Tj ET
-BT 0.122 0.137 0.157 rg /F1 10 Tf 48 417.89 Td (Bank.Core) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8.5 Tf 48 405.89 Td (Code coverage: lines 66.7% \(4/6\) \267 branches 50.0% \(1/2\) \267 methods 66.7% \(2/3\)) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 48 388.89 Td (File) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 284 388.89 Td (Outcomes) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 395.1 388.89 Td (Score) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 440.44 388.89 Td (Killed) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 469.88 388.89 Td (Survived) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 388.89 Td (Uncovered) Tj ET
-0.847 0.847 0.831 rg 48 384.29 499.28 0.6 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 48 371.89 Td (Accounts/Account.cs) Tj ET
-0.102 0.498 0.216 rg 284 370.89 18.4 8 re f
-0.812 0.133 0.18 rg 302.4 370.89 36.8 8 re f
-0.431 0.467 0.506 rg 339.2 370.89 36.8 8 re f
-BT 0.812 0.133 0.18 rg /F1 9 Tf 390.49 371.89 Td (20.0%) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 455 371.89 Td (1) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 496 371.89 Td (2) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 542.28 371.89 Td (2) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 48 355.89 Td (Ledger|`old`.cs) Tj ET
-0.102 0.498 0.216 rg 284 354.89 30.67 8 re f
-0.812 0.133 0.18 rg 314.67 354.89 30.67 8 re f
-0.784 0.8 0.82 rg 345.33 354.89 30.67 8 re f
-BT 0.812 0.133 0.18 rg /F1 9 Tf 390.49 355.89 Td (50.0%) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 455 355.89 Td (1) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 496 355.89 Td (1) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 542.28 355.89 Td (0) Tj ET
-BT 0.122 0.137 0.157 rg /F1 10 Tf 48 332.89 Td (Bank.Web) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 48 315.89 Td (File) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 284 315.89 Td (Outcomes) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 395.1 315.89 Td (Score) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 440.44 315.89 Td (Killed) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 469.88 315.89 Td (Survived) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 315.89 Td (Uncovered) Tj ET
-0.847 0.847 0.831 rg 48 311.29 499.28 0.6 re f
-BT 0.396 0.427 0.463 rg /F0 9 Tf 48 297.89 Td (No mutants.) Tj ET
-BT 0.122 0.137 0.157 rg /F1 10 Tf 48 277.89 Td (Bank.Api) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8.5 Tf 48 265.89 Td (Code coverage: lines 100.0% \(1/1\) \267 branches not measured \267 methods 100.0% \(1/1\)) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 48 248.89 Td (File) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 284 248.89 Td (Outcomes) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 395.1 248.89 Td (Score) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 440.44 248.89 Td (Killed) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 469.88 248.89 Td (Survived) Tj ET
-BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 248.89 Td (Uncovered) Tj ET
-0.847 0.847 0.831 rg 48 244.29 499.28 0.6 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 48 231.89 Td (api.go) Tj ET
-0.102 0.498 0.216 rg 284 230.89 46 8 re f
-0.812 0.133 0.18 rg 330 230.89 46 8 re f
-BT 0.812 0.133 0.18 rg /F1 9 Tf 390.49 231.89 Td (50.0%) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 455 231.89 Td (1) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 496 231.89 Td (1) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 542.28 231.89 Td (0) Tj ET
-BT 0.122 0.137 0.157 rg /F1 14 Tf 48 192.89 Td (Undetected mutants \(6\)) Tj ET
-BT 0.396 0.427 0.463 rg /F0 9.5 Tf 48 173.89 Td (No test failed with these changes \(survived\), or no test runs the code \(no coverage\).) Tj ET
-BT 0.122 0.137 0.157 rg /F1 10.5 Tf 48 147.89 Td (Bank.Core: Accounts/Account.cs) Tj ET
-0.847 0.847 0.831 rg 48 142.29 499.28 0.6 re f
-BT 0.812 0.133 0.18 rg /F1 9 Tf 48 125.89 Td (Survived) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 125.89 Td (line 3 \267 arith.plus-to-minus \267 12 tests \267 static) Tj ET
-BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 125.89 Td (#1) Tj ET
-1 0.922 0.914 rg 48 109.39 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 112.39 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 112.39 Td (static int s_limit = 10 + 1;) Tj ET
-0.855 0.984 0.882 rg 48 97.89 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 100.89 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 100.89 Td (static int s_limit = 10 - 1;) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 657.89 Td (Score bad: below low 65.5%. Thresholds: high 90% \267 low 65.5% \267 break 12.25% \(1 unconfirmed mutant is not in the) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 644.89 Td (score\).) Tj ET
+0.102 0.498 0.216 rg 48 620.89 124.82 14 re f
+0.749 0.529 0 rg 172.82 620.89 41.61 14 re f
+0.055 0.455 0.565 rg 214.43 620.89 41.61 14 re f
+0.812 0.133 0.18 rg 256.03 620.89 166.43 14 re f
+0.431 0.467 0.506 rg 422.46 620.89 83.21 14 re f
+0.784 0.8 0.82 rg 505.67 620.89 41.61 14 re f
+0.102 0.498 0.216 rg 48 603.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 60 604.89 Td (Killed 3 \(25.0%\)) Tj ET
+0.749 0.529 0 rg 137.52 603.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 149.52 604.89 Td (Timeout 1 \(8.3%\)) Tj ET
+0.055 0.455 0.565 rg 232.54 603.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 244.54 604.89 Td (Hit limit 1 \(8.3%\)) Tj ET
+0.812 0.133 0.18 rg 324.55 603.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 336.55 604.89 Td (Survived 4 \(33.3%\)) Tj ET
+0.431 0.467 0.506 rg 427.08 603.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 439.08 604.89 Td (No coverage 2 \(16.7%\)) Tj ET
+0.784 0.8 0.82 rg 48 589.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 60 590.89 Td (Pending 1 \(8.3%\)) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 559.89 Td (Not counted as mutants: Unconfirmed 1 \267 Compile error 1 \267 Runtime error 1 \267 Ignored 1.) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 542.89 Td (Code coverage: lines 71.4% \(5/7\) \267 branches 50.0% \(1/2\) \267 methods 75.0% \(3/4\). Bank.Api: No <branches> here.) Tj ET
+BT 0.604 0.404 0 rg /F1 9.5 Tf 48 525.89 Td (Incomplete run: The --time-budget of 5 min <ran> out. The score covers only the mutants that were tested.) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 508.89 Td (3 static mutants \(code that runs once per process\): 1 tested against every test, 1.2 s of test time, 1 ignored) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 495.89 Td (\(--ignore-static\).) Tj ET
+BT 0.604 0.404 0 rg /F0 9.5 Tf 48 478.89 Td (Flaky tests \(they fail on the original code too\): Tests.Clock, Tests.Network) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 461.89 Td (Bank.Web failed: npm failed <1>) Tj ET
+BT 0.812 0.133 0.18 rg /F0 9.5 Tf 48 444.89 Td (Bank.Web failed: tsc failed) Tj ET
+BT 0.122 0.137 0.157 rg /F1 14 Tf 48 410.89 Td (Files) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10 Tf 48 390.89 Td (Bank.Core) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8.5 Tf 48 378.89 Td (Code coverage: lines 66.7% \(4/6\) \267 branches 50.0% \(1/2\) \267 methods 66.7% \(2/3\)) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 48 361.89 Td (File) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 284 361.89 Td (Outcomes) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 395.1 361.89 Td (Score) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 440.44 361.89 Td (Killed) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 469.88 361.89 Td (Survived) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 361.89 Td (Uncovered) Tj ET
+0.847 0.847 0.831 rg 48 357.29 499.28 0.6 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 48 344.89 Td (Accounts/Account.cs) Tj ET
+0.102 0.498 0.216 rg 284 343.89 13.14 8 re f
+0.749 0.529 0 rg 297.14 343.89 13.14 8 re f
+0.055 0.455 0.565 rg 310.29 343.89 13.14 8 re f
+0.812 0.133 0.18 rg 323.43 343.89 26.29 8 re f
+0.431 0.467 0.506 rg 349.71 343.89 26.29 8 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 390.49 344.89 Td (42.9%) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 455 344.89 Td (3) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 496 344.89 Td (2) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 542.28 344.89 Td (2) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 48 328.89 Td (Ledger|`old`.cs) Tj ET
+0.102 0.498 0.216 rg 284 327.89 30.67 8 re f
+0.812 0.133 0.18 rg 314.67 327.89 30.67 8 re f
+0.784 0.8 0.82 rg 345.33 327.89 30.67 8 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 390.49 328.89 Td (50.0%) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 455 328.89 Td (1) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 496 328.89 Td (1) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 542.28 328.89 Td (0) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10 Tf 48 305.89 Td (Bank.Web) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 48 288.89 Td (File) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 284 288.89 Td (Outcomes) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 395.1 288.89 Td (Score) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 440.44 288.89 Td (Killed) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 469.88 288.89 Td (Survived) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 288.89 Td (Uncovered) Tj ET
+0.847 0.847 0.831 rg 48 284.29 499.28 0.6 re f
+BT 0.396 0.427 0.463 rg /F0 9 Tf 48 270.89 Td (No mutants.) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10 Tf 48 250.89 Td (Bank.Api) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8.5 Tf 48 238.89 Td (Code coverage: lines 100.0% \(1/1\) \267 branches not measured \267 methods 100.0% \(1/1\)) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 48 221.89 Td (File) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 284 221.89 Td (Outcomes) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 395.1 221.89 Td (Score) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 440.44 221.89 Td (Killed) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 469.88 221.89 Td (Survived) Tj ET
+BT 0.396 0.427 0.463 rg /F0 8 Tf 508.6 221.89 Td (Uncovered) Tj ET
+0.847 0.847 0.831 rg 48 217.29 499.28 0.6 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 48 204.89 Td (api.go) Tj ET
+0.102 0.498 0.216 rg 284 203.89 46 8 re f
+0.812 0.133 0.18 rg 330 203.89 46 8 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 390.49 204.89 Td (50.0%) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 455 204.89 Td (1) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 496 204.89 Td (1) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 542.28 204.89 Td (0) Tj ET
+BT 0.122 0.137 0.157 rg /F1 14 Tf 48 165.89 Td (Undetected mutants \(6\)) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9.5 Tf 48 146.89 Td (No test failed with these changes \(survived\), or no test runs the code \(no coverage\).) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 48 30 Td (Mutation report: Bank.Core, Bank.Web, Bank.Api) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 531.71 30 Td (1 / 2) Tj ET
 
@@ -129,66 +127,76 @@ endobj
 10 0 obj
 << /Length ... /Filter /FlateDecode >>
 stream
-BT 0.396 0.427 0.463 rg /F0 9 Tf 48 783.89 Td (Bank.Core: Accounts/Account.cs \(continued\)) Tj ET
-BT 0.431 0.467 0.506 rg /F1 9 Tf 48 766.89 Td (No coverage) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 110.02 766.89 Td (line 4 \267 rel.lt-to-gt) Tj ET
-BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 766.89 Td (#2) Tj ET
-1 0.922 0.914 rg 48 750.39 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 753.39 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 753.39 Td (bool Low\(int a\) => a < s_limit && a > 0;) Tj ET
-0.855 0.984 0.882 rg 48 738.89 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 741.89 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 741.89 Td (bool Low\(int a\) => a > s_limit && a > 0;) Tj ET
-BT 0.812 0.133 0.18 rg /F1 9 Tf 48 721.89 Td (Survived) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 721.89 Td (line 4 \267 rel.gt-to-ge \267 1 test) Tj ET
-BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 721.89 Td (#4) Tj ET
-1 0.922 0.914 rg 48 705.39 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 708.39 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 708.39 Td (bool Low\(int a\) => a < s_limit && a > 0;) Tj ET
-0.855 0.984 0.882 rg 48 693.89 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 696.89 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 696.89 Td (bool Low\(int a\) => a < s_limit && a >= 0;) Tj ET
-BT 0.431 0.467 0.506 rg /F1 9 Tf 48 676.89 Td (No coverage) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 110.02 676.89 Td (line 6 \267 block.remove) Tj ET
-BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 676.89 Td (#5) Tj ET
-1 0.922 0.914 rg 48 637.39 499.28 34.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 663.39 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 663.39 Td ({) Tj ET
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 651.89 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 651.89 Td (    return a + b;) Tj ET
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 640.39 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 640.39 Td (}) Tj ET
-0.855 0.984 0.882 rg 48 602.89 499.28 34.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 628.89 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 628.89 Td ({) Tj ET
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 617.39 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 617.39 Td (return default!;) Tj ET
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 605.89 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 605.89 Td (}) Tj ET
-BT 0.122 0.137 0.157 rg /F1 10.5 Tf 48 580.89 Td (Bank.Core: Ledger|`old`.cs) Tj ET
-0.847 0.847 0.831 rg 48 575.29 499.28 0.6 re f
-BT 0.812 0.133 0.18 rg /F1 9 Tf 48 558.89 Td (Survived) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 558.89 Td (line 5 \267 rel.lt-to-le) Tj ET
-BT 0.396 0.427 0.463 rg /F0 9 Tf 532.27 558.89 Td (#12) Tj ET
-1 0.922 0.914 rg 48 530.89 499.28 23 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 545.39 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 545.39 Td (p | `q`) Tj ET
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 533.89 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 533.89 Td (r) Tj ET
-0.855 0.984 0.882 rg 48 519.39 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 522.39 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 522.39 Td (p & q) Tj ET
-BT 0.122 0.137 0.157 rg /F1 10.5 Tf 48 497.39 Td (Bank.Api: api.go) Tj ET
-0.847 0.847 0.831 rg 48 491.79 499.28 0.6 re f
-BT 0.812 0.133 0.18 rg /F1 9 Tf 48 475.39 Td (Survived) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 475.39 Td (line 2 \267 rel.lt-to-le) Tj ET
-BT 0.396 0.427 0.463 rg /F0 9 Tf 532.27 475.39 Td (#15) Tj ET
-1 0.922 0.914 rg 48 458.89 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 461.89 Td (-) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 461.89 Td (a < b) Tj ET
-0.855 0.984 0.882 rg 48 447.39 499.28 11.5 re f
-BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 450.39 Td (+) Tj ET
-BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 450.39 Td (a <= b) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10.5 Tf 48 771.89 Td (Bank.Core: Accounts/Account.cs) Tj ET
+0.847 0.847 0.831 rg 48 766.29 499.28 0.6 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 48 749.89 Td (Survived) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 749.89 Td (line 3 \267 arith.plus-to-minus \267 12 tests \267 static) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 749.89 Td (#1) Tj ET
+1 0.922 0.914 rg 48 733.39 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 736.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 736.39 Td (static int s_limit = 10 + 1;) Tj ET
+0.855 0.984 0.882 rg 48 721.89 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 724.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 724.89 Td (static int s_limit = 10 - 1;) Tj ET
+BT 0.431 0.467 0.506 rg /F1 9 Tf 48 704.89 Td (No coverage) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 110.02 704.89 Td (line 4 \267 rel.lt-to-gt) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 704.89 Td (#2) Tj ET
+1 0.922 0.914 rg 48 688.39 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 691.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 691.39 Td (bool Low\(int a\) => a < s_limit && a > 0;) Tj ET
+0.855 0.984 0.882 rg 48 676.89 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 679.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 679.89 Td (bool Low\(int a\) => a > s_limit && a > 0;) Tj ET
+BT 0.812 0.133 0.18 rg /F1 9 Tf 48 659.89 Td (Survived) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 659.89 Td (line 4 \267 rel.gt-to-ge \267 1 test) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 659.89 Td (#4) Tj ET
+1 0.922 0.914 rg 48 643.39 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 646.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 646.39 Td (bool Low\(int a\) => a < s_limit && a > 0;) Tj ET
+0.855 0.984 0.882 rg 48 631.89 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 634.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 634.89 Td (bool Low\(int a\) => a < s_limit && a >= 0;) Tj ET
+BT 0.431 0.467 0.506 rg /F1 9 Tf 48 614.89 Td (No coverage) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 110.02 614.89 Td (line 6 \267 block.remove) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 537.27 614.89 Td (#5) Tj ET
+1 0.922 0.914 rg 48 575.39 499.28 34.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 601.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 601.39 Td ({) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 589.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 589.89 Td (    return a + b;) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 578.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 578.39 Td (}) Tj ET
+0.855 0.984 0.882 rg 48 540.89 499.28 34.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 566.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 566.89 Td ({) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 555.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 555.39 Td (return default!;) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 543.89 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 543.89 Td (}) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10.5 Tf 48 518.89 Td (Bank.Core: Ledger|`old`.cs) Tj ET
+0.847 0.847 0.831 rg 48 513.29 499.28 0.6 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 48 496.89 Td (Survived) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 496.89 Td (line 5 \267 rel.lt-to-le) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 532.27 496.89 Td (#12) Tj ET
+1 0.922 0.914 rg 48 468.89 499.28 23 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 483.39 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 483.39 Td (p | `q`) Tj ET
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 471.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 471.89 Td (r) Tj ET
+0.855 0.984 0.882 rg 48 457.39 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 460.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 460.39 Td (p & q) Tj ET
+BT 0.122 0.137 0.157 rg /F1 10.5 Tf 48 435.39 Td (Bank.Api: api.go) Tj ET
+0.847 0.847 0.831 rg 48 429.79 499.28 0.6 re f
+BT 0.812 0.133 0.18 rg /F1 9 Tf 48 413.39 Td (Survived) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9 Tf 94.02 413.39 Td (line 2 \267 rel.lt-to-le) Tj ET
+BT 0.396 0.427 0.463 rg /F0 9 Tf 532.27 413.39 Td (#15) Tj ET
+1 0.922 0.914 rg 48 396.89 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 399.89 Td (-) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 399.89 Td (a < b) Tj ET
+0.855 0.984 0.882 rg 48 385.39 499.28 11.5 re f
+BT 0.396 0.427 0.463 rg /F2 8.5 Tf 53 388.39 Td (+) Tj ET
+BT 0.122 0.137 0.157 rg /F2 8.5 Tf 64 388.39 Td (a <= b) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 48 30 Td (Mutation report: Bank.Core, Bank.Web, Bank.Api) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 531.71 30 Td (2 / 2) Tj ET
 
@@ -201,19 +209,19 @@ endobj
 << /Title <FEFF00530075006D006D006100720079> /Dest [7 0 R /XYZ 0 841.89 null] /Parent 11 0 R /Next 13 0 R >>
 endobj
 13 0 obj
-<< /Title <FEFF00460069006C00650073> /Dest [7 0 R /XYZ 0 457.89 null] /Parent 11 0 R /Prev 12 0 R /Next 14 0 R >>
+<< /Title <FEFF00460069006C00650073> /Dest [7 0 R /XYZ 0 430.89 null] /Parent 11 0 R /Prev 12 0 R /Next 14 0 R >>
 endobj
 14 0 obj
-<< /Title <FEFF0055006E006400650074006500630074006500640020006D007500740061006E007400730020002800360029> /Dest [7 0 R /XYZ 0 212.89 null] /Parent 11 0 R /Prev 13 0 R /First 15 0 R /Last 17 0 R /Count -3 >>
+<< /Title <FEFF0055006E006400650074006500630074006500640020006D007500740061006E007400730020002800360029> /Dest [7 0 R /XYZ 0 185.89 null] /Parent 11 0 R /Prev 13 0 R /First 15 0 R /Last 17 0 R /Count -3 >>
 endobj
 15 0 obj
-<< /Title <FEFF00420061006E006B002E0043006F00720065003A0020004100630063006F0075006E00740073002F004100630063006F0075006E0074002E00630073> /Dest [7 0 R /XYZ 0 163.89 null] /Parent 14 0 R /Next 16 0 R >>
+<< /Title <FEFF00420061006E006B002E0043006F00720065003A0020004100630063006F0075006E00740073002F004100630063006F0075006E0074002E00630073> /Dest [9 0 R /XYZ 0 787.89 null] /Parent 14 0 R /Next 16 0 R >>
 endobj
 16 0 obj
-<< /Title <FEFF00420061006E006B002E0043006F00720065003A0020004C00650064006700650072007C0060006F006C00640060002E00630073> /Dest [9 0 R /XYZ 0 596.89 null] /Parent 14 0 R /Prev 15 0 R /Next 17 0 R >>
+<< /Title <FEFF00420061006E006B002E0043006F00720065003A0020004C00650064006700650072007C0060006F006C00640060002E00630073> /Dest [9 0 R /XYZ 0 534.89 null] /Parent 14 0 R /Prev 15 0 R /Next 17 0 R >>
 endobj
 17 0 obj
-<< /Title <FEFF00420061006E006B002E004100700069003A0020006100700069002E0067006F> /Dest [9 0 R /XYZ 0 513.39 null] /Parent 14 0 R /Prev 16 0 R >>
+<< /Title <FEFF00420061006E006B002E004100700069003A0020006100700069002E0067006F> /Dest [9 0 R /XYZ 0 451.39 null] /Parent 14 0 R /Prev 16 0 R >>
 endobj
 17 offsets
 xref

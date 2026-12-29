@@ -413,7 +413,7 @@ public sealed class MtpTestRunner : ITestRunner
     }
 
     /// <summary>When to start looking for an endless loop: well after the tests should have ended. Null when their times are not known.</summary>
-    internal TestHost.LoopWatch? LoopWatchFor(IReadOnlyList<string> testIds)
+    internal TestHost.LoopWatch? LoopWatchFor(IReadOnlyList<string> testIds, bool secondLook = false)
     {
         if (_loopLimits is null)
         {
@@ -421,7 +421,7 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         var baseline = TimeSpan.FromTicks(testIds.Sum(id => _baselines.GetValueOrDefault(id).Ticks));
-        return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), _loopLimits);
+        return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), secondLook ? [.. _loopLimits.Select(SchedulerOptions.RaisedHitLimit)] : _loopLimits);
     }
 
     /// <summary>The tests with a fingerprint of all that they can reach, now that it is known which mutants they did reach.</summary>
@@ -559,14 +559,21 @@ public sealed class MtpTestRunner : ITestRunner
     /// Past the hit limit the runtime throws in the mutated code, which fails the test and stops the run; the page
     /// says why, so the mutant is a timeout, not a kill. The host stays warm: only the test's own call stack unwound.
     /// </remarks>
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        JudgeAsync(mutantId, testIds, timeout, freshHost, hitLimit, secondLook: false, cancellationToken);
+
+    /// <inheritdoc />
+    public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        JudgeAsync(mutantId, testIds, timeout, freshHost, hitLimit, secondLook: true, cancellationToken);
+
+    private async Task<MutantRunResult> JudgeAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await OffContext.Leave();
         freshHost |= _doubtful.GetValueOrDefault(mutantId);
         TestStage[] all = [new TestStage(testIds, timeout)];
-        return (await TryRunMutantAsync(mutantId, all, freshHost, hitLimit, cancellationToken)
-            ?? (await TryRunMutantAsync(mutantId, all, freshHost: true, hitLimit, cancellationToken))!).Result;
+        return (await TryRunMutantAsync(mutantId, all, freshHost, hitLimit, secondLook, cancellationToken)
+            ?? (await TryRunMutantAsync(mutantId, all, freshHost: true, hitLimit, secondLook, cancellationToken))!).Result;
     }
 
     /// <inheritdoc />
@@ -574,7 +581,7 @@ public sealed class MtpTestRunner : ITestRunner
     {
         ArgumentNullException.ThrowIfNull(stages);
         await OffContext.Leave();
-        return (await TryRunMutantAsync(mutantId, stages, freshHost: true, hitLimit, cancellationToken))!;
+        return (await TryRunMutantAsync(mutantId, stages, freshHost: true, hitLimit, secondLook: false, cancellationToken))!;
     }
 
     /// <summary>
@@ -672,11 +679,11 @@ public sealed class MtpTestRunner : ITestRunner
     /// <see cref="TryRunMutantOnceAsync"/>, again when the system ended the host because memory ran out: that says nothing about the
     /// mutant. Fewer hosts run by then.
     /// </summary>
-    private async Task<StagedRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    private async Task<StagedRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
         for (int lost = 0; lost < MaxLost; lost++)
         {
-            StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost, hitLimit, cancellationToken);
+            StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost, hitLimit, secondLook, cancellationToken);
             if (result?.Result.Status != MutantStatus.RuntimeError || !_memory.LostOne())
             {
                 return result;
@@ -687,7 +694,7 @@ public sealed class MtpTestRunner : ITestRunner
     }
 
     /// <summary>One try at a mutant, all stages in the same host; null when it was killed in a warm host that fails the same test without it.</summary>
-    private async Task<StagedRunResult?> TryRunMutantOnceAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    private async Task<StagedRunResult?> TryRunMutantOnceAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
         int ran = 0;
         TimeSpan elapsed = TimeSpan.Zero;
@@ -735,7 +742,7 @@ public sealed class MtpTestRunner : ITestRunner
             do
             {
                 (IReadOnlyList<string> testIds, timeout) = stages[ran++];
-                run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds) : null, cancellationToken);
+                run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds, secondLook) : null, cancellationToken);
                 elapsed += run.Elapsed;
                 host.Page.StopWatching();
             }
@@ -780,7 +787,7 @@ public sealed class MtpTestRunner : ITestRunner
 
             return Verdict(run.Tests.Count == 0 ? MutantStatus.RuntimeError : MutantStatus.Survived);
         }
-        catch (HostTimeoutException)
+        catch (HostTimeoutException ex)
         {
             keep = freshHost;
             elapsed += timeout;
@@ -790,7 +797,10 @@ public sealed class MtpTestRunner : ITestRunner
                 host.Unchecked.RemoveAll(u => u.MutantId == mutantId);
             }
 
-            return Verdict(MutantStatus.Timeout);
+            // Code that swallows what the hit limit throws goes on until the time is up.
+            return ex.StopReason != HitLimitCause.None
+                ? Verdict(MutantStatus.HitLimit, reason: StopReason(ex.StopReason, hitLimit))
+                : Verdict(MutantStatus.Timeout);
         }
         catch (OperationCanceledException)
         {
