@@ -65,6 +65,7 @@ public static class ProcessRunner
             using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             if (timeout is { } t)
             {
+                CpuLimit.Set(process.Id, t);
                 limit.CancelAfter(t);
             }
 

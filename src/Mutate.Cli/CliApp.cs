@@ -1471,12 +1471,7 @@ public static class CliApp
             }
             finally
             {
-                // The runners delete their own sandboxes; drop the folder that held them once it is empty.
-                string work = Path.Combine(outputDirectory, "work");
-                if (Directory.Exists(work) && !Directory.EnumerateFileSystemEntries(work).Any())
-                {
-                    Directory.Delete(work);
-                }
+                DeleteEmptyWork(outputDirectory);
             }
         }
 
@@ -1525,6 +1520,16 @@ public static class CliApp
         }
 
         return run.ScoreExitCode(report, thresholds, error);
+    }
+
+    /// <summary>The runners delete their own sandboxes; this drops the folder that held them once it is empty.</summary>
+    internal static void DeleteEmptyWork(string outputDirectory)
+    {
+        string work = Path.Combine(outputDirectory, "work");
+        if (Directory.Exists(work) && !Directory.EnumerateFileSystemEntries(work).Any())
+        {
+            Directory.Delete(work);
+        }
     }
 
     /// <summary>Saves what is judged so far: every mutant but those whose verdict is still to be checked.</summary>

@@ -339,10 +339,17 @@ internal static class SolutionRun
         string cachePath = Path.Combine(options.OutputDirectory, "mutate-cache.json");
         if (runTests && mutated.Any(t => t.Result!.Mutants.Any(m => m.Status == MutantStatus.Pending)))
         {
-            (int code, testing) = await TestAsync(context, targets, mutated, testBuilds, testApplications, testFailures, architecture, cachePath, cancellationToken);
-            if (code != CliApp.Success)
+            try
             {
-                return code;
+                (int code, testing) = await TestAsync(context, targets, mutated, testBuilds, testApplications, testFailures, architecture, cachePath, cancellationToken);
+                if (code != CliApp.Success)
+                {
+                    return code;
+                }
+            }
+            finally
+            {
+                CliApp.DeleteEmptyWork(options.OutputDirectory);
             }
         }
 

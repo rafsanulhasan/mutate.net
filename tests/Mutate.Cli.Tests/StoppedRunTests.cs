@@ -67,6 +67,17 @@ public sealed class StoppedRunTests : IDisposable
     public async Task A_stopped_run_reports_its_verdicts_and_the_next_one_goes_on_from_there(params string[] projects)
     {
         StopAt(3);
+        Directory.CreateDirectory(_cli.PathOf(".mutate", "work"));
+        Func<MtpTestRunnerOptions, ITestRunner> start = _cli.Host.DotnetRunner;
+        _cli.Host = _cli.Host with
+        {
+            DotnetRunner = options =>
+            {
+                // A real one makes its folder there, and deletes it.
+                Directory.CreateDirectory(Path.GetDirectoryName(options.WorkingDirectory)!);
+                return start(options);
+            },
+        };
 
         (int exit, string output, string error) = await RunAsync(projects);
         MutationReport report = await ReportAsync();
