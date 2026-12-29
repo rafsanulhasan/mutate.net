@@ -20,7 +20,7 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options and settings are frozen | planned |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
 
@@ -76,7 +76,21 @@ Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes
 ## Preview 9
 
 Status: planned. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
-found so far. It adds no other features.
+found so far. The only new features are `--audit` and four settings that Stryker.NET users need.
+
+The work has six milestones. Whatever changes a verdict, the score or the mutants comes before the benchmarks, or they would have to run twice. There are
+no dates, because 9.2 and 9.5 depend on causes that are not known yet.
+
+| Milestone | What it covers | Items | Status |
+| --- | --- | --- | --- |
+| [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | planned |
+| [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | planned, after 9.1 |
+| [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | | planned, after 9.2 |
+| [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14 | planned, after 9.3 |
+| [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | planned, after 9.2, beside 9.3 and 9.4 |
+| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | planned, last |
+
+The items:
 
 | # | Item | What it adds |
 | ---: | --- | --- |
@@ -95,7 +109,89 @@ found so far. It adds no other features.
 | 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. |
 | 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. |
 
-Done when no known wrong verdict, crash or hang is left, and the score formula, the command line and `mutate.json` are frozen.
+### 9.1 Runs that end well
+
+The search of item 10 found these gaps in preview 8, on the Calculator and the Bank on Linux. The first is fixed in 9.2, the change between runs in 9.3 and
+the others here:
+
+- A changed test helper leaves old verdicts in place.
+- A run that is stopped with Ctrl+C loses all its verdicts, and one that is ended from outside leaves its work folder behind.
+- Two runs that write to the same folder crash.
+- `--mutate` with a pattern that matches no file ends as a success, also with `--break-at`.
+- An unknown name in `--exclude-mutator` is ignored without a word.
+- `--since` compares with the tip of the other branch instead of the commit where the two parted.
+- The number of mutants changes a little between runs, because a mutant can be killed in one and reach the hit limit in the next.
+- With 1.5 GB of memory or less, the system ends the Bank run without a message.
+- `--no-test` on several projects fails when the solution was never built.
+
+The same cases are tried in the other languages, and a few real projects run at fixed revisions, to find crashes early.
+
+Done when:
+
+- Every gap fixed here has an automated test that passes on Linux and Windows.
+- A stopped run keeps the verdicts it reached and leaves no files behind.
+- With 1 GB of memory, the Bank run finishes or stops with a clear message.
+
+### 9.2 Verdicts to trust
+
+Done when:
+
+- After a change to a helper, a shared file, a test fixture, generated code, a package, the SDK or a build setting, a run that reuses verdicts gives the
+  same ones as `--force`. If one of these cases fails, preview 9 reuses verdicts only when asked to.
+- A mutant is tested again when mutate.net cannot tell everything its verdict depends on.
+- Five runs of the Bank and the Calculator agree mutant by mutant. Killed or hit limit may still differ until 9.3.
+- `--audit` finds faults planted on purpose, and none in the samples. Its sample covers every outcome and reused verdicts, and the report names the mutants
+  in it.
+- Every default C# mutator that the samples or test projects contain has been compared with the same edit made by hand.
+
+### 9.3 One score rule
+
+Timeouts and hit limits count as killed once a second look confirms them. If all tests pass then, the mutant survived. Without a clear answer it is
+unconfirmed, and stays outside the score. Today both are left out of the score.
+
+Done when:
+
+- Five runs of the Bank and the Calculator give the same total and the same score.
+- A loop that is only longer than before, and passes its tests, is reported as survived.
+- Hit limits stored by preview 8 are tested again once, and older reports in the dashboard keep the old rule.
+- Reports, docs, dashboard and website state the same rule, and a migration note says what to check for `--break-at`.
+
+### 9.4 Mutants and settings
+
+Four settings are new: leaving out code marked `[ExcludeFromCodeCoverage]`, comments that switch mutants off for a region, `// Stryker disable`
+comments included, methods whose calls are ignored, and line ranges in `--mutate`.
+
+Done when:
+
+- Code that Stryker.NET leaves out through its comments, `ignore-methods` or `[ExcludeFromCodeCoverage]` is left out here too.
+- The new mutants of items 13 and 14 have hand-edit tests.
+- A test checks that every setting is in the help and the docs, and that what `migrate` writes fits the schema.
+- From here on, nothing adds, removes or renames a mutant or a setting.
+
+### 9.5 Speed and memory
+
+The targets are proposals. One that is missed gets a written cause and does not hold up the release.
+
+| What | Preview 8 | Target |
+| --- | --- | --- |
+| C# Calculator on Windows | 5.1 s | 4.3 s or less |
+| TypeScript Calculator, per mutant | 86 ms; StrykerJS 64 ms | no slower than StrykerJS |
+| TypeScript Calculator, memory | 5.6 GB; StrykerJS 2.1 GB | clearly less, at no cost in time |
+| Bank React module, per mutant | 462 ms; StrykerJS 440 ms | no slower than StrykerJS |
+| Loading `Mutate.Cli` | about 5 min | under 1 min |
+| `Bank.Application`, all tests | 88 s, 6 GB | no slower, no more memory |
+
+### 9.6 Proof and freeze
+
+Done when:
+
+- No known wrong verdict, crash or hang is left.
+- The list of real projects says for each: revision, loads, tests found, finishes, same verdicts twice. One command repeats it.
+- Every published number comes from the final code, with at least three runs for every tool, or the page says why there are fewer. Time per mutant and one
+  comparison with the same number of processes are included.
+- Installing, upgrading and removing are tested on Linux and Windows.
+- The docs give a support level for every language and say what changed in the score since preview 7.
+- The score, the command line, the report format and `mutate.json` are frozen.
 
 ## Preview 10
 
