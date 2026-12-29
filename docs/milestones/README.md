@@ -76,7 +76,7 @@ Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes
 ## Preview 9
 
 Status: planned. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
-found so far. The only new features are `--audit` and four settings that Stryker.NET users need.
+found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
 
 The work has six milestones. Whatever changes a verdict, the score or the mutants comes before the benchmarks, or they would have to run twice. There are
 no dates, because 9.2 and 9.5 depend on causes that are not known yet.
@@ -169,12 +169,50 @@ Done when:
 
 ### 9.4 Mutants and settings
 
-Four settings are new: leaving out code marked `[ExcludeFromCodeCoverage]`, comments that switch mutants off for a region, `// Stryker disable`
-comments included, methods whose calls are ignored, and line ranges in `--mutate`.
+New are an attribute and comments that leave mutants out, a setting for methods whose calls are ignored, and line ranges in `--mutate`. Code marked
+`[ExcludeFromCodeCoverage]` is still mutated: that attribute is about coverage, and mutants get one of their own.
+
+**The attribute** comes with the package `MutateNet.Testing`:
+
+```csharp
+[ExcludeFromMutationCoverage]                                        // every mutant in the class
+[ExcludeFromMutationCoverage("arith.*", "rel.gt-to-ge")]             // only these
+[assembly: ExcludeFromMutationCoverage("string.*", Reason = "...")]  // in the whole project
+```
+
+- It goes on an assembly, class, struct, interface, constructor, method, property or event, in C# and F#, and covers everything inside. On one part of a
+  partial class it covers all parts. It can be repeated, so that each reason has its own mutants.
+- A name is a mutator id or a group such as `arith.*`, as in `--exclude-mutator`.
+- It is found by its name, in any namespace, so a project can declare it itself instead of using the package.
+- The compiler drops it from the built assembly, so with `PrivateAssets="all"` an application ships neither the attribute nor the package.
+
+**The comment at the end of a line** leaves out the mutants that start on that line, all of them or the named ones:
+
+```csharp
+if (amount <= 0m) // mutate-disable-line rel.le-to-lt -- zero is refused by the caller
+```
+
+| Comment | Covers | Status |
+| --- | --- | --- |
+| `// mutate-disable-next-line [names] [-- reason]` | the next line | there today, in C#, Razor, JavaScript and TypeScript; new in F# |
+| `// mutate-disable-line [names] [-- reason]` | its own line | new, in the same languages and F# |
+| `// mutate-disable [names] [-- reason]` to `// mutate-restore [names]` | the lines between, or to the end of the file | new, in the same languages and F# |
+| `// Stryker disable ...` and `// Stryker restore ...` | what they cover in Stryker | new in C#; Stryker's names are translated |
+
+**For all of them:**
+
+- An unknown name stops the run before the first test, with the file, the line and the nearest name. Today a comment with one has no effect and says
+  nothing. In a Stryker comment it is a warning.
+- The mutants stay in the reports as ignored, outside the score, with the attribute or comment that left them out and its reason. Today the reason is not
+  shown.
+- They add up with `--exclude-mutator`: what one leaves out, no other brings back.
+- When an attribute or comment is taken away, its mutants are tested again.
 
 Done when:
 
-- Code that Stryker.NET leaves out through its comments, `ignore-methods` or `[ExcludeFromCodeCoverage]` is left out here too.
+- Every form above has tests in each of its languages, with all mutants, with named ones and with an unknown name.
+- Code that Stryker.NET leaves out through its comments or `ignore-methods` is left out here too, and the migration guide says what to do about
+  `[ExcludeFromCodeCoverage]`.
 - The new mutants of items 13 and 14 have hand-edit tests.
 - A test checks that every setting is in the help and the docs, and that what `migrate` writes fits the schema.
 - From here on, nothing adds, removes or renames a mutant or a setting.
