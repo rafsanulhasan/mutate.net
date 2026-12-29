@@ -183,7 +183,8 @@ one of their own.
 
 - It goes on an assembly, class, struct, interface, constructor, method, property or event, in C# and F#, and covers everything inside. On one part of a
   partial class it covers all parts. It can be repeated, so that each reason has its own mutants.
-- Its constructor takes `params string[]`. The compiler accepts no `List<string>` in an attribute.
+- Its constructor takes `params string[]`, and its property `Mutators` is a `HashSet<string>` of them. A method can take `params HashSet<string>` or
+  `params List<string>`, but the constructor of an attribute cannot: `[X("a", "b")]` then fails with CS1729.
 - It is found by its name, in any namespace, so a project can declare it itself instead of using the package.
 - The compiler drops it from the built assembly, so with `PrivateAssets="all"` an application ships neither the attribute nor the package.
 
@@ -208,19 +209,39 @@ Balance += amount;
 // #END MUTATE_DISABLE_LINES
 ```
 
-| Form | Covers | Where |
+| Form | Covers |
+| --- | --- |
+| `// mutate-disable-next-line` | the mutants that start on the next line |
+| `// mutate-disable-line` | those that start on its own line |
+| `// #START MUTATE_DISABLE_LINES` to `// #END MUTATE_DISABLE_LINES` | those that start on the lines between |
+| `// #START MUTATE_ENABLE_LINES` to `// #END MUTATE_ENABLE_LINES` | the same, but switches mutants on again inside something wider that is off |
+| `#region MUTATE_DISABLE_LINES` or `MUTATE_ENABLE_LINES` to `#endregion` | the same as the two above, in C# and in the C# parts of Razor only |
+| `// Stryker disable ...` and `// Stryker restore ...` | what they cover in Stryker, in C# only; Stryker's names are translated |
+
+Blocks can be nested. A block without its end, or two that cross, stops the run and names the line.
+
+Every source language gets them, each in its own comments. All were tried with the real compilers:
+
+| Language | Comment | Today |
 | --- | --- | --- |
-| `// mutate-disable-next-line` | the mutants that start on the next line | there today in C#, Razor, JavaScript and TypeScript; new in F# |
-| `// mutate-disable-line` | those that start on its own line | the same languages |
-| `// #START MUTATE_DISABLE_LINES` to `// #END MUTATE_DISABLE_LINES` | those that start on the lines between | the same languages; in Razor markup inside `@* *@`, in JSX inside `{/* */}` |
-| `// #START MUTATE_ENABLE_LINES` to `// #END MUTATE_ENABLE_LINES` | switches mutants on again inside something wider that is off | as above |
-| `#region MUTATE_DISABLE_LINES` or `#region MUTATE_ENABLE_LINES` to `#endregion` | the same as the two above | C# only, and the `@code` part of Razor (proposed) |
-| `// Stryker disable ...` and `// Stryker restore ...` | what they cover in Stryker | C#; Stryker's names are translated |
+| C#, JavaScript, TypeScript | `//` or `/* */`; in JSX `{/* */}` | `mutate-disable-next-line` |
+| Blazor (`.razor`) and Razor (`.cshtml`) | `@* *@` in markup and after an inline expression; `//` or `@* *@` in `@code` and `@functions` | `mutate-disable-next-line` |
+| F#, Go, Java | `//` | nothing |
+| Rust | `//` | `#[mutants::skip]` on an item, for all its mutants. It stays |
+| Python | `#` | `# pragma: no mutate` on the line, for all its mutants. It stays |
+| C, C++ | `//` or `/* */` | nothing |
+| PHP | `//` or `#` | nothing |
+| Assembly | `#` in x64 `.s`, `//` in `.S` and on Arm64, `;` in NASM | nothing |
 
-- `#START` without the comment is not possible: the C#, F# and TypeScript compilers stop at it with an error.
-- Blocks can be nested. A block without its end, or two that cross, stops the run and names the line.
+- `#START` without the comment stops the compiler in C#, F#, Rust, Go, Java, C, C++, NASM, JavaScript and TypeScript. In Razor markup it compiles, and so do
+  `#region` and `//`, but then the text shows up on the page.
+- Compiled code (IL, Java bytecode, WebAssembly, LLVM IR and machine code) needs no form of its own. Each of its mutants already has a file and a line in the
+  source, from the debug information, so the comments there count for it too. A generated file is the exception, because the next build writes it again: use
+  `.editorconfig` for it, or the attribute on your part of a partial class.
+- The attribute stays with C# and F#. An annotation for Java and an attribute for PHP can come after 1.0, because blocks do the same. A Python decorator would
+  run in production code and make it depend on a package, so there is none.
 
-**Levels in `.editorconfig`** are set for a mutator, a group or all mutators, and for any path:
+**Levels in `.editorconfig`** are set for a mutator, a group or all mutators. They go by path, so they work in every language:
 
 ```ini
 [*.cs]
@@ -254,6 +275,12 @@ mutate_mutator.arith.mod-to-mul.severity = none
   and the nearest name. Today a comment with one has no effect and says nothing. In a Stryker comment it is a warning.
 - The mutants stay in the reports as ignored, outside the score, with what left them out and its reason. Today the reason is not shown.
 - When one is taken away, its mutants are tested again.
+
+This part comes in three steps, all before the freeze:
+
+1. C#, F#, Razor, Blazor, JavaScript and TypeScript, with the attribute, the levels and the order of which one wins.
+2. Python, Rust, Go, Java, C, C++, PHP and assembly. The rules are the same, so each language adds how its comments are found, and its tests.
+3. Compiled code, which reads what the first two steps found in the source.
 
 Done when:
 
