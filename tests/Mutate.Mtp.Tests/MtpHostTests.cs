@@ -75,6 +75,7 @@ public sealed class MtpHostTests : IDisposable
                 ["MUTATE_ACTIVE_MUTANT"] = null,
                 ["MUTATE_CAPTURE_COVERAGE"] = null,
                 ["DOTNET_TieredPGO"] = "0",
+                ["DOTNET_GCgen0size"] = "0x1000000",
                 ["TUNIT_DISABLE_HTML_REPORTER"] = "true",
                 ["TUNIT_DISABLE_JSON_REPORT"] = "true",
                 ["TUNIT_DISABLE_GITHUB_REPORTER"] = "true",
@@ -92,7 +93,7 @@ public sealed class MtpHostTests : IDisposable
         TestResult result = Assert.Single((await host.RunAsync(["environment"], stopAtFirstFailure: false, s_long, Token)).Tests);
 
         Assert.Equal(
-            $"MUTATE_CONTROL_FILE={host.Page.Path};MUTATE_ACTIVE_MUTANT=;MUTATE_CAPTURE_COVERAGE=;DOTNET_TieredPGO=0;TUNIT_DISABLE_HTML_REPORTER=true;TUNIT_DISABLE_JSON_REPORT=true;"
+            $"MUTATE_CONTROL_FILE={host.Page.Path};MUTATE_ACTIVE_MUTANT=;MUTATE_CAPTURE_COVERAGE=;DOTNET_TieredPGO=0;DOTNET_GCgen0size=0x1000000;TUNIT_DISABLE_HTML_REPORTER=true;TUNIT_DISABLE_JSON_REPORT=true;"
             + "TUNIT_DISABLE_GITHUB_REPORTER=true;TUNIT_DISABLE_JUNIT_REPORTER=true;TUNIT_DISABLE_ARTIFACT_UPLOAD=true",
             result.Message);
     }
