@@ -34,20 +34,18 @@ public sealed class StopSignalsTests
     public async Task What_a_stop_sets_off_does_not_run_in_the_signals_handler()
     {
         using var signals = new StopSignals(new Clock());
-        int handler = Environment.CurrentManagedThreadId;
-        var ranOn = new TaskCompletionSource<int>();
+        var askedFirst = new TaskCompletionSource<bool>();
         using var asked = new ManualResetEventSlim();
         await using CancellationTokenRegistration registration = signals.Token.Register(() =>
         {
-            // Would wait for ever on the handler's thread.
-            asked.Wait(TimeSpan.FromSeconds(30));
-            ranOn.SetResult(Environment.CurrentManagedThreadId);
+            // On the handler's thread this would wait in vain: Request() would not have returned yet.
+            askedFirst.SetResult(asked.Wait(TimeSpan.FromSeconds(30)));
         });
 
         signals.Request();
         asked.Set();
 
-        (await ranOn.Task.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken)).ShouldNotBe(handler);
+        (await askedFirst.Task.WaitAsync(TimeSpan.FromSeconds(60), TestContext.Current.CancellationToken)).ShouldBeTrue();
     }
 
     [Fact]

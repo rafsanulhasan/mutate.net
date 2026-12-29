@@ -190,6 +190,17 @@ The targets are proposals. One that is missed gets a written cause and does not 
 | Loading `Mutate.Cli` | about 5 min | under 1 min |
 | `Bank.Application`, all tests | 88 s, 6 GB | no slower, no more memory |
 
+A starting point for a project with slow tests: `PatternMutator.cs` of `Mutate.CSharp`, tested with 1,141 tests, 4 at once on 4 cores of a cloud machine, one
+run each on Dec 29. The code is that of the runs in [self-mutation](../self-mutation.md), and the slowest tests are left out as there.
+
+| Tool | Time | Killed |
+| --- | --- | --- |
+| mutate.net, 9.1 | 4 min 11 s | 115 of 115 |
+| Mutato 0.9.14 | 8 min 57 s | 68 of 68 |
+| Stryker.NET 5.2.0 | 22 min 16 s | 69 of 69 |
+
+mutate.net spends 1 min 46 s of its time finding out which test reaches which code.
+
 ### 9.6 Proof and freeze
 
 Done when:
