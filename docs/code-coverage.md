@@ -62,7 +62,8 @@ On these two cases, the same code and the same run (C#, debug build, Linux, 30 D
 So the figures can be lower than in Preview 8 for the same tests. The code and the tests did not get worse; the gaps were there and are now shown.
 
 Limits: PCOV does not tell closures in PHP, and with PHPUnit 9 the branches are still those PHPUnit counts. C and C++ compilers leave out a lambda that no code
-uses at all.
+uses at all. All of this costs no time that can be measured, and PHP is faster than in Preview 8
+([numbers](performance.md#the-coverage-fixes-of-preview-9)).
 
 ## What is counted in C# and F#
 

@@ -74,6 +74,7 @@ Also in Preview 9, outside the six milestones:
 | What | What it adds | Status |
 | --- | --- | --- |
 | [Code coverage without hidden gaps](../code-coverage.md#two-gaps-that-other-tools-hide) | A lambda that never ran is shown as not covered, in every language whose tool can tell. An `if` without `else` whose condition was only ever true is shown as half covered. | done, merged ([PR 144](https://github.com/rafsanulhasan/mutate.net/pull/144)) |
+| [Faster code coverage in PHP](../performance.md#the-coverage-fixes-of-preview-9) | The fixes above made measuring PHP with Xdebug slower. It is now about 5 times faster than in Preview 8 on the Bank and 12 times on the Calculator. The other languages did not get slower. | done, merged ([PR 148](https://github.com/rafsanulhasan/mutate.net/pull/148)) |
 
 The items:
 

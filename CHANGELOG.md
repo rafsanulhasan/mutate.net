@@ -25,6 +25,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/incremental.md](docs/incremental.md#when-a-verdict-is-reused).
 - The result cache and the incremental file have a new format (version 4) and are for one operating system. Files from earlier versions are ignored, so the first
   run tests every mutant.
+- PHP with Xdebug measures code coverage five times faster or more: 0.7 s instead of 8.8 s on the Calculator, about 11 s instead of about 60 s on the Bank. See
+  [docs/performance.md](docs/performance.md#the-coverage-fixes-of-preview-9).
 - `--since` compares with the commit where the branch left the ref, not with the ref's tip. What others added to `main` since no longer counts as changed.
 - `--mutate` patterns that match no file stop the run with exit code 2; it was a success before, also with `--break-at`. When only some match nothing,
   the run warns.
@@ -47,6 +49,8 @@ its own notes in [docs/release-notes](docs/release-notes).
     F#, JavaScript, TypeScript, Python, Go, Rust, Java, C++ and PHP (with Xdebug).
   - An `if` without `else` whose condition was only ever true counted as fully covered, in C#, F# and PHP. The other languages had it right.
 - Python functions written on one line were never shown as covered.
+- PHP: a test that PHPUnit runs in a process of its own (`#[RunInSeparateProcess]`) failed, since that process did not load the project's classes.
+- PHP with Xdebug: the branches of methods from traits were missing.
 - Two runs in one output folder crashed or mixed their results. The second one now stops with a message.
 - SIGTERM left the work folder and test processes behind.
 - `--no-test` on a solution or a project with references failed when they were never built. It builds them first.

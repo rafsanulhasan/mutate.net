@@ -145,6 +145,75 @@ public sealed class PhpRunTests : IDisposable
     }
 
     [Fact]
+    public async Task Xdebug_tells_traits_ignored_code_and_tests_in_a_process_of_their_own()
+    {
+        PhpEngine engine = Engine();
+        Assert.SkipUnless(await HasAsync(engine, "xdebug"), "Xdebug is not installed.");
+        string project = await ProjectAsync();
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "src", "Shelf.php"),
+            """
+            <?php
+            namespace Calculator;
+            trait Sized
+            {
+                public function size(int $n): int
+                {
+                    if ($n > 10) {
+                        return 1;
+                    }
+                    return 0;
+                }
+            }
+            final class Shelf
+            {
+                use Sized;
+                public static function apart(int $n): int
+                {
+                    if ($n > 10) {
+                        return 1;
+                    }
+                    return 0;
+                }
+                // @codeCoverageIgnoreStart
+                public static function ignored(int $n): int
+                {
+                    return $n > 10 ? 1 : 0;
+                }
+                // @codeCoverageIgnoreEnd
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "tests", "ShelfTest.php"),
+            """
+            <?php
+            namespace Calculator\Tests;
+            use Calculator\Shelf;
+            final class ShelfTest extends \PHPUnit\Framework\TestCase
+            {
+                public function testSize(): void
+                {
+                    self::assertSame(1, (new Shelf())->size(50));
+                    self::assertSame(1, Shelf::ignored(50));
+                }
+                /** @runInSeparateProcess */
+                #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
+                public function testApart(): void
+                {
+                    self::assertSame(1, Shelf::apart(50));
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        ReportCoverage report = (await MeasureAsync(engine, project, files: MutationFilter.All with { IncludeFiles = ["src/Shelf.php"] })).ToReport();
+
+        // Each `if` went one way, one of them in the process of its own.
+        report.Text().ShouldBe("lines 66.7% (4/6) · branches 50.0% (2/4) · methods 100.0% (2/2)");
+    }
+
+    [Fact]
     public async Task Xdebug_tells_an_if_that_was_only_true_and_a_closure_that_never_ran()
     {
         PhpEngine engine = Engine();
