@@ -142,7 +142,7 @@ preview9): 81.1% of 3,473 mutants against 75.8% of 2,550. The verdicts are not w
 - **The same mutant gets the same verdict in 2,417 of 2,430 cases** (eight of them reach a hit limit in mutate.net and count as killed). The other 13 survive in
   Stryker.NET and are killed here. All 13 empty a text in a `static` field, such as `"TER11"` in the list of product codes. For two of them the change was
   made by hand, and the integration tests failed both times.
-- **mutate.net makes 872 mutants that Stryker.NET does not**, and tests find most of them: 534 replace the condition of an `if`, 138 remove a whole block and
+- **mutate.net makes 872 mutants that Stryker.NET does not**, and tests find most of them: 534 replace or negate a condition, 138 remove a whole block and
   return a default value, 93 turn `>` into `<=` or `<` into `>=`. They raise the score.
 - **Stryker.NET makes 105 mutants that mutate.net leaves out by default**, `<` to `>` and the like. They are in the `strong` profile.
 
