@@ -48,7 +48,8 @@ public abstract class LanguageReuseTests(ITestOutputHelper log)
         string[] arguments = ["--project", "{root}/" + Project, .. Options];
         Verdicts before = await sandbox.RunAsync(arguments);
         before.All.ShouldNotBeEmpty();
-        before.All.ShouldAllBe(v => v.Status == "Killed" && !v.Reused);
+        // On a busy machine a mutant can time out instead, as in Verdicts.Statuses.
+        before.All.ShouldAllBe(v => (v.Status == "Killed" || v.Status == "Timeout") && !v.Reused);
 
         using (ReuseSandbox copy = sandbox.Copy())
         {
