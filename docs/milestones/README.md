@@ -83,7 +83,7 @@ no dates, because 9.2 and 9.5 depend on causes that are not known yet.
 
 | Milestone | What it covers | Items | Status |
 | --- | --- | --- | --- |
-| [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | planned |
+| [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac |
 | [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | planned, after 9.1 |
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | | planned, after 9.2 |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14 | planned, after 9.3 |
@@ -125,6 +125,14 @@ the others here:
 - `--no-test` on several projects fails when the solution was never built.
 
 The same cases are tried in the other languages, and a few real projects run at fixed revisions, to find crashes early.
+
+What came of it:
+
+- Everything in the list above but the first and the change between runs is fixed. See [a run that is stopped](../budgets.md#a-run-that-is-stopped),
+  [little memory](../performance.md#little-memory) and [`--since`](../incremental.md#relation-to-the-result-cache).
+- Stopping, killing, two runs at once and patterns that match nothing behave the same on the Calculator in C#, F#, TypeScript, Rust, Go, Python, Java, C, C++
+  and PHP. This found one more gap: after `kill -9`, a test that a mutant made loop went on for ever. On Linux it now ends by itself.
+REALPROJECTS
 
 Done when:
 

@@ -54,13 +54,13 @@ version.
 | Code | Meaning |
 | --- | --- |
 | 0 | Success. |
-| 1 | The run failed: the project did not load or build, the tests fail without any mutant, a project of a solution failed. |
-| 2 | Bad arguments or config. |
+| 1 | The run failed: the project did not load or build, the tests fail without any mutant, a project of a solution failed, or another run is using the output folder. |
+| 2 | Bad arguments or config. That includes `--mutate` patterns that match no file and names of mutators that do not exist. |
 | 3 | The mutation score is below `--break-at` (`thresholds.break`). |
-| 4 | The run is incomplete: cancelled (Ctrl+C), or stopped before testing every mutant it set out to test. The score is partial and is not judged against the thresholds. |
+| 4 | The run is incomplete: stopped (Ctrl+C or SIGTERM), out of budget, or out of memory before it had tested every mutant it set out to test. The score is partial and is not judged against the thresholds. |
 | 5 | `--fail-on-survivors` (`"failOnSurvivors": true`) is set and at least one mutant survived. |
 
-When several apply, the first in this order wins: 1, 4, 3, 5. Code 2 is decided before the run starts.
+When several apply, the first in this order wins: 1, 4, 3, 5. Code 2 is decided before any mutant is tested.
 
 Code that stops a run early marks it incomplete through `RunCompletion.MarkIncomplete(reason)`
 (`SchedulerOptions.Completion`); the reason is printed and listed in `incompleteReasons`.

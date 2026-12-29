@@ -369,7 +369,8 @@ impl Walker<'_> {
 
     fn arms(&mut self, e: &syn::ExprMatch) {
         let wildcard = |arm: &syn::Arm| arm.guard.is_none() && matches!(arm.pat, syn::Pat::Wild(_));
-        let has_wildcard = e.arms.iter().any(wildcard);
+        // One behind #[cfg] may not be there, and then the other arms have to cover everything.
+        let has_wildcard = e.arms.iter().any(|arm| wildcard(arm) && !arm.attrs.iter().any(|a| a.path().is_ident("cfg")));
         for arm in &e.arms {
             let (arm_start, arm_end) = self.range(arm.span());
             if has_wildcard && !wildcard(arm) && (self.enabled)(mutators::ARM_REMOVAL) {
@@ -755,6 +756,8 @@ mod tests {
         let ids = |source: &str| found(source).into_iter().filter(|(id, _)| id.starts_with("match.arm")).count();
         assert_eq!(ids("fn f(x: u8) { match x { 1 => a(), 2 if b() => a(), _ => c() } }"), 2);
         assert_eq!(ids("fn f(x: bool) { match x { true => a(), false => c() } }"), 0);
+        assert_eq!(ids("fn f(x: u8) { match x { 0 => a(), 1..=255 => c(), #[cfg(old)] _ => d() } }"), 0);
+        assert_eq!(ids("fn f(x: u8) { match x { 0 => a(), #[allow(x)] _ => d() } }"), 1);
     }
 
     #[test]

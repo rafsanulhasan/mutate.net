@@ -146,6 +146,10 @@ with one format and one set of rules. Every run (unless `--no-result-cache`) rea
 and are `Ignored` otherwise. With the incremental file, most mutants have a verdict, so `--since` mainly limits
 the first run on a new branch.
 
+`--since` compares with the commit where the current branch left the ref, as a pull request does. What others added to `main` since is not
+a change of your branch. A shallow clone has no such commit: the run then says so and compares with the ref as it is. In GitHub Actions,
+`fetch-depth: 0` on `actions/checkout` fetches the history.
+
 ## In CI
 
 ### Keep the file in the Actions cache

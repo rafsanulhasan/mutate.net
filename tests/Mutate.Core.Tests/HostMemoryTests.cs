@@ -300,6 +300,14 @@ public sealed class HostMemoryTests
     }
 
     [Theory]
+    [InlineData(0, false)]
+    [InlineData(3999, true)]
+    [InlineData(4000, false)]
+    public void Little_memory_is_less_than_what_a_build_and_the_tests_need_together(long total, bool little) => Assert.Multiple(
+        () => HostMemory.IsLittle(new MemoryUse(0, total * Megabyte)).ShouldBe(little),
+        () => HostMemory.IsLittle().ShouldBe(HostMemory.IsLittle(MachineLoad.Memory())));
+
+    [Theory]
     [InlineData(0, null)]
     [InlineData(899, "note: only 899 MB of memory here. mutate.net needs about 1 GB for a small project, and more for a large one; the system may end it without a message.")]
     [InlineData(900, null)]

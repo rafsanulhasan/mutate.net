@@ -319,8 +319,8 @@ public static class CliApp
                                         without it they run in a fresh process, with every test, or for a
                                         C# or F# static field or property the tests that read it.
               --no-test                 Only build the mutated assembly and the report; run no tests.
-              --since <git-ref>         Only test mutants in files (or covered by tests) changed since the ref;
-                                        others keep earlier results or are ignored.
+              --since <git-ref>         Only test mutants in files (or covered by tests) changed since the branch
+                                        left the ref; others keep earlier results or are ignored.
               --no-result-cache         Run every mutant, ignoring results saved by earlier runs, and save none.
               --incremental             Reuse verdicts from the portable incremental file and update it, so another
                                         machine or a fresh clone (CI) reuses them: commit it or keep it in a CI cache.

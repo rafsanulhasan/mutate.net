@@ -94,6 +94,11 @@ public sealed class HostMemory
     /// <inheritdoc cref="MachineLoad.EndFirst(int)"/>
     public static void EndFirst(int processId) => MachineLoad.EndFirst(processId);
 
+    /// <summary>True when there is so little memory that what a build leaves running for the next one is in the way of the tests.</summary>
+    public static bool IsLittle() => IsLittle(MachineLoad.Memory());
+
+    internal static bool IsLittle(MemoryUse memory) => memory.Total is > 0 and < 4000 * Megabyte;
+
     /// <summary>What to tell at the start of a run on a machine with very little memory; null when there is enough.</summary>
     public static string? Warning() => Warning(MachineLoad.Memory());
 

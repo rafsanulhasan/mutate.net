@@ -129,12 +129,13 @@ The tests that were added after the runs ran on Linux only.
 | Tests for one system | Ran on Linux | Ran on Windows |
 | --- | --- | --- |
 | How busy the machine is, read from the real system (`MachineLoadTests`, one test each for Linux, Windows and macOS) | the Linux one | the Windows one |
+| A limit on the CPU time of a test process (`CpuLimitTests`) | yes | skipped, Windows has none |
 | A full disk, with `/dev/full` (`DiskSpaceTests`) | yes | skipped |
 | Files without an execute bit (`ProcessTests`, 2 tests) | yes | skipped |
 | What a process holds open, from `/proc` (`RuntimeSwitchTests`) | yes | skipped |
 | The dashboard as a systemd service (`DashboardProgramTests`) | yes | skipped |
 | The dashboard's program behind a symbolic link (`ServiceCommandTests`) | yes | skipped, the user had no right to make one |
-| Ctrl+C stops a run (`ToolProcessTests`) | yes | skipped, it would reach the tests too |
+| Ctrl+C, SIGTERM and a closed terminal stop a run (`ToolProcessTests`) | yes | skipped, it would reach the tests too |
 | Folders the user may not open (`StrykerImportTests`) | yes, in a run of its own as an ordinary user; skipped for root | skipped |
 | Hard links by the system's own call, file names with or without case, programs that end in `.exe`: one test for all, which expects what the system does | the Linux side | the Windows side |
 
