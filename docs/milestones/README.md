@@ -3,7 +3,7 @@
 What each milestone of mutate.net covers and where it stands. Milestones 1 to 9 built the core and the first languages.
 Since then each preview release is a milestone; [the release plan](../release-plan.md) has previews 5 to 7 feature by feature.
 
-Status: **done**, **in progress**, **planned**, **to be decided** or **proposed** (suggested, not approved yet).
+Status: **done**, **in progress**, **not started** (planned for the release that is being made), **planned**, **to be decided** or **proposed** (suggested, not approved yet).
 
 | Milestone | What it covers | Status |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 and 9.2 done, 9.3 to 9.6 not started |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
 
@@ -43,39 +43,41 @@ Status: done. Released on 2026-12-24 as `1.0.0-preview7`. See [the release notes
 
 Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes](../release-notes/1.0.0-preview8.md). The new languages and everything below source level are experimental.
 
-| Item | What it adds | Status |
-| --- | --- | --- |
-| [Java](../java.md), [C, C++](../c-and-cpp.md) and [PHP](../php.md) | Four more languages on the same core and the same command. Experimental. | done |
-| [Assembly](../assembly.md) | Hand-written GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental; tried on Linux only. | done |
-| [Playwright.NET mutators](../playwright.md) (C#) | Mutants for browser tests written with Playwright.NET, tried on the Calculator and Bank samples. | done |
-| [Razor Pages and MVC views](../razor-pages.md) (C#) | `.cshtml` files are mutated, C# and markup, and so are the answers of page handlers. Tried on a new module of the Bank sample. | done |
-| [Redux, Fluxor and other stores](../stores.md) | Mutants for reducers, effects, dispatching, middleware and selectors in C#, F#, JavaScript and TypeScript, Rust and Go, tried on new store modules of the Calculator sample. | done |
-| [Rx.NET, RxJS, ReactiveUI and other reactive libraries](../reactive.md) | Mutants for streams in C#, F#, JavaScript and TypeScript, Python, Java, PHP, Go and Rust, and for the view models of ReactiveUI. The JavaScript ones were run on 18 runtimes with 15 different engines. | done; RxPHP only tried on source text |
-| [MAUI, browser WebAssembly and target frameworks](../platforms.md) (C#, F#) | The framework that the tests load is found and mutated, or several in one report. MAUI apps through tests on the computer; tests inside WebAssembly under Node.js. | done; tests on Android, iOS and Mac devices are not possible yet |
-| [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address: GitHub, GitLab, Bitbucket or self-hosted. The dashboard can also run the mutation tests itself, which stays off until an admin switches it on. | done |
-| [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | mutate.net sends results to the dashboard while a run is going, and developers watch it live. Switched on by a command-line option or a setting in the config file. | done |
-| Dashboard on Blazor | The dashboard's pages move to Blazor's auto render mode. | done |
-| [Mutation at WASM level](../wasm.md) | Mutants placed in compiled WebAssembly (Rust, C and C++), which runs its tests in a built-in runtime. | done |
-| [Java bytecode mutation](../java.md#mutating-the-compiled-classes) | Opt-in mutants in compiled classes, for generated code such as Lombok's, and for Kotlin, Scala and Groovy. | done |
-| [LLVM IR mutation](../llvm.md) | Opt-in mutants for clang and Rust builds, which also reach C++ templates and headers. | done |
-| [Machine code mutation](../native.md) | Opt-in mutants in native programs, for x64 and Arm64 on Linux, Windows and macOS. | done: Linux and macOS on x64 and Arm64, Windows on x64; not tested on a Mac |
-| .NET runs faster than Mutato | Cheaper test requests, tests compiled ahead of time and more test processes ([what changed](../performance.md#what-mutato-shows)). Faster than Mutato on [five of six runs](../benchmarks.md#next-to-mutato), where preview7 was on one. | done; Mutato still leads on fast unit tests and on mutate.net's own code |
-| [The tests that matter first](../performance.md#the-tests-that-matter-first) (C#, F#) | Runs start with the tests that are likely to kill a mutant, also for mutants that need a fresh process. | done |
-| [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | Reports and live runs hold source code. With a read key set, every page, the API and live runs need a key or a sign-in. | done |
-| [Several projects and test projects in one run](../several-projects.md) | Repeatable `--project` and `--test-project` with globs, `"projects"` in the settings, F# in solution runs, and projects of different languages in one report. | done |
-| [Code coverage in the reports](../code-coverage.md) (all languages) | Line, branch and method coverage next to the mutation score, counted as each language's usual tool does. | done |
-| Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
-| [How to kill `ConfigureAwait` mutants](../configure-await.md) | xUnit tests that fail when the call is changed, by hand or by mutate.net. The mutants stay in the score, and only a test that checks the caller's context kills them. | done |
-| [Mutants of parallel tasks](../parallel-tasks.md) (C#, F#) | `Task.WhenAll` ↔ `Task.WhenAny`, and `Parallel.ForEach` and `Parallel.ForEachAsync` with the first item only, one at a time or with lost exceptions. | done |
-| [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small NuGet package for test projects, with the `CountingContext` those tests need. | done, on [NuGet](https://www.nuget.org/packages/MutateNet.Testing) |
-| [Settings files](../configuration.md) | Settings for each language, in one `mutate.json` or a file for each, in JSON or in TOON for AI agents. | done |
-| [`.runsettings`](../runsettings.md) | C# and F# test projects that depend on the file run as they do in `dotnet test`. Moved here from Preview 9. | done |
-| A place for feedback | Issue forms and [GitHub Discussions](https://github.com/rafsanulhasan/mutate.net/discussions), with a [call for testers](../../README.md#help-test-it) on macOS, on ARM64 and with real projects. | done |
-| Comparison with Mutato | A benchmark against [Mutato](https://mutato.dev/), and its place in [the comparison](../comparison.md#next-to-mutato-a-new-c-and-f-tool). | done |
+| # | Item | What it adds | Status |
+| ---: | --- | --- | --- |
+| 1 | [Java](../java.md), [C, C++](../c-and-cpp.md) and [PHP](../php.md) | Four more languages, with the same command. Experimental. | done |
+| 2 | [Assembly](../assembly.md) | GNU assembler (x64, Arm64) and NASM (x64) files in CMake projects. Experimental. | done; tried on Linux only |
+| 3 | [Playwright.NET mutators](../playwright.md) | Mutants for browser tests written in C#. | done |
+| 4 | [Razor Pages and MVC views](../razor-pages.md) | `.cshtml` files are mutated, C# and markup, and so are the answers of page handlers. | done |
+| 5 | [Redux, Fluxor and other stores](../stores.md) | Mutants for reducers, effects, middleware and selectors in C#, F#, JavaScript, TypeScript, Rust and Go. | done |
+| 6 | [Rx.NET, RxJS, ReactiveUI and other reactive libraries](../reactive.md) | Mutants for streams in nine languages, and for the view models of ReactiveUI. | done; RxPHP only tried on source text |
+| 7 | [MAUI, browser WebAssembly and target frameworks](../platforms.md) | The framework that the tests load is found and mutated, or several in one report. | done; no tests on Android, iOS and Mac devices yet |
+| 8 | [Projects in the dashboard](../dashboard.md#add-projects) | Add a project from a folder or any git address. The dashboard can also run the tests, once an admin allows it. | done |
+| 9 | [Live runs in the dashboard](../dashboard.md#watch-a-run-live) | Developers watch a run while it is going. | done |
+| 10 | Dashboard on Blazor | The pages use Blazor's auto render mode. | done |
+| 11 | [Mutation at WASM level](../wasm.md) | Mutants in compiled WebAssembly from Rust, C and C++. | done |
+| 12 | [Java bytecode mutation](../java.md#mutating-the-compiled-classes) | Mutants in compiled classes, for generated code and for Kotlin, Scala and Groovy. | done |
+| 13 | [LLVM IR mutation](../llvm.md) | Mutants for clang and Rust builds, C++ templates and headers included. | done |
+| 14 | [Machine code mutation](../native.md) | Mutants in native programs for x64 and Arm64. | done; Windows on x64 only, not tested on a Mac |
+| 15 | [Faster .NET runs](../performance.md#what-mutato-shows) | Faster than Mutato on [five of six runs](../benchmarks.md#next-to-mutato), where preview 7 was on one. | done; Mutato still leads on fast unit tests and on mutate.net's own code |
+| 16 | [The tests that matter first](../performance.md#the-tests-that-matter-first) | C# and F# runs start with the tests that are likely to kill a mutant. | done |
+| 17 | [Sign-in to read the dashboard](../dashboard.md#ask-for-a-sign-in) | With a read key set, every page, the API and live runs need a key or a sign-in. | done |
+| 18 | [Several projects and test projects in one run](../several-projects.md) | Also projects of different languages, in one report. | done |
+| 19 | [Code coverage in the reports](../code-coverage.md) | Line, branch and method coverage next to the mutation score, in all languages. | done |
+| 20 | Hand-edit tests for the new languages | Proof that a switched-on mutant behaves exactly like the same edit made by hand. | done |
+| 21 | [How to kill `ConfigureAwait` mutants](../configure-await.md) | Tests that fail when the call is changed. The mutants stay in the score. | done |
+| 22 | [Mutants of parallel tasks](../parallel-tasks.md) | `Task.WhenAll`, `Task.WhenAny`, `Parallel.ForEach` and `Parallel.ForEachAsync`, in C# and F#. | done |
+| 23 | [`MutateNet.Testing`](../configure-await.md#countingcontext) | A small package for test projects, with the `CountingContext` those tests need. | done, on [NuGet](https://www.nuget.org/packages/MutateNet.Testing) |
+| 24 | [Settings files](../configuration.md) | Settings for each language, in one file or several, in JSON or TOON. | done |
+| 25 | [`.runsettings`](../runsettings.md) | C# and F# test projects that depend on the file run as they do in `dotnet test`. | done |
+| 26 | A place for feedback | Issue forms, [GitHub Discussions](https://github.com/rafsanulhasan/mutate.net/discussions) and a [call for testers](../../README.md#help-test-it). | done |
+| 27 | [Comparison with Mutato](../comparison.md#next-to-mutato-a-new-c-and-f-tool) | A benchmark against [Mutato](https://mutato.dev/), and its place in the comparison. | done |
 
 ## Preview 9
 
-Status: in progress. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
+Status: in progress. 9.1 and 9.2 are done, 9.3 to 9.6 are not started.
+
+Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
 
 The work has six milestones. Whatever changes a verdict, the score or the mutants comes before the benchmarks, or they would have to run twice. There are
@@ -83,12 +85,12 @@ no dates, because 9.5 depends on causes that are not known yet.
 
 | Milestone | What it covers | Items | Status |
 | --- | --- | --- | --- |
-| [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac |
-| [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done |
-| [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | | planned, after 9.2 |
-| [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14 | planned, after 9.3 |
-| [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | planned, after 9.2, beside 9.3 and 9.4 |
-| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | planned, last |
+| [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac ([PR 140](https://github.com/rafsanulhasan/mutate.net/pull/140), [141](https://github.com/rafsanulhasan/mutate.net/pull/141)) |
+| [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done ([PR 145](https://github.com/rafsanulhasan/mutate.net/pull/145)) |
+| [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | not started; next |
+| [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | not started; after 9.3 |
+| [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | not started; can go beside 9.3 and 9.4 |
+| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | not started; last |
 
 Also in Preview 9, outside the six milestones:
 
@@ -98,22 +100,24 @@ Also in Preview 9, outside the six milestones:
 
 The items:
 
-| # | Item | What it adds |
-| ---: | --- | --- |
-| 1 | Same verdicts after the .NET speed work | Proof that the faster runs of preview 8 judge every mutant as before. |
-| 2 | Bank score against Stryker.NET | An explanation, mutant by mutant, of why the two tools score the Bank sample differently. |
-| 3 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([when a verdict is reused](../incremental.md#when-a-verdict-is-reused)). Rust verdicts are reused too. |
-| 4 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. |
-| 5 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. |
-| 6 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. |
-| 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. |
-| 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. |
-| 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. |
-| 10 | Check for stability gaps | A search for what can still go wrong: crashes, hangs, runs that end without a report, processes and files left behind, and verdicts that change between runs. What it finds is fixed in preview 9 and listed here. |
-| 11 | Small C# projects on Windows | Since [the new test order](../performance.md#the-tests-that-matter-first) the C# Calculator takes 5.1 s there instead of 4.3 s. The cause is not known yet. |
-| 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. |
-| 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. |
-| 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. |
+| # | Item | What it adds | Milestone | Status |
+| ---: | --- | --- | --- | --- |
+| 1 | Same verdicts after the .NET speed work | Proof that the faster runs of preview 8 judge every mutant as before. | 9.2 | done |
+| 2 | Bank score against Stryker.NET | An explanation, mutant by mutant, of why the two tools score the Bank sample differently. | 9.2 | done |
+| 3 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([when a verdict is reused](../incremental.md#when-a-verdict-is-reused)). Rust verdicts are reused too. | 9.2 | done |
+| 4 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. | 9.1, 9.6 | not started |
+| 5 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. | 9.2 | done |
+| 6 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. | 9.2 | done |
+| 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. | 9.5 | not started |
+| 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. | 9.6 | not started |
+| 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. | 9.6 | not started |
+| 10 | Check for stability gaps | A search for what can still go wrong: crashes, hangs, runs that end without a report, processes and files left behind, and verdicts that change between runs. What it finds is fixed in preview 9 and listed here. | 9.1 | done, except on a Mac |
+| 11 | Small C# projects on Windows | Since [the new test order](../performance.md#the-tests-that-matter-first) the C# Calculator takes 5.1 s there instead of 4.3 s. The cause is not known yet. | 9.5 | not started |
+| 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. | 9.6 | not started |
+| 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. | 9.4 | not started |
+| 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. | 9.4 | not started |
+| 15 | [One score rule](#93-one-score-rule) | Timeouts and hit limits count as killed once a second look confirms them. | 9.3 | not started |
+| 16 | [Ways to leave mutants out](#94-mutants-and-settings) | An attribute, comments, blocks and `.editorconfig` levels, ignored methods, and line ranges in `--mutate`. | 9.4 | not started |
 
 ### 9.1 Runs that end well
 
