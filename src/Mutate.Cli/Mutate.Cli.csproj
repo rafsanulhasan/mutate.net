@@ -19,6 +19,9 @@
     <ProjectReference Include="..\Mutate.FSharp\Mutate.FSharp.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="mutators.txt" LogicalName="mutators.txt" />
+  </ItemGroup>
+  <ItemGroup>
     <PackageReference Include="Anthropic" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
   </ItemGroup>

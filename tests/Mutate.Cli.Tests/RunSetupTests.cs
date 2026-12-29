@@ -94,6 +94,7 @@ public sealed class RunSetupTests : IDisposable
     public async Task A_stryker_config_is_converted_on_the_fly()
     {
         string project = _cli.Write("src/Shop/Shop.csproj", "<Project />");
+        _cli.Write("src/Shop/A.cs");
         _cli.Write("stryker-config.json", """{ "stryker-config": { "project": "Shop.csproj", "verbosity": "info", "mutate": ["A.cs"] } }""");
 
         (int exit, string output, _) = await _cli.RunAsync("--no-test");

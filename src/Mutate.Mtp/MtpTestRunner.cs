@@ -98,6 +98,9 @@ public sealed class MtpTestRunnerOptions
     /// <summary>Compiles the sandbox's assemblies ahead of time, so that test processes start faster; null leaves them as they are.</summary>
     public Precompiler? Precompiler { get; init; }
 
+    /// <summary>The memory that the hosts of every runner of the run share; null when this is the only one.</summary>
+    public HostMemory? Memory { get; init; }
+
     /// <summary>Records the sandbox copy, host start-ups and stops, discovery and coverage requests; null records nothing.</summary>
     public RunTimings? Timings { get; init; }
 }
@@ -116,6 +119,7 @@ public sealed class MtpTestRunner : ITestRunner
     private readonly MtpTestRunnerOptions _options;
     private readonly ITestPlatforms _platforms;
     private readonly TimeProvider _time;
+    private readonly HostMemory.Pool _memory;
     // Null: a host ended without a successor, and whoever waits for one may start it.
     private readonly Channel<TestHost?> _idle = Channel.CreateUnbounded<TestHost?>();
     private readonly List<TestHost> _all = [];
@@ -150,6 +154,7 @@ public sealed class MtpTestRunner : ITestRunner
         _options = options;
         _platforms = platforms;
         _time = time;
+        _memory = (options.Memory ?? new HostMemory()).Join(EndIdleAsync);
     }
 
     /// <summary>The tests found by the coverage pass, by id.</summary>
@@ -172,6 +177,9 @@ public sealed class MtpTestRunner : ITestRunner
     /// request per kill would cost as much as the kill itself.
     /// </summary>
     internal const int KillsPerCheck = 25;
+
+    /// <summary>How often a mutant, or a batch of the coverage pass, may lose its host to a lack of memory before the run gives up.</summary>
+    internal const int MaxLost = 4;
 
     /// <summary>How the sandbox was filled, once the first host has started.</summary>
     public SandboxStats? Sandbox { get; private set; }
@@ -261,7 +269,25 @@ public sealed class MtpTestRunner : ITestRunner
                 {
                     for (int index = lane; index < batches.Length; index += lanes)
                     {
-                        results[index] = await RunCoverageBatchAsync(laneHost, batches[index], token);
+                        for (int lost = 0; ; lost++)
+                        {
+                            try
+                            {
+                                results[index] = await RunCoverageBatchAsync(laneHost, batches[index], token);
+                                break;
+                            }
+                            catch (HostKilledException)
+                            {
+                                if (lost == MaxLost)
+                                {
+                                    throw _memory.NotEnough();
+                                }
+
+                                await ReturnAsync(laneHost, keep: false);
+                                laneHost = await RentAsync(token);
+                            }
+                        }
+
                         if (results[index].HostLost)
                         {
                             await ReturnAsync(laneHost, keep: false);
@@ -414,13 +440,13 @@ public sealed class MtpTestRunner : ITestRunner
         TimeSpan timeout = BatchTimeout(_options.CoverageTimeout, batch.Length);
         Interlocked.Increment(ref _coverageRequests);
         string[] ids = [.. batch.Select(t => t.Id)];
-        HostRunResult run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken);
+        HostRunResult run = await RunBatchAsync(host, ids, timeout, cancellationToken);
         if (_classes is { } classes && run.Tests.Count < ids.Length && classes.ClassesOf(ids) != "")
         {
             // A test that is not found in the class it named: from now on it is looked for everywhere.
             classes.Forget(ids.Except(run.Tests.Select(t => t.Id)));
             host.Page.StartCoverage();
-            run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken);
+            run = await RunBatchAsync(host, ids, timeout, cancellationToken);
         }
 
         _options.Timings?.Add("coverage request", run.Elapsed);
@@ -452,7 +478,7 @@ public sealed class MtpTestRunner : ITestRunner
         HostRunResult again;
         try
         {
-            again = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken);
+            again = await RunBatchAsync(host, ids, timeout, cancellationToken);
         }
         catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
         {
@@ -482,6 +508,22 @@ public sealed class MtpTestRunner : ITestRunner
 
         return new CoverageBatch(tests, overhead, [.. processState, .. reachedLater]);
     }
+
+    /// <summary>Runs tests of the coverage pass; a <see cref="HostKilledException"/> tells a host that the system ended from one that crashed.</summary>
+    private async Task<HostRunResult> RunBatchAsync(TestHost host, string[] ids, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken);
+        }
+        catch (HostFailedException) when (_memory.LostOne())
+        {
+            throw new HostKilledException();
+        }
+    }
+
+    /// <summary>The system ended a host because memory ran out: that says nothing about the tests.</summary>
+    private sealed class HostKilledException : Exception;
 
     /// <summary>Runs the given tests with one mutant active in a warm host and stops at the first failure.</summary>
     public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, CancellationToken cancellationToken) =>
@@ -537,6 +579,7 @@ public sealed class MtpTestRunner : ITestRunner
     /// </summary>
     private async Task<bool> CheckHostAsync(TestHost host, CancellationToken cancellationToken)
     {
+        // Only the holder of the host changes the list, but UncheckedVerdicts reads it at any time.
         string[] killers = [.. host.Unchecked.Select(u => u.KillingTestId).OfType<string>().Distinct(StringComparer.Ordinal)];
         bool sound = killers.Length == 0 || await PassWithoutMutantAsync(host, killers, cancellationToken);
         if (!sound)
@@ -547,7 +590,11 @@ public sealed class MtpTestRunner : ITestRunner
             }
         }
 
-        host.Unchecked.Clear();
+        lock (host.Unchecked)
+        {
+            host.Unchecked.Clear();
+        }
+
         return sound;
     }
 
@@ -569,8 +616,57 @@ public sealed class MtpTestRunner : ITestRunner
         return [.. _doubtful.Keys.Order()];
     }
 
-    /// <summary>One try at a mutant, all stages in the same host; null when it was killed in a warm host that fails the same test without it.</summary>
+    /// <inheritdoc />
+    public IReadOnlyCollection<int> UncheckedVerdicts
+    {
+        get
+        {
+            // The hosts first: a verdict that moves on from one is then found among the doubtful.
+            var ids = new HashSet<int>();
+            lock (_lock)
+            {
+                foreach (TestHost host in _all)
+                {
+                    lock (host.Unchecked)
+                    {
+                        ids.UnionWith(host.Unchecked.Select(u => u.MutantId));
+                    }
+                }
+            }
+
+            ids.UnionWith(_doubtful.Keys);
+            return ids;
+        }
+    }
+
+    private static void Judged(TestHost host, int mutantId, string? killingTestId)
+    {
+        lock (host.Unchecked)
+        {
+            host.Unchecked.Add((mutantId, killingTestId));
+        }
+    }
+
+    /// <summary>
+    /// <see cref="TryRunMutantOnceAsync"/>, again when the system ended the host because memory ran out: that says nothing about the
+    /// mutant. Fewer hosts run by then.
+    /// </summary>
     private async Task<StagedRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    {
+        for (int lost = 0; lost < MaxLost; lost++)
+        {
+            StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost, hitLimit, cancellationToken);
+            if (result?.Result.Status != MutantStatus.RuntimeError || !_memory.LostOne())
+            {
+                return result;
+            }
+        }
+
+        throw _memory.NotEnough();
+    }
+
+    /// <summary>One try at a mutant, all stages in the same host; null when it was killed in a warm host that fails the same test without it.</summary>
+    private async Task<StagedRunResult?> TryRunMutantOnceAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, CancellationToken cancellationToken)
     {
         int ran = 0;
         TimeSpan elapsed = TimeSpan.Zero;
@@ -585,6 +681,19 @@ public sealed class MtpTestRunner : ITestRunner
         {
             if (freshHost)
             {
+                if (pooled is not null && _memory.ShouldEndIdle() && await CheckHostAsync(pooled, cancellationToken))
+                {
+                    // Two processes for one mutant are one too many. The slot stays taken until the fresh one is done.
+                    lock (_lock)
+                    {
+                        _starting++;
+                    }
+
+                    TestHost idle = pooled;
+                    pooled = null;
+                    await ReturnAsync(idle, keep: false);
+                }
+
                 try
                 {
                     host = started = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken);
@@ -635,7 +744,7 @@ public sealed class MtpTestRunner : ITestRunner
                     }
                     else
                     {
-                        host.Unchecked.Add((mutantId, failure.Id));
+                        Judged(host, mutantId, failure.Id);
                         keep = host.Unchecked.Count(u => u.KillingTestId is not null) < KillsPerCheck || await CheckHostAsync(host, cancellationToken);
                     }
                 }
@@ -645,7 +754,7 @@ public sealed class MtpTestRunner : ITestRunner
 
             if (!freshHost && run.Tests.Count > 0)
             {
-                host.Unchecked.Add((mutantId, null));
+                Judged(host, mutantId, null);
             }
 
             return Verdict(run.Tests.Count == 0 ? MutantStatus.RuntimeError : MutantStatus.Survived);
@@ -655,8 +764,18 @@ public sealed class MtpTestRunner : ITestRunner
             keep = freshHost;
             elapsed += timeout;
             // Its faster tests passed in this host before; that is no verdict to doubt when the host goes.
-            host.Unchecked.RemoveAll(u => u.MutantId == mutantId);
+            lock (host.Unchecked)
+            {
+                host.Unchecked.RemoveAll(u => u.MutantId == mutantId);
+            }
+
             return Verdict(MutantStatus.Timeout);
+        }
+        catch (OperationCanceledException)
+        {
+            // Its tests may still be running, with the mutant active.
+            keep = freshHost;
+            throw;
         }
         catch (HostFailedException)
         {
@@ -672,7 +791,9 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 using (_options.Timings?.Measure("host stop"))
                 {
+                    int processId = started.ProcessId; // not known once it has ended
                     await started.DisposeAsync();
+                    _memory.Ended(processId);
                 }
             }
 
@@ -700,15 +821,13 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>Starts hosts until <see cref="MtpTestRunnerOptions.Concurrency"/> are running, so the first mutants don't wait for start-up.</summary>
     public async Task WarmUpAsync(CancellationToken cancellationToken)
     {
-        int missing;
-        lock (_lock)
+        var starts = new List<Task<TestHost>>();
+        while (await TryReserveAsync(_options.Concurrency, cancellationToken))
         {
-            missing = Math.Max(0, _options.Concurrency - _all.Count - _starting);
-            _starting += missing;
+            starts.Add(StartHostAsync(reserved: true, cancellationToken));
         }
 
-        TestHost[] started = await Task.WhenAll(Enumerable.Range(0, missing).Select(_ => StartHostAsync(reserved: true, cancellationToken))).ConfigureAwait(false);
-        foreach (TestHost host in started)
+        foreach (TestHost host in await Task.WhenAll(starts).ConfigureAwait(false))
         {
             _idle.Writer.TryWrite(host);
         }
@@ -725,7 +844,9 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         _idle.Writer.TryComplete();
+        int[] processIds = [.. hosts.Select(h => h.ProcessId)];
         await Task.WhenAll(hosts.Select(h => h.DisposeAsync().AsTask())).ConfigureAwait(false);
+        Array.ForEach(processIds, _memory.Ended);
 
         // The sandbox and control pages are only for this run; left behind, each run's copy piles up.
         if (!_options.KeepWorkingDirectory)
@@ -762,26 +883,17 @@ public sealed class MtpTestRunner : ITestRunner
             }
         }
 
+        int most = Math.Max(_options.Concurrency, _options.MaxConcurrency ?? 0);
         while (true)
         {
-            bool start;
-            lock (_lock)
-            {
-                start = _all.Count + _starting < Math.Max(_options.Concurrency, _options.MaxConcurrency ?? 0);
-                if (start)
-                {
-                    _starting++;
-                }
-            }
-
-            if (start && !startWhenNoneIdle)
-            {
-                return null;
-            }
-
-            if (start)
+            if (startWhenNoneIdle && await TryReserveAsync(most, cancellationToken))
             {
                 return await StartHostAsync(reserved: true, cancellationToken);
+            }
+
+            if (!startWhenNoneIdle && TryTakeSlot(most, out _))
+            {
+                return null;
             }
 
             if (await _idle.Reader.ReadAsync(cancellationToken) is { } returned)
@@ -789,6 +901,63 @@ public sealed class MtpTestRunner : ITestRunner
                 return returned;
             }
         }
+    }
+
+    /// <summary>Takes a place in the pool when it has fewer than <paramref name="most"/>.</summary>
+    private bool TryTakeSlot(int most, out bool first)
+    {
+        lock (_lock)
+        {
+            first = _all.Count + _starting == 0;
+            if (_all.Count + _starting >= most)
+            {
+                return false;
+            }
+
+            _starting++;
+            return true;
+        }
+    }
+
+    /// <summary>Takes a place in the pool for a new host when it has one left and the memory allows it. A pool without a host always gets one.</summary>
+    private async Task<bool> TryReserveAsync(int most, CancellationToken cancellationToken)
+    {
+        if (!TryTakeSlot(most, out bool first))
+        {
+            return false;
+        }
+
+        bool allowed = false;
+        try
+        {
+            return allowed = await _memory.MayStartAsync(first, cancellationToken);
+        }
+        finally
+        {
+            if (!allowed)
+            {
+                lock (_lock)
+                {
+                    _starting--;
+                }
+            }
+        }
+    }
+
+    /// <summary>Ends an idle host, for a test project that has none; false when there is none here.</summary>
+    private async Task<bool> EndIdleAsync()
+    {
+        while (_idle.Reader.TryRead(out TestHost? host))
+        {
+            if (host is not null)
+            {
+                await CheckHostAsync(host, CancellationToken.None);
+                await ReturnAsync(host, keep: false);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private int[] HostProcessIds()
@@ -801,10 +970,15 @@ public sealed class MtpTestRunner : ITestRunner
 
     private async Task ReturnAsync(TestHost host, bool keep)
     {
-        if (keep)
+        if (keep && !_memory.ShouldEndIdle())
         {
             _idle.Writer.TryWrite(host);
             return;
+        }
+
+        if (keep)
+        {
+            await CheckHostAsync(host, CancellationToken.None);
         }
 
         // Nobody can tell any more whether the host was sound for these.
@@ -823,7 +997,9 @@ public sealed class MtpTestRunner : ITestRunner
         // One that did not stop in time is still busy with its tests: asking it to exit would only add a wait.
         using (_options.Timings?.Measure("host stop"))
         {
+            int processId = host.ProcessId;
             await (host.IsReusable ? host.DisposeAsync().AsTask() : host.KillAsync());
+            _memory.Ended(processId);
         }
     }
 
@@ -839,6 +1015,12 @@ public sealed class MtpTestRunner : ITestRunner
 
     private async Task<TestHost> StartHostAsync(bool reserved, bool track, int activeMutant, int hitLimit, CancellationToken cancellationToken)
     {
+        bool runs = false;
+        if (!reserved)
+        {
+            _memory.Starting();
+        }
+
         try
         {
             string application = PrepareSandbox();
@@ -852,6 +1034,8 @@ public sealed class MtpTestRunner : ITestRunner
                 host = await StartPlatformHostAsync(application, page, activeMutant, hitLimit, cancellationToken).ConfigureAwait(false);
             }
 
+            runs = true;
+            _memory.Started(host.ProcessId);
             host.Classes = _classes;
             if (track)
             {
@@ -865,6 +1049,11 @@ public sealed class MtpTestRunner : ITestRunner
         }
         finally
         {
+            if (!runs)
+            {
+                _memory.Failed();
+            }
+
             if (reserved)
             {
                 lock (_lock)

@@ -439,6 +439,8 @@ public sealed class ConfigFilesTests : IDisposable
     {
         _box.Write("cs/Shop.csproj", "<Project />");
         _box.Write("fs/Shop.fsproj", "<Project />");
+        _box.Write("cs/Shop.cs");
+        _box.Write("fs/Shop.fs");
         _box.Write("mutate.toon", """
             mutate[1]: "**/*.x"
             languages:

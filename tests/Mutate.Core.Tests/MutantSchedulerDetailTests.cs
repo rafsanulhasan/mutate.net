@@ -249,10 +249,13 @@ public sealed class MutantSchedulerDetailTests
             },
         };
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => MutantScheduler.RunAsync([M(1), M(2), M(3)], runner, new SchedulerOptions { Concurrency = 1 }, null, cancel.Token));
+        SchedulerResult? result = null;
+        await Should.NotThrowAsync(async () =>
+            result = await MutantScheduler.RunAsync([M(1), M(2), M(3)], runner, new SchedulerOptions { Concurrency = 1 }, null, cancel.Token));
 
-        Assert.Single(runner.Calls);
+        Assert.Multiple(
+            () => runner.Calls.Count.ShouldBe(1),
+            () => result!.Stopped.ShouldBeTrue());
     }
 
     [Fact]

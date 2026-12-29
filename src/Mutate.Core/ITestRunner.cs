@@ -49,6 +49,12 @@ public interface ITestRunner : IAsyncDisposable
     /// </summary>
     Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyCollection<int>>([]);
+
+    /// <summary>
+    /// The mutants with a verdict that <see cref="FindDoubtfulVerdictsAsync"/> would still have to check, or has found in
+    /// doubt. May be read while mutants run.
+    /// </summary>
+    IReadOnlyCollection<int> UncheckedVerdicts => [];
 }
 
 /// <summary>Per-test results of the coverage pass.</summary>

@@ -5,6 +5,7 @@ using System.Reflection.PortableExecutable;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
+using MutateNet.Core;
 
 namespace MutateNet.Mtp;
 
@@ -26,6 +27,9 @@ namespace MutateNet.Mtp;
 /// </remarks>
 public sealed class Precompiler
 {
+    /// <summary>What the compiler needs for one assembly, about.</summary>
+    private const long CompilerMemory = 250L * 1024 * 1024;
+
     /// <summary>How long restoring the package may take before the run goes on without it.</summary>
     internal static readonly TimeSpan RestoreTimeout = TimeSpan.FromSeconds(60);
 
@@ -122,7 +126,7 @@ public sealed class Precompiler
             // The compiler has threads of its own, but loads its references on one.
             Parallel.ForEach(
                 Directory.EnumerateFiles(directory).Where(f => Path.GetExtension(f) == ".dll" && wanted(f)).ToList(),
-                new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
+                new ParallelOptions { MaxDegreeOfParallelism = Math.Min(Environment.ProcessorCount, HostMemory.ProcessesThatFit(CompilerMemory)) },
                 file =>
                 {
                     if (CanCompile(file, target) && CompileFile(file, compiler, runtime.Version, target, references) is { } cached)
@@ -340,6 +344,7 @@ public sealed class Precompiler
         try
         {
             using Process process = Process.Start(info)!;
+            HostMemory.EndFirst(process.Id);
             Task<string> output = process.StandardOutput.ReadToEndAsync();
             Task<string> error = process.StandardError.ReadToEndAsync();
             if (!process.WaitForExit(timeout))

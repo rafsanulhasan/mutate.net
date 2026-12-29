@@ -119,6 +119,22 @@ public sealed class SchedulerOptions
     /// </summary>
     public int MaxTestStages { get; init; } = TestStages.DefaultMaxStages;
 
+    /// <summary>
+    /// How long a run that is asked to stop may take to check the verdicts it has. The mutants being tested then are given up
+    /// at once: Ctrl+C in a terminal reaches the test processes too, and what they say after it is worth nothing.
+    /// </summary>
+    public TimeSpan StopGrace { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Saves the verdicts reached so far, every <see cref="CheckpointInterval"/> while mutants are tested, so that a run that is
+    /// killed loses little. It gets the cache as it is and the ids of the mutants whose verdict still has to be checked.
+    /// Null saves nothing on the way.
+    /// </summary>
+    public Func<ResultCache, IReadOnlySet<int>, CancellationToken, Task>? Checkpoint { get; init; }
+
+    /// <summary>How often <see cref="Checkpoint"/> is called.</summary>
+    public TimeSpan CheckpointInterval { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>Where the mutant phase spends its time (requests, verdicts, stages skipped); null records nothing.</summary>
     public RunTimings? Timings { get; init; }
 
@@ -221,8 +237,11 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
     /// <summary>The share of the cores the hosts kept busy in the coverage pass, when measured.</summary>
     public double? HostCpuUtilization { get; init; }
 
-    /// <summary>True when a budget left mutants untested, so the score covers only part of the code.</summary>
-    public bool Incomplete => Untested > 0;
+    /// <summary>True when the run was asked to stop before it was done.</summary>
+    public bool Stopped { get; init; }
+
+    /// <summary>True when a budget or a stop left mutants untested, so the score covers only part of the code.</summary>
+    public bool Incomplete => Untested > 0 || Stopped;
 
     /// <summary>What several runs, one after another, did together; null when none tested anything.</summary>
     public static SchedulerResult? Combine(IReadOnlyList<SchedulerResult> results)
@@ -248,6 +267,7 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
             Untested = results.Sum(r => r.Untested),
             IncompleteReason = results.Any(r => r.Incomplete) ? string.Join(" ", results.Select(r => r.IncompleteReason).OfType<string>().Distinct(StringComparer.Ordinal)) : null,
             Concurrency = results.Max(r => r.Concurrency),
+            Stopped = results.Any(r => r.Stopped),
         };
     }
 }
@@ -267,7 +287,14 @@ public sealed class BaselineFailedException(IReadOnlyList<string> failingTests)
 /// </summary>
 public static class MutantScheduler
 {
-    /// <summary>Tests every <see cref="MutantStatus.Pending"/> mutant in <paramref name="mutants"/>.</summary>
+    /// <summary>Ctrl+C reaches every process of a terminal, and a test process can act on it before this one does.</summary>
+    private static readonly TimeSpan s_signalDelay = TimeSpan.FromMilliseconds(200);
+
+    /// <summary>
+    /// Tests every <see cref="MutantStatus.Pending"/> mutant in <paramref name="mutants"/>. Cancelled before the first mutant
+    /// is tested, it throws; after that it stops (<see cref="SchedulerOptions.StopGrace"/>) and returns what it has, with the
+    /// other mutants marked untested (<see cref="SchedulerResult.Stopped"/>).
+    /// </summary>
     public static async Task<SchedulerResult> RunAsync(
         IReadOnlyList<Mutant> mutants,
         ITestRunner runner,
@@ -307,19 +334,55 @@ public static class MutantScheduler
         int done = 0;
         var order = new TestOrder(coverage.RunOverhead);
         var killers = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
+        var judgedAt = new System.Collections.Concurrent.ConcurrentDictionary<int, long>();
+        var judgedAgain = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();
         int concurrency = AutoConcurrency(options.Concurrency, options.MaxConcurrency, coverage.HostCpuUtilization);
         progress?.Report(new SchedulerProgress(0, jobs.Count, null) { Concurrency = concurrency, HostCpuUtilization = coverage.HostCpuUtilization });
-        await RunJobsAsync(jobs, rerun: false);
-        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(cancellationToken);
-        // Already counted as done, so the progress stays at the total.
-        await RunJobsAsync([.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))], rerun: true);
+        // Asked to stop, the check of the verdicts there are gets some time.
+        using var check = new CancellationTokenSource();
+        long stopAsked = 0;
+        await using CancellationTokenRegistration stopping = cancellationToken.Register(() =>
+        {
+            stopAsked = options.Clock.GetTimestamp();
+            check.CancelAfter(options.StopGrace);
+        });
+        using var saved = new CancellationTokenSource();
+        Task saving = SaveOnTheWayAsync(saved.Token);
+        int stopped = 0;
+        string? outOfMemory = null;
+        Confirmation confirmation = default;
+        try
+        {
+            await RunJobsAsync(jobs, rerun: false);
+            IReadOnlyCollection<int> doubtful = await FindDoubtfulAsync();
+            // Already counted as done, so the progress stays at the total.
+            Job[] again = [.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))];
+            await RunJobsAsync([.. again], rerun: true);
+            if (cancellationToken.IsCancellationRequested || outOfMemory is not null)
+            {
+                stopped = MarkStopped(again);
+            }
+            else if (options.ConfirmKills > 0)
+            {
+                try
+                {
+                    confirmation = await ConfirmKillsAsync(jobs, killers, runner, coverage, tests, options, cancellationToken);
+                }
+                catch (Exception) when (cancellationToken.IsCancellationRequested)
+                {
+                    // The verdicts stand, unconfirmed.
+                }
+            }
+        }
+        finally
+        {
+            await saved.CancelAsync();
+            await saving;
+        }
 
-        Confirmation confirmation = options.ConfirmKills > 0
-            ? await ConfirmKillsAsync(jobs, killers, runner, coverage, tests, options, cancellationToken)
-            : default;
-
+        bool wasStopped = cancellationToken.IsCancellationRequested || outOfMemory is not null;
         Job[] statics = [.. jobs.Where(j => j.Mutant.Static && j.Mutant.Status != MutantStatus.Ignored)];
-        return new SchedulerResult(coverage.Tests.Count, coverageTime, options.Clock.GetElapsedTime(start), jobs.Count - outOfTime, reused, outOfScope)
+        return new SchedulerResult(coverage.Tests.Count, coverageTime, options.Clock.GetElapsedTime(start), jobs.Count - outOfTime - stopped, reused, outOfScope)
         {
             StaticTested = statics.Length,
             StaticTime = TimeSpan.FromMilliseconds(statics.Sum(j => j.Mutant.TestMilliseconds ?? 0)),
@@ -332,15 +395,21 @@ public static class MutantScheduler
             ConfirmTime = confirmation.Time,
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
-            Untested = overMax + outOfTime,
+            Untested = overMax + outOfTime + stopped,
+            Stopped = wasStopped,
             RunOverhead = coverage.RunOverhead,
             Concurrency = concurrency,
             HostCpuUtilization = coverage.HostCpuUtilization,
-            IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime),
+            IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime, wasStopped ? stopped : null, outOfMemory),
         };
 
         async Task RunJobsAsync(List<Job> batch, bool rerun)
         {
+            if (outOfMemory is not null)
+            {
+                return;
+            }
+
             int most = options.AddWhenIdle ? Math.Max(concurrency, options.MaxConcurrency ?? 0) : concurrency;
             using var free = new SemaphoreSlim(concurrency);
             using var finished = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -362,10 +431,88 @@ public static class MutantScheduler
                     }
                 });
             }
+            catch (NotEnoughMemoryException ex)
+            {
+                outOfMemory = ex.Message;
+            }
+            catch (Exception)
+            {
+                // Ctrl+C can end a test process a moment before this one hears of it.
+                await Task.Delay(s_signalDelay, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                if (!cancellationToken.IsCancellationRequested)
+                {
+                    throw;
+                }
+            }
             finally
             {
                 await finished.CancelAsync();
                 await adding;
+            }
+        }
+
+        async Task<IReadOnlyCollection<int>> FindDoubtfulAsync()
+        {
+            try
+            {
+                return await runner.FindDoubtfulVerdictsAsync(check.Token);
+            }
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
+            {
+                return runner.UncheckedVerdicts;
+            }
+        }
+
+        // Every mutant that has no verdict, or one in doubt that was not reached again.
+        int MarkStopped(Job[] doubtful)
+        {
+            int marked = 0;
+            foreach (Job job in jobs)
+            {
+                bool inDoubt = (doubtful.Contains(job) && !judgedAgain.ContainsKey(job.Mutant.Id))
+                    || (stopAsked != 0 && judgedAt.TryGetValue(job.Mutant.Id, out long at) && options.Clock.GetElapsedTime(at, stopAsked) < s_signalDelay);
+                if (job.Mutant.Status != MutantStatus.Pending && !inDoubt)
+                {
+                    continue;
+                }
+
+                Settle(job.Mutant, MutantStatus.Ignored, StoppedReason);
+                job.Mutant.TestMilliseconds = null;
+                if (inDoubt)
+                {
+                    options.Cache?.Record(job.Mutant, job.Covering);
+                }
+
+                marked++;
+            }
+
+            return marked;
+        }
+
+        async Task SaveOnTheWayAsync(CancellationToken token)
+        {
+            if (options.Checkpoint is not { } save || options.Cache is not { } cache)
+            {
+                return;
+            }
+
+            using var timer = new PeriodicTimer(options.CheckpointInterval, options.Clock);
+            try
+            {
+                while (await timer.WaitForNextTickAsync(token))
+                {
+                    // In this order: a verdict that comes in between is not in the copy.
+                    ResultCache copy = cache.Copy();
+                    await save(copy, runner.UncheckedVerdicts.ToHashSet(), token);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // The mutants are done.
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                // The save at the end says what is wrong with the file.
             }
         }
 
@@ -410,6 +557,19 @@ public static class MutantScheduler
 
             Job arranged = order.Arrange(job, rerun ? killers.GetValueOrDefault(job.Mutant.Id) : null);
             (MutantRunResult result, TimeSpan limit) = await RunJobAsync(arranged, runner, coverage.RunOverhead, options, token);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                // What stopped the run may have stopped the tests too.
+                return;
+            }
+
+            judgedAt[job.Mutant.Id] = options.Clock.GetTimestamp();
+
+            if (rerun)
+            {
+                judgedAgain[job.Mutant.Id] = true;
+            }
+
             if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
             {
                 killers[job.Mutant.Id] = killerId;
@@ -433,6 +593,9 @@ public static class MutantScheduler
             progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
         }
     }
+
+    /// <summary>The status reason of the mutants that a stopped run did not test.</summary>
+    internal const string StoppedReason = MutantBudget.ReasonPrefix + " the run was stopped before.";
 
     /// <summary>
     /// How many mutants to run at once after a while in which <paramref name="busy"/> of the cores were busy: as many as
@@ -641,16 +804,18 @@ public static class MutantScheduler
 
     private static List<Job> LongestFirst(IEnumerable<Job> jobs) => [.. jobs.OrderByDescending(j => j.BaselineTime)];
 
-    private static string? IncompleteReason(SchedulerOptions options, int needed, int overMax, int outOfTime)
+    private static string? IncompleteReason(SchedulerOptions options, int needed, int overMax, int outOfTime, int? stopped, string? outOfMemory)
     {
-        if (overMax + outOfTime == 0)
+        if (overMax + outOfTime == 0 && stopped is null)
         {
             return null;
         }
 
         string? max = overMax > 0 ? $"--max-mutants {options.MaxMutants} left {overMax} untested" : null;
         string? time = outOfTime > 0 ? $"--time-budget {MutantBudget.FormatDuration(options.TimeBudget!.Value)} ran out with {outOfTime} not started" : null;
-        return $"{string.Join("; ", new[] { max, time }.OfType<string>())} ({overMax + outOfTime} of {needed} mutants that needed a test run).";
+        string? stop = stopped is { } left ? $"stopped with {left} not tested" : null;
+        string memory = outOfMemory is null ? "" : outOfMemory + " ";
+        return $"{memory}{string.Join("; ", new[] { max, time, stop }.OfType<string>())} ({overMax + outOfTime + (stopped ?? 0)} of {needed} mutants that needed a test run).";
     }
 
     /// <summary>

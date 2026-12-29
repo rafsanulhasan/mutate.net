@@ -108,6 +108,7 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
                                 PropertySeed = options.PropertySeed,
                                 PlaywrightTimeout = options.PlaywrightTimeout,
                                 LeaveOut = settings.Architecture.For(application),
+                                Memory = options.Memory,
                             },
                         },
                         token);

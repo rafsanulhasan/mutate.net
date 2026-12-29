@@ -30,6 +30,7 @@ public sealed class LanguageCodeCoverageTests : IDisposable
     private void Go()
     {
         _cli.Write("go.mod", "module shop\n");
+        _cli.Write("shop.go", "package shop\n");
         _cli.Host = _cli.Host with { Go = () => new GoEngine(_core.FilePath, _tool.FilePath) };
         _tool.Answer(new FakeAnswer { Output = "{}" });
         _cli.LanguageCoverage = (_, _) =>

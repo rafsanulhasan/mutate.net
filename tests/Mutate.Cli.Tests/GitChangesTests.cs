@@ -45,4 +45,65 @@ public sealed class GitChangesTests : IDisposable
         Assert.StartsWith("git rev-parse --show-toplevel failed: fatal: ", ex.Message, StringComparison.Ordinal);
         Assert.False(char.IsWhiteSpace(ex.Message[^1]));
     }
+
+    private static string[] Names(IEnumerable<string> changes) => [.. changes.Select(c => Path.GetFileName(c)).Order(StringComparer.Ordinal)];
+
+    /// <summary>main and feature, which left it after the first commit; both went on.</summary>
+    private void TwoBranches()
+    {
+        GitRepository.Git(_cli.Root, "init", "-q", "-b", "main");
+        _cli.Write("shared.cs", "1");
+        _cli.Write("old.cs", "1");
+        GitRepository.Commit(_cli.Root);
+        GitRepository.Git(_cli.Root, "checkout", "-q", "-b", "feature");
+        _cli.Write("mine.cs", "1");
+        GitRepository.Commit(_cli.Root);
+        GitRepository.Git(_cli.Root, "checkout", "-q", "main");
+        _cli.Write("shared.cs", "2");
+        _cli.Write("theirs.cs", "1");
+        GitRepository.Commit(_cli.Root);
+        GitRepository.Git(_cli.Root, "checkout", "-q", "feature");
+    }
+
+    [Fact]
+    public async Task What_others_added_to_the_branch_since_is_no_change()
+    {
+        TwoBranches();
+        _cli.Write("old.cs", "2");
+        List<string> notes = [];
+        HashSet<string> changes = [];
+
+        await Should.NotThrowAsync(async () => changes = await GitChanges.SinceAsync(_cli.Root, "main", TestContext.Current.CancellationToken, notes.Add));
+
+        Assert.Multiple(
+            () => Names(changes).ShouldBe(["mine.cs", "old.cs"]),
+            () => notes.ShouldBeEmpty());
+    }
+
+    [Fact]
+    public async Task Branches_without_a_common_commit_are_compared_as_they_are_with_a_note()
+    {
+        TwoBranches();
+        GitRepository.Git(_cli.Root, "checkout", "-q", "--orphan", "alone");
+        GitRepository.Commit(_cli.Root);
+        List<string> notes = [];
+
+        HashSet<string> changes = await GitChanges.SinceAsync(_cli.Root, "main", TestContext.Current.CancellationToken, notes.Add);
+
+        Assert.Multiple(
+            () => Names(changes).ShouldBe(["mine.cs", "shared.cs", "theirs.cs"]),
+            () => notes.ShouldHaveSingleItem().ShouldBe("note: --since main: no commit in common with the current branch was found (a shallow clone has none; fetch the history with 'git fetch --unshallow'). Comparing with main as it is, so files that only changed there count too."));
+        await Should.NotThrowAsync(() => GitChanges.SinceAsync(_cli.Root, "main", TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData("nowhere")]
+    [InlineData("--output=x")]
+    public async Task A_ref_that_is_not_there_is_named(string gitRef)
+    {
+        TwoBranches();
+
+        (await Should.ThrowAsync<InvalidOperationException>(() => GitChanges.SinceAsync(_cli.Root, gitRef, TestContext.Current.CancellationToken)))
+            .Message.ShouldBe($"'{gitRef}' is no branch, tag or commit here");
+    }
 }

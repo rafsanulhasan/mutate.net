@@ -19,6 +19,9 @@ internal static class LanguageGlobs
         [".php"] = "php",
     };
 
+    /// <summary>The component that mutates files with the extension of <paramref name="path"/>; null when none does.</summary>
+    public static string? ComponentOf(string path) => s_components.GetValueOrDefault(Path.GetExtension(path));
+
     /// <summary>
     /// The command line and config for the projects of <paramref name="component"/>, without the globs that take every file of
     /// another language of the run.

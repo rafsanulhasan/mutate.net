@@ -246,6 +246,7 @@ public sealed class ProjectsRunTests : IDisposable
             }
             """);
 
+        _cli.Write("src/Tax/Tax.fs");
         var filters = new List<(int, int)>();
         _cli.Module.Build = request =>
         {

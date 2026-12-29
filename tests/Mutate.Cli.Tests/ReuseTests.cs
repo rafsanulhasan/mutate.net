@@ -169,7 +169,7 @@ public sealed class ReuseTests : IDisposable
         (int exit, _, string error) = await RunAsync("--since", "nope");
 
         Assert.Equal(CliApp.UsageError, exit);
-        Assert.StartsWith("--since nope: git diff --name-only --no-renames -z nope -- failed: fatal: ", error, StringComparison.Ordinal);
+        Assert.StartsWith("--since nope: 'nope' is no branch, tag or commit here", error, StringComparison.Ordinal);
     }
 
     [Fact]

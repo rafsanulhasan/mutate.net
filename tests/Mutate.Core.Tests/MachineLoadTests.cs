@@ -142,6 +142,124 @@ public sealed class MachineLoadTests
     }
 
     [Fact]
+    public void A_first_collection_that_goes_on_in_the_background_is_waited_for()
+    {
+        // The first collection of a process has no figures until it ends.
+        var collected = new List<int>();
+        MemoryUse memory = default;
+
+        Should.NotThrow(() => memory = MachineLoad.Memory(collected.Add, () => collected.Contains(2) ? (1, new MemoryUse(300, 1000)) : (0, new MemoryUse(0, 1000))));
+
+        Assert.Multiple(
+            () => memory.ShouldBe(new MemoryUse(300, 1000)),
+            () => collected.ShouldBe([0, 2]));
+    }
+
+    [Fact]
+    public void Figures_that_are_there_need_no_full_collection()
+    {
+        var collected = new List<int>();
+
+        MachineLoad.Memory(collected.Add, () => (7, new MemoryUse(300, 1000))).ShouldBe(new MemoryUse(300, 1000));
+
+        collected.ShouldBe([0]);
+    }
+
+    /// <summary>A folder with the files of a Linux system, as far as a test writes them.</summary>
+    private sealed class FakeLinux : IDisposable
+    {
+        public string Root { get; } = Directory.CreateTempSubdirectory("mutate-proc-").FullName;
+
+        public string Write(string path, string text)
+        {
+            string file = Path.Combine([Root, .. path.Split('/')]);
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, text);
+            return file;
+        }
+
+        public void Dispose() => Directory.Delete(Root, recursive: true);
+    }
+
+    [Theory]
+    [InlineData("0::/run\n", "run/memory.stat", "anon 5\nactive_file 900\nfile_mapped 200\n", 700)] // version 2
+    [InlineData("0::/outside/of/the/container\n", "memory.stat", "active_file 900\nfile_mapped 200\n", 700)]
+    [InlineData("4:cpu:/x\n5:memory:/run\n", "memory/run/memory.stat", "active_file 1\ntotal_active_file 900\ntotal_mapped_file 100\n", 800)] // version 1
+    [InlineData("5:memory:/run\n", "memory/run/memory.stat", "total_active_file 900\n", 900)]
+    [InlineData("5:memory:/run\n", "memory/run/memory.stat", "total_active_file 100\ntotal_mapped_file 900\n", 0)]
+    [InlineData("5:memory:/run\n", "memory/run/memory.stat", "total_rss 100\n", 0)]
+    [InlineData("5:cpu:/run\n", "memory.stat", "active_file 900\n", 0)]
+    public void Files_that_the_system_can_drop_are_not_in_use_in_a_container(string group, string file, string stat, long expected)
+    {
+        using var linux = new FakeLinux();
+        linux.Write("proc/meminfo", "MemTotal:       16000 kB\nMemFree: 1 kB\n");
+        linux.Write("proc/self/cgroup", group);
+        linux.Write("cgroup/" + file, stat);
+        string proc = Path.Combine(linux.Root, "proc");
+        string cgroup = Path.Combine(linux.Root, "cgroup");
+
+        Assert.Multiple(
+            () => MachineLoad.FileCache(1000 * 1024, proc, cgroup).ShouldBe(expected),
+            // All of the machine's memory: the runtime does not count such files then.
+            () => MachineLoad.FileCache(16000 * 1024, proc, cgroup).ShouldBe(0));
+    }
+
+    [Fact]
+    public void A_system_without_such_files_drops_none()
+    {
+        using var linux = new FakeLinux();
+        long dropped = -1;
+
+        Should.NotThrow(() => dropped = MachineLoad.FileCache(1000, linux.Root, linux.Root));
+
+        dropped.ShouldBe(0);
+    }
+
+    [Fact]
+    public void A_process_is_as_large_as_what_only_it_has()
+    {
+        using var linux = new FakeLinux();
+        linux.Write("42/status", "Name:\tShop.Tests\nVmRSS:\t  900 kB\nRssAnon:\t  300 kB\n");
+
+        Assert.Multiple(
+            () => MachineLoad.MemoryOf(42, linux.Root).ShouldBe(300 * 1024),
+            // Other systems: the working set.
+            () => MachineLoad.MemoryOf(Environment.ProcessId, linux.Root).ShouldBeGreaterThan(1024 * 1024),
+            () => MachineLoad.MemoryOf(Environment.ProcessId).ShouldBeGreaterThan(1024 * 1024),
+            () => MachineLoad.MemoryOf(int.MaxValue).ShouldBe(0));
+    }
+
+    [Theory]
+    [InlineData("nr_free_pages 5\noom_kill 12\n", 12L)]
+    [InlineData("nr_free_pages 5\n", null)]
+    [InlineData("oom_kill many\n", null)]
+    [InlineData(null, null)]
+    public void Linux_counts_the_processes_it_ended(string? vmstat, long? expected)
+    {
+        using var linux = new FakeLinux();
+        string file = vmstat is null ? Path.Combine(linux.Root, "none") : linux.Write("vmstat", vmstat);
+
+        MachineLoad.OutOfMemoryKills(file).ShouldBe(expected);
+        (MachineLoad.OutOfMemoryKills() is null or >= 0).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_test_process_goes_before_others_when_memory_runs_out()
+    {
+        using var linux = new FakeLinux();
+        string file = linux.Write("42/oom_score_adj", "0\n");
+
+        Should.NotThrow(() => MachineLoad.EndFirst(file));
+        // One that has ended by now, and a file that is a folder.
+        Should.NotThrow(() => MachineLoad.EndFirst(Path.Combine(linux.Root, "43", "oom_score_adj")));
+        Should.NotThrow(() => MachineLoad.EndFirst(int.MaxValue));
+
+        Assert.Multiple(
+            () => File.ReadAllText(file).ShouldBe("800"),
+            () => Directory.Exists(Path.Combine(linux.Root, "43")).ShouldBeFalse());
+    }
+
+    [Fact]
     public void Each_look_at_the_memory_is_a_new_one()
     {
         // The runtime takes its figures when it collects.
