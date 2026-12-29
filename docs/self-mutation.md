@@ -281,4 +281,3 @@ Most change nothing that a caller could see, only the time something takes, or s
 | Mutators/Reactive/RxMutator.cs:40 | logic.or-to-and | the filter by name | Speed, as above. |
 | Mutators/Reactive/RxMutator.cs:90 | conditional.to-true | `name == "SelectMany"` => `true` | The type check drops what is made of the other operators. |
 | Razor/RazorDocument.Views.cs:449 | arith.minus-to-plus | `statements.Count - 1` => `+ 1` | A safety net: the generator always writes the statement that is looked for. |
-| TestFingerprints.cs:35, 38 | property.parallel.check-then-act (2) | GetOrAdd of a cache => check, then add | Made twice, the value is the same (speed). |

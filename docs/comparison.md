@@ -127,6 +127,27 @@ C and C++ Calculator. Killed and
 survived counts, timeouts, hit limits, CPU, memory, F#, Angular, Blazor and every test framework are in
 [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
+#### Why the Bank's score is 81% here and 76% with Stryker.NET
+
+Compared mutant by mutant on 2026-12-29, on `Bank.Application` with all 453 tests (Stryker.NET 5.2.0 on Microsoft.Testing.Platform, and the code of
+preview9): 81.1% of 3,473 mutants against 75.8% of 2,550. The verdicts are not what makes the difference:
+
+| Mutants | Number | Score, mutate.net | Score, Stryker.NET |
+| --- | ---: | ---: | ---: |
+| Tested by both tools | 2,430 | 75.4% | 74.9% |
+| Tested by mutate.net, left out by Stryker.NET (almost all "removed by block already covered") | 171 | 93.6% | |
+| Only made by mutate.net | 872 | 94.5% | |
+| Only made by Stryker.NET | 120 | | 94.2% |
+
+- **The same mutant gets the same verdict in 2,417 of 2,430 cases** (eight of them reach a hit limit in mutate.net and count as killed). The other 13 survive in
+  Stryker.NET and are killed here. All 13 empty a text in a `static` field, such as `"TER11"` in the list of product codes. For two of them the change was
+  made by hand, and the integration tests failed both times.
+- **mutate.net makes 872 mutants that Stryker.NET does not**, and tests find most of them: 534 replace the condition of an `if`, 138 remove a whole block and
+  return a default value, 93 turn `>` into `<=` or `<` into `>=`. They raise the score.
+- **Stryker.NET makes 105 mutants that mutate.net leaves out by default**, `<` to `>` and the like. They are in the `strong` profile.
+
+So a score of one tool says nothing next to a score of the other. Compare a project with its own earlier runs.
+
 ### Next to Mutato, a new C# and F# tool
 
 Mutato 0.9.10 from NuGet and preview8, on 2026-12-27 on the same container as the table above: medians of 3 runs. Both tools compile the
