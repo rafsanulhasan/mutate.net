@@ -65,7 +65,7 @@ public static class RustCodeCoverage
             return CodeCoverage.NotMeasured("No test of the package ran.");
         }
 
-        LlvmCoverage.Export export = await LlvmCoverage.ExportAsync(tools, Directory.EnumerateFiles(counts), programs, branches: false, work, cancellationToken);
+        LlvmCoverage.Export export = await LlvmCoverage.ExportAsync(tools, Directory.EnumerateFiles(counts), programs, work, cancellationToken);
         Dictionary<string, int[][]> files = JsonSerializer.Deserialize<Dictionary<string, int[][]>>(
             await engine.RunCoreAsync(["files", "--root", root, .. RustEngine.FilterArguments(filter with { ExcludeMutators = [] })], cancellationToken))!;
         return Read(export, package, files);

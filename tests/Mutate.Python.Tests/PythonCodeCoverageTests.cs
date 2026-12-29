@@ -28,9 +28,41 @@ public sealed class PythonCodeCoverageTests : IDisposable
         ReportCoverage report = (await PythonCodeCoverage.MeasureAsync(engine, project, MutationFilter.All, _root, TestContext.Current.CancellationToken)).ToReport();
 
         Assert.SkipWhen(report.Note == PythonCodeCoverage.NoMonitoring, PythonCodeCoverage.NoMonitoring);
-        Assert.Equal("lines 96.3% (52/54) · branches 100.0% (22/22) · methods 81.8% (9/11)", report.Text());
+        Assert.Equal("lines 96.3% (52/54) · branches 100.0% (22/22) · methods 75.0% (9/12)", report.Text());
         Assert.Null(report.Note);
         Assert.Equal(["35"], report.Files!.Single(f => f.Path == "calculator/core.py").UncoveredLines);
+
+        string shop = Path.Combine(_root, "shop");
+        Directory.CreateDirectory(shop);
+        await File.WriteAllTextAsync(Path.Combine(shop, "pyproject.toml"), "", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(shop, "shop.py"),
+            """
+            def run(n):
+                never = lambda x: x + 1
+                once = lambda x: x + 2
+                nested = once(n) + sum(map(lambda q: q, [])) + (lambda a: (lambda b: b))(1)(2)
+                if n > 10:
+                    n = 1
+                return nested + n
+
+
+            def one(): return 1
+
+
+            def two(): return 2
+            """,
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(Path.Combine(shop, "test_shop.py"), "import shop\n\n\ndef test_run():\n    assert shop.run(50) + shop.two() == 57\n", TestContext.Current.CancellationToken);
+
+        ReportFileCoverage lambdas = (await PythonCodeCoverage.MeasureAsync(engine, shop, new MutationFilter { IncludeFiles = ["shop.py"] }, Path.Combine(_root, "work"), TestContext.Current.CancellationToken)).ToReport().Files!.ShouldHaveSingleItem();
+
+        Assert.Multiple(
+            () => lambdas.UncoveredLines.ShouldBeEmpty(),
+            // Lambdas nobody called, an if that was only true, and a function within a line.
+            () => lambdas.PartlyCoveredLines.ShouldBe(["2", "4-5", "10"]),
+            () => lambdas.Methods.ShouldBe(new CoverageFigure(5, 8)),
+            () => lambdas.Branches.ShouldBe(new CoverageFigure(1, 2)));
     }
 
     [Fact]

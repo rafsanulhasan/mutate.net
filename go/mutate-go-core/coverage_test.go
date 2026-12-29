@@ -87,13 +87,26 @@ func TestCoverageOfLinesAndFunctions(t *testing.T) {
 
 	got, _ := json.Marshal(files["m.go"])
 	want := `{"lines":[[6,0],[14,1],[15,0],[16,0],[17,1],[18,1],[20,1],[22,0],[24,1],[25,1],[27,1],[28,1],[30,1],[34,0],[35,0]],` +
-		`"methods":[["func:5",0],["Sign:13",1],["func:24",1],["Unused:33",0]]}`
+		`"methods":[["func:5:23",0],["Sign:13:34",1],["func:24:15",1],["Unused:33:25",0]],"parts":[]}`
 	if string(got) != want {
 		t.Errorf("got  %s\nwant %s", got, want)
 	}
 	other, _ := json.Marshal(files["other/other.go"])
-	if string(other) != `{"lines":[[3,0]],"methods":[["One:3",0]]}` {
+	if string(other) != `{"lines":[[3,0]],"methods":[["One:3:16",0]],"parts":[["One:3:16",3,0]]}` {
 		t.Errorf("a package without tests: %s", other)
+	}
+}
+
+func TestAFunctionLiteralWithinALineIsTold(t *testing.T) {
+	source := "package m\n\nfunc Run() int {\n\tnever, once := func() int { return 1 }, func() int { return 2 }\n\t_ = never\n\treturn once()\n}\n"
+	blocks := []profileBlock{{3, 16, 4, 28, true}, {4, 28, 4, 38, false}, {4, 40, 4, 40, true}, {4, 53, 4, 63, true}, {5, 2, 6, 15, true}}
+
+	result, err := coverFile("m.go", []byte(source), blocks)
+
+	got, _ := json.Marshal(result)
+	want := `{"lines":[[4,1],[5,1],[6,1]],"methods":[["Run:3:16",1],["func:4:28",0],["func:4:53",1]],"parts":[["func:4:28",4,0],["func:4:53",4,1]]}`
+	if err != nil || string(got) != want {
+		t.Errorf("got  %s\nwant %s", got, want)
 	}
 }
 

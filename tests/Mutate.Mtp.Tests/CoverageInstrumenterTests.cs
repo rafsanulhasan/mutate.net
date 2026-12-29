@@ -188,7 +188,190 @@ public sealed class CoverageInstrumenterTests : IDisposable
             static int Twice(int n) => n * 2; //-
         }
         """,
-        "0/0", "1/2");
+        "0/0", "1/3");
+
+    [Fact]
+    public void An_if_without_else_whose_condition_was_only_true_is_half_covered() => Check(
+        """
+        public class Shop
+        {
+            public static int Run() => Discount(50) + Short(50) + Both(50) + Both(5) + Last(50);
+            static int Discount(int total)
+            {
+                int off = 0;
+                if (total > 10) //~
+                {
+                    off = 1;
+                }
+                return off;
+            }
+            static int Short(int total)
+            {
+                if (total > 10) total--; //~
+                return total;
+            }
+            static int Both(int total)
+            {
+                if (total > 10)
+                {
+                    total--;
+                }
+                return total;
+            }
+            static int s_last;
+            static int Last(int total)
+            {
+                Set(total);
+                return s_last;
+            }
+            static void Set(int total)
+            {
+                if (total > 10) //~
+                    s_last = total;
+            }
+        }
+        """,
+        "5/8", "6/6");
+
+    [Fact]
+    public void A_lambda_within_a_line_that_never_ran_leaves_the_line_partly_covered() => Check(
+        """
+        using System;
+        using System.Linq;
+        public class Shop
+        {
+            public static int Run()
+            {
+                int[] none = System.Array.Empty<int>();
+                Func<int, int> half = n => n / 2; //~
+                Func<int, int> twice = n => n * 2;
+                return none.Select(n => n + 1).Sum() + twice(1); //~
+            }
+        }
+        """,
+        "0/0", "2/4");
+
+    [Fact]
+    public void A_switch_is_covered_with_a_test_for_each_case_and_one_for_the_rest() => Check(
+        """
+        public class Shop
+        {
+            public static int Run()
+            {
+                int sum = 0;
+                foreach (int n in (int[])[1, 3, 100, 2000, 30000, 7])
+                {
+                    sum += Dense(n) + Sparse(n) + Text(n.ToString());
+                }
+                return sum;
+            }
+            static int Dense(int n)
+            {
+                switch (n)
+                {
+                    case 1: return 1;
+                    case 3: return 3;
+                    case 7: return 7;
+                    default: return 0;
+                }
+            }
+            static int Sparse(int n) => n switch { 1 => 1, 3 => 3, 100 => 4, 2000 => 5, 30000 => 6, _ => 0 };
+            static int Text(string n)
+            {
+                switch (n)
+                {
+                    case "1": return 1;
+                    case "3": return 3;
+                    default: return 0;
+                }
+            }
+        }
+        """,
+        "22/22", "4/4", releaseBranches: "14/14");
+
+    [Fact]
+    public void A_condition_within_an_expression_or_a_try_block_counts_the_way_it_went() => Check(
+        """
+        using System;
+        public class Shop
+        {
+            public static string Run() => Name(null) + Name("ab") + Other("x") + Kept("y") + Guarded(1);
+            static string Name(string text) => string.Concat("a", text ?? "none", text?.Length.ToString());
+            static string Other(string text) => string.Concat("a", text ?? "none"); //~
+            static string Kept(string text) => text + (text == null ? "a" : "b"); //~
+            static string Guarded(int n)
+            {
+                try
+                {
+                    if (n > 0) //~
+                        n++;
+                    while (true)
+                    {
+                        if (n++ > 5)
+                            break;
+                    }
+                }
+                finally
+                {
+                    if (n > 0) //~
+                        n--;
+                }
+                return n.ToString();
+            }
+        }
+        """,
+        "10/14", "5/5");
+
+    [Fact]
+    public void A_condition_that_was_never_asked_covers_nothing() => Check(
+        """
+        public class Shop
+        {
+            public static int Run() => Either(9);
+            static int Either(int n)
+            {
+                int kind = 0;
+                if (n > 5) //~
+                    kind = 1;
+                else if (n > 3) //-
+                    kind = 2; //-
+                return kind;
+            }
+        }
+        """,
+        "1/4", "2/2");
+
+    [Fact]
+    public void An_async_lambda_and_a_local_function_count_where_they_are_written() => Check(
+        """
+        using System;
+        using System.Threading.Tasks;
+        public class Shop
+        {
+            public static async Task<int> Run()
+            {
+                Func<Task<int>> never = async () => await Task.FromResult(1); //~
+                Func<Task<int>> once = async () => await Task.FromResult(2);
+                int Local(int n) => n + 1; //-
+                return await once();
+            }
+        }
+        """,
+        "0/0", "2/4");
+
+    [Fact]
+    public void A_lambda_is_covered_once_something_calls_it()
+    {
+        const string Source = "using System;\npublic class Shop\n{\n    public static int Run()\n    {\n        Func<int> one = () => 1;\n        return RUN;\n    }\n}\n";
+        ReportFileCoverage never = Measure(false, ("Shop.cs", Source.Replace("RUN", "2", StringComparison.Ordinal))).Files!.Single();
+        ReportFileCoverage once = Measure(false, ("Shop.cs", Source.Replace("RUN", "one()", StringComparison.Ordinal))).Files!.Single();
+
+        Assert.Multiple(
+            () => never.PartlyCoveredLines.ShouldBe(["6"]),
+            () => never.Methods.ShouldBe(new CoverageFigure(1, 2)),
+            () => once.PartlyCoveredLines.ShouldBeEmpty(),
+            () => once.Methods.ShouldBe(new CoverageFigure(2, 2)));
+    }
 
     [Fact]
     public void Making_async_code_adds_no_branches() => Check(
@@ -285,7 +468,7 @@ public sealed class CoverageInstrumenterTests : IDisposable
             public static async Task<int> Run()
             {
                 await Task.Yield();
-                if (s_kind == 7)
+                if (s_kind == 7) //~
                 {
                     s_kind = 8;
                 }
@@ -303,7 +486,7 @@ public sealed class CoverageInstrumenterTests : IDisposable
             }
         }
         """,
-        "6/10", "2/2");
+        "5/10", "2/2");
 
     [Fact]
     public void Several_awaiting_catch_blocks_and_yield_in_a_try_add_no_branches() => Check(
@@ -380,7 +563,7 @@ public sealed class CoverageInstrumenterTests : IDisposable
             }
         }
         """,
-        "6/8", "1/1");
+        "5/8", "1/1");
 
     [Fact]
     public void What_says_so_is_left_out()
@@ -410,7 +593,8 @@ public sealed class CoverageInstrumenterTests : IDisposable
         ReportFileCoverage file = Assert.Single(coverage.Files!);
         Assert.Equal("1/4", Text(file.Lines));
         Assert.Equal(["9", "11", "14"], file.UncoveredLines);
-        Assert.Equal("1/4", Text(file.Methods));
+        // The lambda within a line is one too.
+        Assert.Equal("1/5", Text(file.Methods));
     }
 
     [Fact]
@@ -625,7 +809,7 @@ public sealed class CoverageInstrumenterTests : IDisposable
             }
         }
         """,
-        branches: "3/6",
+        branches: "2/6",
         methods: "3/4");
 
     /// <summary>In a debug build. In a release one the switch itself is a hidden point.</summary>
@@ -656,8 +840,8 @@ public sealed class CoverageInstrumenterTests : IDisposable
             }
             """));
 
-        // Of the four ways of the switch the first case ran, and the way past all of them leads to code that ran.
-        Assert.Single(coverage.Files!).Branches.ShouldBe(new CoverageFigure(3, 6));
+        // Of the four ways of the switch only the first case was taken: the code after it ran, but not since no case matched.
+        Assert.Single(coverage.Files!).Branches.ShouldBe(new CoverageFigure(2, 6));
     }
 
     /// <summary>Methods whose compiler-made parts have the name of one that is left out, or of none.</summary>

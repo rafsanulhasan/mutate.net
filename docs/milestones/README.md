@@ -20,7 +20,7 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | planned |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
 
@@ -75,7 +75,7 @@ Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes
 
 ## Preview 9
 
-Status: planned. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
+Status: in progress. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
 
 The work has six milestones. Whatever changes a verdict, the score or the mutants comes before the benchmarks, or they would have to run twice. There are
@@ -89,6 +89,12 @@ no dates, because 9.2 and 9.5 depend on causes that are not known yet.
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14 | planned, after 9.3 |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | planned, after 9.2, beside 9.3 and 9.4 |
 | [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | planned, last |
+
+Also in Preview 9, outside the six milestones:
+
+| What | What it adds | Status |
+| --- | --- | --- |
+| [Code coverage without hidden gaps](../code-coverage.md#two-gaps-that-other-tools-hide) | A lambda that never ran is shown as not covered, in every language whose tool can tell. An `if` without `else` whose condition was only ever true is shown as half covered. | done, merged ([PR 144](https://github.com/rafsanulhasan/mutate.net/pull/144)) |
 
 The items:
 

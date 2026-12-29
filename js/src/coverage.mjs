@@ -106,7 +106,7 @@ export function placeCounters(source, file, first = 0) {
       wrap(node.value, reach('lines', { line }));
     } else if (t.isFunction(node) && node.body) {
       const name = node.id?.name ?? node.key?.name ?? node.key?.id?.name ?? 'function';
-      const counter = reach('functions', { line: node.loc.start.line, name: `${name}:${node.loc.start.line}:${node.loc.start.column}` });
+      const counter = reach('functions', { line: node.loc.start.line, inline: node.loc.start.line === node.loc.end.line, name: `${name}:${node.loc.start.line}:${node.loc.start.column}` });
       if (t.isBlockStatement(node.body)) {
         into(node.body, counter);
       } else {
@@ -188,6 +188,8 @@ export function countersOf(root, files) {
         lines: [...ran].map(([line, covered]) => [line, Number(covered)]),
         branches: branches.map(({ id, line, name }) => [name, line, Number(reached.has(id))]),
         methods: functions.map(({ id, name }) => [name, Number(reached.has(id))]),
+        // The line around a function that is within it runs without the function.
+        parts: functions.filter((f) => f.inline).map(({ id, line, name }) => [name, line, Number(reached.has(id))]),
       };
     }
 

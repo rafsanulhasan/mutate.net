@@ -164,6 +164,21 @@ public sealed class JavaCodeCoverageTests : IDisposable
         report.Files!.Single(f => f.Path == "src/shop/Cart.java").UncoveredLines.ShouldBe(["4"]);
     }
 
+    [Theory]
+    [InlineData("lambda$total$0", 0, 1, "3")]
+    [InlineData("lambda$total$0", 1, 0, "")]
+    [InlineData("total", 0, 1, "")]
+    public void A_lambda_that_never_ran_leaves_its_line_partly_covered(string method, int covered, int missed, string partly)
+    {
+        string xml = $"""<report><package name="shop"><class name="shop/Cart" sourcefilename="Cart.java"><method name="{method}" desc="(I)I" line="3"><counter type="METHOD" missed="{missed}" covered="{covered}"/></method></class><sourcefile name="Cart.java"><line nr="3" mi="2" ci="2" mb="0" cb="0"/></sourcefile></package></report>""";
+
+        ReportFileCoverage file = JavaCodeCoverage.Read(xml, ["src"], ["src/shop/Cart.java"]).ToReport().Files!.ShouldHaveSingleItem();
+
+        Assert.Multiple(
+            () => string.Join(' ', file.PartlyCoveredLines).ShouldBe(partly),
+            () => file.Methods.ShouldBe(new CoverageFigure(covered, 1)));
+    }
+
     [Fact]
     public void Sources_can_be_in_the_projects_own_folder() =>
         JavaCodeCoverage.Read(Xml, ["."], ["shop/Cart.java"]).ToReport().Lines.ShouldBe(new CoverageFigure(1, 1));

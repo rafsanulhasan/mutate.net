@@ -399,7 +399,7 @@ public static class ReportFormats
         IReadOnlySet<int> uncovered = ReportFileCoverage.Expand(coverage?.UncoveredLines ?? []);
         IReadOnlySet<int> partly = ReportFileCoverage.Expand(coverage?.PartlyCoveredLines ?? []);
         string Number(int line) => uncovered.Contains(line) ? $"<td class=\"n uncovered\" title=\"No test runs this line\">{line.ToString(s_invariant)}</td>"
-            : partly.Contains(line) ? $"<td class=\"n partly\" title=\"The tests do not run every branch of this line\">{line.ToString(s_invariant)}</td>"
+            : partly.Contains(line) ? $"<td class=\"n partly\" title=\"The tests do not run every branch or lambda of this line\">{line.ToString(s_invariant)}</td>"
             : $"<td class=\"n\">{line.ToString(s_invariant)}</td>";
 
         var byLine = file.Mutants.GroupBy(m => m.Location.StartLine).ToDictionary(g => g.Key, g => g.ToList());

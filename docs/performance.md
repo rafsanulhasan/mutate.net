@@ -263,7 +263,8 @@ the mutants, since this run goes through them one process at a time; the run the
 `--no-code-coverage` leaves it out.
 
 The other languages measure it with their own tools, also in one more run of the tests over the original code, next to the build of the mutants where the
-build tool allows it. On the Calculator that added 0.1 s or less in Go, Rust, Python and TypeScript, 0.1 s in C, 0.5 s in Java and 0.6 s in PHP. In C++ it
+build tool allows it. On the Calculator that added 0.1 s or less in Go, Rust, Python and TypeScript, 0.1 s in C, 0.5 s in Java and 0.6 s in PHP. In PHP with Xdebug the measuring itself takes
+about half as long again since Preview 9 (13.9 s instead of 9.3 s for the Calculator's 155 tests), because it reads which way each condition went after every test. In C++ it
 added 7 s to a first run of 18 s, since the code is compiled a second time with coverage switched on. Later runs with the same output folder compile only what changed,
 and took as long with it as without.
 

@@ -96,8 +96,16 @@ describe('a run', () => {
     assert.deepEqual(files['a.js'].lines, [[1, 1], [2, 1], [3, 1]]);
     assert.deepEqual(files['a.js'].branches.map(([, line, ran]) => [line, ran]), [[3, 1], [3, 0]]);
     assert.deepEqual(files['a.js'].methods.map(([, ran]) => ran), [1, 1]);
-    assert.deepEqual(files['b.js'], { lines: [[1, 0]], branches: [], methods: [] });
+    assert.deepEqual(files['b.js'], { lines: [[1, 0]], branches: [], methods: [], parts: [] });
+    assert.deepEqual(files['a.js'].parts, [['function:1:14', 1, 1]]);
     assert.equal(process.env.MUTATE_COVERED, undefined);
+  });
+
+  test('tells a function within a line that nobody calls', async () => {
+    writeFileSync(path.join(root, 'c.js'), 'const never = () => 1, once = () => 2;\nonce([].map((n) => n + 1));\n');
+    const { files } = await measure(['c.js'], 'node c.js');
+    assert.deepEqual(files['c.js'].lines, [[1, 1], [2, 1]]);
+    assert.deepEqual(files['c.js'].parts.map(([, line, ran]) => [line, ran]), [[1, 0], [1, 1], [2, 0]]);
   });
 
   test('says when no counter was reached', async () => {

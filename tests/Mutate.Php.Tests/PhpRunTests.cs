@@ -133,7 +133,7 @@ public sealed class PhpRunTests : IDisposable
 
         ReportCoverage report = (await MeasureAsync(engine, project)).ToReport();
 
-        Assert.Equal("lines 95.0% (19/20) · branches 95.5% (21/22) · methods 87.5% (7/8)", report.Text());
+        Assert.Equal("lines 95.0% (19/20) · branches 100.0% (12/12) · methods 87.5% (7/8)", report.Text());
         Assert.Null(report.Note);
         Assert.Equal("src/Calculator.php", Assert.Single(report.Files!).Path);
 
@@ -142,6 +142,84 @@ public sealed class PhpRunTests : IDisposable
         Assert.Equal((2, 8), (some.Methods!.Covered, some.Methods.Total));
 
         Assert.True((await MeasureAsync(engine, project, files: MutationFilter.All with { ExcludeFiles = ["src/**"] })).IsEmpty);
+    }
+
+    [Fact]
+    public async Task Xdebug_tells_an_if_that_was_only_true_and_a_closure_that_never_ran()
+    {
+        PhpEngine engine = Engine();
+        Assert.SkipUnless(await HasAsync(engine, "xdebug"), "Xdebug is not installed.");
+        string project = await ProjectAsync();
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "src", "Shop.php"),
+            """
+            <?php
+            namespace Calculator;
+            final class Shop
+            {
+                public static function discount(int $total): int
+                {
+                    $off = 0;
+                    if ($total > 10) {
+                        $off = 1;
+                    }
+                    return $off;
+                }
+                public static function both(int $total): int
+                {
+                    if ($total > 10) {
+                        $total--;
+                    }
+                    return $total;
+                }
+                public static function names(array $all): array
+                {
+                    return array_map(fn (int $n) => $n + 1, $all);
+                }
+                public static function sum(array $all): int
+                {
+                    $sum = 0;
+                    foreach ($all as $n) {
+                        if ($n > 1) {
+                            $sum += $n;
+                        }
+                    }
+                    return $sum;
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "tests", "ShopTest.php"),
+            """
+            <?php
+            namespace Calculator\Tests;
+            use Calculator\Shop;
+            final class ShopTest extends \PHPUnit\Framework\TestCase
+            {
+                public function testHigh(): void
+                {
+                    self::assertSame(1, Shop::discount(50));
+                    self::assertSame(49, Shop::both(50));
+                    self::assertSame([], Shop::names([]));
+                }
+                public function testLow(): void
+                {
+                    self::assertSame(5, Shop::both(5));
+                    self::assertSame(5, Shop::sum([1, 2, 3]));
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        ReportFileCoverage file = (await MeasureAsync(engine, project)).ToReport().Files!.Single(f => f.Path == "src/Shop.php");
+
+        Assert.Multiple(
+            () => file.UncoveredLines.ShouldBeEmpty(),
+            () => file.PartlyCoveredLines.ShouldBe(["8", "22"]),
+            // PHP asks twice in a foreach.
+            () => file.Branches.ShouldBe(new CoverageFigure(9, 10)),
+            () => file.Methods.ShouldBe(new CoverageFigure(4, 5)));
     }
 
     [Fact]
