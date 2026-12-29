@@ -453,6 +453,9 @@ public sealed class MtpTestRunner : ITestRunner
     /// </summary>
     private static readonly TimeSpan s_minOverhead = TimeSpan.FromMilliseconds(1);
 
+    /// <summary>How long to wait at most for a word that a place in the pool is free before looking again.</summary>
+    private static readonly TimeSpan s_lookAgain = TimeSpan.FromMilliseconds(250);
+
     private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
 
     private async Task<CoverageBatch> RunCoverageBatchAsync(TestHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
@@ -915,6 +918,7 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         int most = Math.Max(_options.Concurrency, _options.MaxConcurrency ?? 0);
+        Task<bool>? returnedOne = null;
         while (true)
         {
             if (startWhenNoneIdle && await TryReserveAsync(most, cancellationToken))
@@ -927,7 +931,23 @@ public sealed class MtpTestRunner : ITestRunner
                 return null;
             }
 
-            if (await _idle.Reader.ReadAsync(cancellationToken) is { } returned)
+            // Not every place that comes free is announced: a start that memory did not allow gives its place back without a word, and
+            // memory itself comes back that way. So look again now and then, or the last ones to wait could wait forever.
+            returnedOne ??= _idle.Reader.WaitToReadAsync(cancellationToken).AsTask();
+            await Task.WhenAny(returnedOne, Task.Delay(s_lookAgain, cancellationToken));
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!returnedOne.IsCompleted)
+            {
+                continue;
+            }
+
+            if (!await returnedOne)
+            {
+                throw new ChannelClosedException();
+            }
+
+            returnedOne = null;
+            if (_idle.Reader.TryRead(out TestHost? returned) && returned is not null)
             {
                 return returned;
             }

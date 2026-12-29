@@ -1962,6 +1962,27 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task A_place_that_comes_free_without_a_word_is_still_found()
+    {
+        // Another test project keeps the only place in memory, so the first host here waits for it, with the one place of the pool.
+        Memory memory = Memory.For(hosts: 1);
+        HostMemory.Pool other = memory.Shared.Join(() => Task.FromResult(false));
+        other.Starting();
+        other.Started(1_000_000);
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1));
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 1, memory: memory.Shared), platforms);
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(Token);
+        Task<MutantRunResult> first = runner.RunMutantAsync(1, ["a"], s_long, stop.Token);
+        Task<MutantRunResult> second = runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, hitLimit: 0, Token);
+        await Task.Delay(50, Token);
+
+        await stop.CancelAsync();
+
+        await Should.ThrowAsync<OperationCanceledException>(() => first);
+        (await second.WaitAsync(TimeSpan.FromSeconds(30), Token)).Status.ShouldBe(MutantStatus.Killed);
+    }
+
+    [Fact]
     public async Task A_host_that_is_done_ends_when_memory_has_become_short()
     {
         Memory memory = Memory.For(hosts: 3);
