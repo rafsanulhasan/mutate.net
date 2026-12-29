@@ -19,6 +19,8 @@ function mutatePlugin(project) {
 }
 
 export async function startVitestRunner({ root, mutate = [], excludeMutators = [], setupFile, maxWorkers, project = analyzeProject(root, findFiles(root, mutate), { excludeMutators }) }) {
+  // Vitest starts a process for every test file of every run. Node.js then loads Vitest itself, and jsdom, as compiled before.
+  process.env.NODE_COMPILE_CACHE ??= path.join(root, '.mutate', 'node-compile-cache');
   const { createVitest } = await import(pathToFileURL(resolveVitest(root)).href);
   const results = new Map();
   let onResult = null;
@@ -29,9 +31,22 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
     },
   };
 
+  // Where each test file goes in the next run. Vitest's own order (failed and slow files first) would undo the caller's.
+  let order = new Map();
+  class CallerSequencer {
+    shard(files) {
+      return files;
+    }
+
+    sort(files) {
+      return [...files].sort((a, b) => (order.get(a.moduleId) ?? 0) - (order.get(b.moduleId) ?? 0));
+    }
+  }
+
   const vitest = await createVitest(
     {
       root,
+      sequence: { sequencer: CallerSequencer },
       watch: false,
       reporters: [reporter],
       silent: true,
@@ -72,7 +87,16 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
     }
   }
 
+  /**
+   * With `on`, the test process itself stops at the first failure. Cancelling from here comes too late when the next test
+   * never ends: the mutant would time out although a test had found it.
+   */
+  function stopAtFailure(on) {
+    for (const p of vitest.projects) p.config.bail = on ? 1 : 0;
+  }
+
   async function coverage() {
+    stopAtFailure(false);
     provide(0, true);
     results.clear();
     const run = await vitest.runTestSpecifications(specifications, true);
@@ -101,6 +125,7 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
   // Tests are ids from the coverage pass, or { id, file } when this process did not run the coverage pass itself.
   async function runMutant(mutant, tests, hitLimit = 0) {
     provide(mutant, false, hitLimit);
+    stopAtFailure(true);
     results.clear();
     const byFile = new Map();
     for (const spec of specifications) byFile.set(spec.moduleId, spec);
@@ -116,6 +141,7 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
       }
     }
 
+    order = new Map([...files.keys()].map((file, i) => [file, i]));
     const specs = [...files].map(([file, ids]) => byFile.get(file).project.createSpecification(file, { testIds: ids }));
     let killedBy = null;
     let limitReached = false;
