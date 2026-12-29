@@ -7,7 +7,7 @@ public sealed class FraudMapperTests
     private static readonly DateOnly Today = new(2026, 6, 15);
 
     private static ProductContract Contract(int term, DateOnly start, decimal amount = 1234.5m) =>
-        new(Guid.Parse("0123456789abcdef0123456789abcdef"), Guid.NewGuid(), Guid.NewGuid(), "FRA5", amount, term, 0.0425m, ProductTier.Silver, start);
+        new(Guid.Parse("ab23456789abcdef0123456789abcdef"), Guid.NewGuid(), Guid.NewGuid(), "FRA5", amount, term, 0.0425m, ProductTier.Silver, start);
 
     [Theory]
     [InlineData(0, "open-ended")]
@@ -19,7 +19,7 @@ public sealed class FraudMapperTests
     public void View_shows_reference_amount_and_status()
     {
         FraudView view = FraudMapper.ToView(Contract(12, Today.AddMonths(-13)), Today);
-        Assert.Equal("FRA5-01234567", view.Reference);
+        Assert.Equal("FRA5-AB234567", view.Reference);
         Assert.Equal("1,234.50", view.Amount);
         Assert.Equal("silver", view.Tier);
         Assert.Equal("ended", view.Status);

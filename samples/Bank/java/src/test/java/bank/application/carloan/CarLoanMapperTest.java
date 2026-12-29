@@ -17,7 +17,7 @@ class CarLoanMapperTest {
 
     private static ProductContract contract(int term, LocalDate start, String amount) {
         return new ProductContract(
-            UUID.fromString("01234567-89ab-cdef-0123-456789abcdef"),
+            UUID.fromString("ab234567-89ab-cdef-0123-456789abcdef"),
             UUID.randomUUID(),
             UUID.randomUUID(),
             CarLoanService.PRODUCT_CODE,
@@ -40,7 +40,7 @@ class CarLoanMapperTest {
     @Test
     void viewShowsReferenceAmountAndStatus() {
         CarLoanView view = CarLoanMapper.toView(contract(12, TODAY.minusMonths(13), "1234.50"), TODAY);
-        assertEquals("CAR7-01234567", view.reference());
+        assertEquals("CAR7-AB234567", view.reference());
         assertEquals("1,234.50", view.amount());
         assertEquals("silver", view.tier());
         assertEquals("ended", view.status());
