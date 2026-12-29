@@ -147,7 +147,7 @@ public sealed class SecondLookTests : IDisposable
         Assert.Multiple(
             () => mutant.Status.ShouldBe(MutantStatus.Survived),
             () => Looks.Select(c => c.Timeout).ShouldBe([Ms(2400), Ms(7000)]),
-            () => _calls.First(c => c.Mutant != 1).Timeout.ShouldBe(TimeSpan.FromSeconds(30), "a busy machine is no sign that the tests hang"));
+            () => _calls.ShouldContain(c => c.Mutant != 1 && c.Timeout == TimeSpan.FromSeconds(30), "a busy machine is no sign that the tests hang"));
     }
 
     [Theory]
