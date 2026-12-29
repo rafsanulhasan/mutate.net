@@ -79,12 +79,12 @@ Status: planned. Preview 9 is about stability and performance: it fixes what is 
 found so far. The only new features are `--audit` and four settings that Stryker.NET users need.
 
 The work has six milestones. Whatever changes a verdict, the score or the mutants comes before the benchmarks, or they would have to run twice. There are
-no dates, because 9.2 and 9.5 depend on causes that are not known yet.
+no dates, because 9.5 depends on causes that are not known yet.
 
 | Milestone | What it covers | Items | Status |
 | --- | --- | --- | --- |
 | [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac |
-| [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | planned, after 9.1 |
+| [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done |
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | | planned, after 9.2 |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14 | planned, after 9.3 |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | planned, after 9.2, beside 9.3 and 9.4 |
@@ -96,7 +96,7 @@ The items:
 | ---: | --- | --- |
 | 1 | Same verdicts after the .NET speed work | Proof that the faster runs of preview 8 judge every mutant as before. |
 | 2 | Bank score against Stryker.NET | An explanation, mutant by mutant, of why the two tools score the Bank sample differently. |
-| 3 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([today's limit](../incremental.md)). Rust verdicts are reused too. |
+| 3 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([when a verdict is reused](../incremental.md#when-a-verdict-is-reused)). Rust verdicts are reused too. |
 | 4 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. |
 | 5 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. |
 | 6 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. |
@@ -144,6 +144,22 @@ Done when:
 - With 1 GB of memory, the Bank run finishes or stops with a clear message.
 
 ### 9.2 Verdicts to trust
+
+What came of it:
+
+- **Reusing verdicts stays on by default.** After every kind of change listed below, a run that reuses verdicts gave the same ones as `--force`. That was tried
+  in C#, F#, JavaScript, Rust, Go, Python, Java, C and PHP. In C# and F# an edit tests again only the mutants whose tests can reach it; in the other languages any
+  edit in the project tests every mutant again, which is safe but slower. See [when a verdict is reused](../incremental.md#when-a-verdict-is-reused).
+- **The faster runs of preview 8 judge as before.** With every test in a fresh process, all 604 mutants of the Calculator and 349 of the 3,473 of the Bank's
+  `Bank.Application` got the same verdict again ([`--audit`](../audit.md)).
+- **Five runs agree.** All 3,473 mutants of `Bank.Application` and all 604 of the Calculator ended the same in each of five runs, but for six of the Calculator that were
+  killed in one and reached the hit limit in another. This needed a fixed order in the Bank's month-end test, which had depended on random numbers.
+- **The Bank's score against Stryker.NET** is explained [mutant by mutant](../comparison.md#why-the-banks-score-is-81-here-and-76-with-strykernet): the same mutant gets
+  the same verdict in 2,417 of 2,430 cases, and the two make different mutants.
+- **Edits made by hand** agree in C#, JavaScript, Rust, Go and Python. In C#, one killed and one surviving mutant of every mutator that turned up in 19 projects was
+  compared. This found two wrong verdicts, both fixed. In Razor Pages, a form whose only `asp-route-*` attribute was removed kept its `action`. In Blazor, a changed `@rendermode`
+  survived, because ASP.NET reads it once per process; `--audit` finds that one as well. The mutants of
+  architecture rules (`arch.*`) have no text to put in, so all 15 of the test project were written by hand once; they agree too.
 
 Done when:
 

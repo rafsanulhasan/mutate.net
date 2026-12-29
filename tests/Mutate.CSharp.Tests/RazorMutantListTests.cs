@@ -158,12 +158,12 @@ public sealed class RazorMutantListTests
             9 blazor.remove-event-handler: @onclick="() => Count--" => @* removed *@
             9 blazor.remove-event-modifier: @onclick:stopPropagation => @* removed *@
             9 blazor.remove-markup: Remove => @* removed *@
-            10 blazor.remove-attribute: @bind="Name" => @* removed *@
+            10 blazor.remove-attribute: @bind="Name" => @* @bind="Name" without showing the value *@
             10 blazor.bind-one-way: @bind="Name" => @* @bind keeps showing the value but no longer writes it back *@
             10 blazor.remove-static-attribute: type="number" => @* removed *@
-            10 blazor.remove-attribute: @bind-value="Count" => @* removed *@
+            10 blazor.remove-attribute: @bind-value="Count" => @* @bind-value="Count" without showing the value *@
             10 blazor.bind-one-way: @bind-value="Count" => @* @bind keeps showing the value but no longer writes it back *@
-            11 blazor.remove-attribute: @bind="Name" => @* removed *@
+            11 blazor.remove-attribute: @bind="Name" => @* @bind="Name" without showing the value *@
             11 blazor.bind-one-way: @bind="Name" => @* @bind keeps showing the value but no longer writes it back *@
             11 blazor.skip-bind-after: Changed => global::System.Threading.Tasks.Task.CompletedTask
             11 blazor.remove-ref: @ref="_input" => @* removed *@

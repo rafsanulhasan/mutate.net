@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text.RegularExpressions;
 using MutateNet.Core;
 using MutateNet.Go;
 using MutateNet.JavaScript;
@@ -50,6 +51,7 @@ public sealed class HandEditTests(ITestOutputHelper log) : IDisposable
         { "tests/fixtures", "VsTest/Pricing", "VsTest/Pricing.NUnit.Tests" },
         { "samples/Calculator/csharp", "Calculator", "Calculator.UnitTests" },
         { "samples/Calculator/csharp", "Calculator.Store", "Calculator.Store.Tests" },
+        { "samples/Calculator/csharp", "Calculator.Web", "Calculator.PlaywrightTests" },
         { "samples/Bank/csharp", "src/Bank.Domain", "tests/Bank.Domain.XunitV3.Tests" },
         { "samples/Bank/csharp", "src/Bank.Application", "tests/Bank.Application.IntegrationTests" },
         { "samples/Bank/csharp", "src/Bank.Infrastructure", "tests/Bank.Application.IntegrationTests" },
@@ -66,6 +68,15 @@ public sealed class HandEditTests(ITestOutputHelper log) : IDisposable
         Assert.SkipUnless(s_scope is not null || (folder, project) == ("tests/fixtures", "Calculator"), $"Set {HandEdits.Variable} to mutators or all to check this project.");
         string repository = Path.Combine(_root, "repository");
         CopyCode(Path.Combine(Repository(), folder), repository);
+        if (!File.Exists(Path.Combine(repository, "Directory.Build.props")))
+        {
+            // The Calculator's settings are those of all samples, two folders up.
+            foreach (string settings in Directory.GetFiles(Path.Combine(Repository(), "samples"), "Directory.*.props"))
+            {
+                File.Copy(settings, Path.Combine(repository, Path.GetFileName(settings)));
+            }
+        }
+
         string testProject = Path.Combine(tests, Path.GetFileName(tests) + ".csproj");
         IReadOnlyList<Mutant> mutants = await RunAsync(
             "--project", Path.Combine(repository, project, Path.GetFileName(project) + ".csproj"), "--test-project", Path.Combine(repository, testProject));
@@ -192,10 +203,42 @@ await File.WriteAllTextAsync(Path.Combine(copy, project, "MutantHelpers.g.cs"), 
             "blazor.remove-child-content" when EndOfTag(source, end) is var open and > 0 =>
                 source[..(open + 1)] + source[source.IndexOf("</" + original[1..], open, StringComparison.Ordinal)..],
             "razorpages.remove-section" when source.IndexOf("\n}", end, StringComparison.Ordinal) is var close and > 0 => source[..start] + source[(close + 2)..],
+            // Razor's own way to write a plain element: <!form ...>...</!form>.
+            "razorpages.skip-tag-helper" => WithTag(source, start, end, "!" + original[1..]),
+            "playwright.page.lose-role" => WithTag(source, start, end, replacement[1..]),
+            "playwright.page.hide-element" => With(original.TrimEnd('/', '>') + " style=\"visibility: hidden\"" + original[original.TrimEnd('/', '>').Length..]),
+            "blazor.bind-one-way" => Bind(source, start, end, shown: true),
+            "blazor.remove-attribute" when original.StartsWith("@bind", StringComparison.Ordinal) => Bind(source, start, end, shown: false),
             // Inside a tag there is no room for a comment.
             _ when replacement == "@* removed *@" && !original.StartsWith('<') && original.Contains('=', StringComparison.Ordinal) => With(""),
             _ => null,
         };
+    }
+
+    /// <summary>Changes the name of an element, in its closing tag too.</summary>
+    private static string WithTag(string source, int start, int end, string name)
+    {
+        int open = EndOfTag(source, end), close = source[open - 1] == '/' ? -1 : source.IndexOf($"</{source[(start + 1)..end]}>", open, StringComparison.Ordinal);
+        return source[..start] + "<" + name + (close < 0 ? source[end..] : source[end..close] + "</" + name + ">" + source[(close + end - start + 2)..]);
+    }
+
+    /// <summary>Splits <c>@bind</c> into its two halves and leaves one out: writing back what is typed (when <paramref name="shown"/>), or showing the value.</summary>
+    private static string Bind(string source, int start, int end, bool shown)
+    {
+        int close = EndOfTag(source, end);
+        string rest = source[end..close];
+        Match bind = Regex.Match(source[start..end], "(@bind(?:-\\w+)?)=\"@?(.*)\"");
+        string name = bind.Groups[1].Value, target = bind.Groups[2].Value, assign = $"{target} = {(shown ? target : "__v")}";
+        Match after = Regex.Match(rest, "\\s*@bind(?:-\\w+)?:after=\"(\\w+)\""), on = Regex.Match(rest, "\\s*@bind(?:-\\w+)?:event=\"(\\w+)\"");
+        string set = after.Success ? $"__v => {{ {assign}; return {after.Groups[1].Value}(); }}" : $"__v => {assign}";
+        rest = after.Success ? rest.Replace(after.Value, "", StringComparison.Ordinal) : rest;
+        if (shown)
+        {
+            return $"{source[..start]}{name}:get=\"{target}\" {name}:set=\"@({set})\"{rest}{source[close..]}";
+        }
+
+        rest = on.Success ? rest.Replace(on.Value, "", StringComparison.Ordinal) : rest;
+        return $"{source[..start]}@{(on.Success ? on.Groups[1].Value : "onchange")}=\"@(Microsoft.AspNetCore.Components.EventCallback.Factory.CreateBinder(this, {set}, {target}))\"{rest}{source[close..]}";
     }
 
     /// <summary>The first <c>&gt;</c> that is not between quotes.</summary>

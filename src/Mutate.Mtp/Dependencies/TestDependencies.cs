@@ -150,13 +150,16 @@ public sealed class TestDependencies : ITestDependencies
     public string Whole => Hash([_common, _whole.Value]);
 
     /// <inheritdoc/>
-    public IReadOnlyList<string?> Fingerprints(IReadOnlyList<string?> tests, IReadOnlySet<string> testClasses, Func<int, IEnumerable<string>> files, IReadOnlyCollection<string> staticFiles)
+    public IReadOnlyList<string?> Fingerprints(IReadOnlyList<TestName> tests, IReadOnlyCollection<TestName> application, Func<int, IEnumerable<string>> files, IReadOnlyCollection<string> staticFiles)
     {
         ArgumentNullException.ThrowIfNull(tests);
-        ArgumentNullException.ThrowIfNull(testClasses);
+        ArgumentNullException.ThrowIfNull(application);
         ArgumentNullException.ThrowIfNull(files);
         ArgumentNullException.ThrowIfNull(staticFiles);
+        ILookup<string, string?> methods = application.Where(t => t.Class is not null).Distinct().ToLookup(t => t.Class!, t => t.Method, StringComparer.Ordinal);
+        HashSet<string> testClasses = [.. methods.Select(c => c.Key)];
         var closures = new Dictionary<string, Closure>(StringComparer.Ordinal);
+        var single = new Dictionary<TestName, Closure>();
         foreach (string name in testClasses)
         {
             if (_graph.Find(name) is { } type)
@@ -173,16 +176,31 @@ public sealed class TestDependencies : ITestDependencies
         var result = new string?[tests.Count];
         for (int i = 0; i < tests.Count; i++)
         {
-            if (unknown || tests[i] is not { } name || !closures.TryGetValue(name, out Closure? closure))
+            if (unknown || tests[i].Class is not { } name || !closures.TryGetValue(name, out Closure? closure))
             {
                 // A framework that names no class, or code that no symbols lead to.
                 result[i] = Fingerprint(null, forAll);
                 continue;
             }
 
+            string own = "";
+            if (tests[i].Method is { } method && _graph.Find(name) is { } testClass && TestsAreApart(testClass) && methods[name].OfType<string>().Where(m => m != method).ToHashSet(StringComparer.Ordinal) is { Count: > 0 } others)
+            {
+                own = method;
+                if (!single.TryGetValue(tests[i], out Closure? one))
+                {
+                    one = new Closure(_graph);
+                    one.HandOver(_graph.IdOf(testClass), others);
+                    one.Finish();
+                    single.Add(tests[i], one);
+                }
+
+                closure = one;
+            }
+
             // Mutants reached through a door the graph does not know, such as reflection inside a package.
             string[] unseen = [.. files(i).Distinct(StringComparer.OrdinalIgnoreCase).Where(f => !Sees(f, closure, forAll)).Order(StringComparer.Ordinal)];
-            string key = string.Join('\0', [name, .. unseen]);
+            string key = string.Join('\0', [name, own, .. unseen]);
             if (!hashes.TryGetValue(key, out string? hash))
             {
                 Closure? all = closure;
@@ -213,6 +231,32 @@ public sealed class TestDependencies : ITestDependencies
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// True when one test of the class cannot leave something behind for the next one in the class: then the code of the other tests does not count
+    /// for it. The class has no static field that can change, no object that its tests share, and no test that waits for another.
+    /// </summary>
+    private bool TestsAreApart(TypeDefinition type)
+    {
+        for (TypeDefinition? t = type; t is not null; t = _graph.BaseOf(t))
+        {
+            // NUnit runs all tests of a class on one instance, unless told otherwise.
+            bool oneInstance = t.Module.AssemblyReferences.Any(r => r.Name.StartsWith("nunit", StringComparison.OrdinalIgnoreCase));
+            // F# keeps the values of a module somewhere else, behind static properties.
+            bool module = t.HasCustomAttributes && t.CustomAttributes.Any(a => a.AttributeType.Name == "CompilationMappingAttribute");
+            if (t.Fields.Any(f => !f.HasConstant && (f.IsStatic || oneInstance) && !(f.IsInitOnly && IsPlain(f.FieldType)))
+                || t.Properties.Any(p => (module && !(p.SetMethod is null && IsPlain(p.PropertyType))) || (p.HasCustomAttributes && p.CustomAttributes.Any(a => a.AttributeType.Name.Contains("DataSource", StringComparison.Ordinal))))
+                || t.Methods.Any(m => (m is { IsConstructor: true, IsStatic: false } && m.Parameters.Any(p => p.ParameterType.Name != "ITestOutputHelper"))
+                    || (m.HasCustomAttributes && m.CustomAttributes.Any(a => a.AttributeType.Name.Split('`')[0] is "DependsOnAttribute" or "OrderAttribute" or "NotInParallelAttribute"))))
+            {
+                return false;
+            }
+        }
+
+        return true;
+
+        static bool IsPlain(Mono.Cecil.TypeReference type) => type.IsPrimitive || type.FullName == "System.String";
     }
 
     /// <summary>What counts for every test: set-up code, and types of the test project that no test names, which a framework may find.</summary>
@@ -392,7 +436,9 @@ public sealed class TestDependencies : ITestDependencies
         }
 
         /// <summary>A library gets the type: every member of it, of its bases and of what it holds may be used.</summary>
-        public void HandOver(int id)
+        /// <param name="id">The type.</param>
+        /// <param name="without">The names of methods that do not count, unless something else uses them.</param>
+        public void HandOver(int id, HashSet<string>? without = null)
         {
             var types = new Stack<int>([id]);
             while (types.TryPop(out int type))
@@ -404,7 +450,7 @@ public sealed class TestDependencies : ITestDependencies
 
                 Use(type);
                 CodeGraph.Node node = graph.Nodes[type];
-                foreach (MethodDefinition method in node.Type.Methods)
+                foreach (MethodDefinition method in node.Type.Methods.Where(m => without?.Contains(m.Name) != true))
                 {
                     Use(graph.IdOf(method));
                 }

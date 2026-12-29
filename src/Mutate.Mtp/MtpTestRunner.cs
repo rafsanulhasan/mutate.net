@@ -437,8 +437,8 @@ public sealed class MtpTestRunner : ITestRunner
         // A batch shares its list of mutants.
         var files = new Dictionary<IReadOnlyList<int>, string[]>(ReferenceEqualityComparer.Instance);
         IReadOnlyList<string?> fingerprints = dependencies.Fingerprints(
-            [.. covered.Select(t => Tests[t.TestId].ClassName)],
-            discovered.Select(t => t.ClassName).OfType<string>().ToHashSet(StringComparer.Ordinal),
+            [.. covered.Select(t => new TestName(Tests[t.TestId].ClassName, Tests[t.TestId].MethodName))],
+            [.. discovered.Select(t => new TestName(t.ClassName, t.MethodName)).Distinct()],
             i => files.TryGetValue(covered[i].CoveredMutantIds, out string[]? known) ? known : files[covered[i].CoveredMutantIds] = [.. FilesOf(covered[i].CoveredMutantIds)],
             [.. FilesOf(staticHits)]);
         return [.. covered.Select((t, i) => t with { Fingerprint = fingerprints[i] is { } fingerprint ? fingerprint + _inputs : null })];

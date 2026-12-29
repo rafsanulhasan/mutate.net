@@ -222,6 +222,26 @@ public sealed class StaticInitializationTests
         AssertFresh(result, "n > 3", fresh);
     }
 
+    // A library reads an attribute once and keeps what it said, as ASP.NET does with a component's @rendermode.
+    [Theory]
+    [InlineData("System.Attribute", true)]
+    [InlineData("Marker", true)]
+    [InlineData("System.EventArgs", false)]
+    [InlineData("System.Collections.Generic.List<int>", false)]
+    public void The_code_of_an_attribute_needs_a_fresh_host(string parent, bool fresh)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate($$"""
+            public class Marker : System.Attribute { }
+
+            public class C : {{parent}}
+            {
+                public bool Mode(int n) => n > 3;
+            }
+            """);
+
+        AssertFresh(result, "n > 3", fresh);
+    }
+
     private static void AssertFresh(CSharpMutationResult result, string original, bool fresh)
     {
         Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == original)];

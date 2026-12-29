@@ -39,6 +39,9 @@ The same goes for a static cache that is filled entry by entry: `TryGetValue`, `
 that only runs when an entry is already there runs every test in a fresh process. Not found: a cache in an instance field, also when the object itself
 is shared (a singleton), and one that is checked in one method and filled in another.
 
+**Attributes** (C#). Libraries read an attribute once and keep what it said. So a mutant in a class that derives from `System.Attribute` runs its tests in a fresh process too. The
+`@rendermode` of a Blazor component is one: Razor writes it as an attribute, and ASP.NET asks for it once per process.
+
 **Results that tests share.** The same is true when a test keeps a result for the other tests, such as `static readonly Lazy<Result> s_result = new(() =>
 Run(...))`. The code behind it runs in one test only, whichever comes first, so every mutant it reaches runs every test in a fresh process. In
 mutate.net's own C# project one such field did that to 1,329 of 8,167 mutants. If the result is quick to make, let every test make its own.

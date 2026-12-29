@@ -1225,7 +1225,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
-    public async Task The_fingerprints_are_asked_for_by_class_and_by_the_files_of_the_mutants_that_a_test_reached()
+    public async Task The_fingerprints_are_asked_for_by_test_and_by_the_files_of_the_mutants_that_a_test_reached()
     {
         ITestDependencies dependencies = Fingerprints("one", null);
         string?[][] reached = [];
@@ -1235,7 +1235,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             reached = [[.. files(0)], [.. files(1)], [.. files(0)]];
         });
         var platforms = new FakePlatforms(
-            new FakeTest("a", new() { [1] = 1, [2] = 1, [3] = 1 }) with { Discovered = new DiscoveredTest("a", "a", ClassName: "Shop.OrderTests") },
+            new FakeTest("a", new() { [1] = 1, [2] = 1, [3] = 1 }) with { Discovered = new DiscoveredTest("a", "a", ClassName: "Shop.OrderTests", MethodName: "Adds") },
             new FakeTest("b", new() { [4] = 1 }) with { Discovered = new DiscoveredTest("b", "b", ClassName: "Shop.PriceTests") });
         MtpTestRunnerOptions options = Options();
         await using MtpTestRunner runner = NewRunner(new MtpTestRunnerOptions
@@ -1256,8 +1256,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => coverage.Tests.Select(t => t.Fingerprint).ShouldBe(["one", null]),
             () => reached.ShouldBe([["Order.cs", "Line.cs"], [], ["Order.cs", "Line.cs"]]),
             () => dependencies.Received(1).Fingerprints(
-                Arg.Is<IReadOnlyList<string?>>(t => t.SequenceEqual(new[] { "Shop.OrderTests", "Shop.PriceTests" })),
-                Arg.Is<IReadOnlySet<string>>(t => t.SetEquals(new[] { "Shop.OrderTests", "Shop.PriceTests" })),
+                Arg.Is<IReadOnlyList<TestName>>(t => t.SequenceEqual(new TestName[] { new("Shop.OrderTests", "Adds"), new("Shop.PriceTests", null) })),
+                Arg.Is<IReadOnlyCollection<TestName>>(t => t.SequenceEqual(new TestName[] { new("Shop.OrderTests", "Adds"), new("Shop.PriceTests", null) })),
                 Arg.Any<Func<int, IEnumerable<string>>>(),
                 Arg.Is<IReadOnlyCollection<string>>(f => f.Count == 0)));
     }

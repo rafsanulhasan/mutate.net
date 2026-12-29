@@ -148,7 +148,7 @@ public sealed class LanguageRunTests : IDisposable
         await _cli.RunAsync("--reporter", "json");
 
         Assert.Contains("placing mutants\nTypeScript checker (typescript 5.9.3): 1 of 2 mutants do not compile and are not tested; 3 checks in 4 files, 50 ms\nmutate.net V: testing", output, StringComparison.Ordinal);
-        Assert.Equal([true, true, false, true], _core.Calls.Select(c => c.Arguments.Contains("--checker")));
+        Assert.Equal([true, true, false, true], _core.Calls.Where(c => !c.Arguments.Contains("--version")).Select(c => c.Arguments.Contains("--checker")));
     }
 
     [Fact]

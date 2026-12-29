@@ -68,8 +68,12 @@ public sealed class TestDependenciesTests : IDisposable
     private IReadOnlyList<string?> Read(string application, string[] tests, Func<int, IEnumerable<string>>? files = null, string[]? staticFiles = null)
     {
         TestDependencies dependencies = TestDependencies.Load(application, _root, () => _files).ShouldNotBeNull();
-        return dependencies.Fingerprints(tests, tests.ToHashSet(StringComparer.Ordinal), files ?? (_ => []), staticFiles ?? []);
+        return dependencies.Fingerprints([.. tests.Select(Name)], [.. tests.Select(Name)], files ?? (_ => []), staticFiles ?? []);
     }
+
+    // "Shop.AddTests" is a class, "Shop.AddTests.Adds()" a test in it.
+    private static TestName Name(string test) =>
+        test.EndsWith("()", StringComparison.Ordinal) && test.LastIndexOf('.') is var dot ? new(test[..dot], test[(dot + 1)..^2]) : new(test, null);
 
     private string[] Changed(string edited)
     {
@@ -160,6 +164,37 @@ public sealed class TestDependenciesTests : IDisposable
             () => other[1].ShouldNotBe(all[1]),
             () => other[0].ShouldBe(all[0]),
             () => outsideOther[0].ShouldNotBe(outside[0]));
+    }
+
+    [Theory]
+    [InlineData("nothing shared", "", "a + 1", "a + 2", "One")]
+    [InlineData("a constant", "private const int Size = 1; private static readonly string s_name = \"a\";", "a + 1", "a + 2", "One")]
+    [InlineData("a helper of the class", "", "x - 1", "x - 2", "One Two")]
+    [InlineData("the body of another test", "", "\"two\"", "\"2\"", "Two")]
+    [InlineData("a static field", "private static int s_count;", "a + 1", "a + 2", "One Two")]
+    [InlineData("a static list", "private static readonly int[] s_all = { 1 };", "a + 1", "a + 2", "One Two")]
+    [InlineData("an object from the framework", "public CodeTests(Hidden shared) { }", "a + 1", "a + 2", "One Two")]
+    [InlineData("a source of data", "[SharedDataSource] public int Shared { get; set; }", "a + 1", "a + 2", "One Two")]
+    public void The_tests_of_a_class_count_for_each_other_only_when_they_can_share_something(string what, string member, string old, string @new, string tests)
+    {
+        string source = Source + $$"""
+            public static class Code { public static int First(int a) => a + 1; public static int Second(int a) => a * 1; }
+            public class SharedDataSourceAttribute : Attribute { }
+            public class CodeTests
+            {
+                {{member}}
+                private static int Less(int x) => x - 1;
+                public void One() { if (Less(Code.First(1)) != 1) throw new Exception("one"); }
+                public void Two() { if (Less(Code.Second(2)) != 1) throw new Exception("two"); }
+            }
+            """;
+        string[] both = ["Shop.CodeTests.One()", "Shop.CodeTests.Two()"];
+        source.ShouldContain(old);
+
+        IReadOnlyList<string?> before = Of(source, both), after = Of(source.Replace(old, @new, StringComparison.Ordinal), both);
+
+        before.ShouldAllBe(f => f != null);
+        string.Join(' ', new[] { "One", "Two" }.Where((_, i) => before[i] != after[i])).ShouldBe(tests, what);
     }
 
     [Fact]

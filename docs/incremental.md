@@ -61,7 +61,7 @@ What a test depends on, by language:
 
 | Language | A test's fingerprint covers |
 | --- | --- |
-| C#, F#, Razor | The code that the test can reach, read from the compiled assemblies: the test class, its fixtures and base classes, the code under test, its helpers and their helpers, shared and generated files. Besides that, what counts for every test: set-up code, files next to the test application, the versions of the packages and the runtime, and the operating system. |
+| C#, F#, Razor | The code that the test can reach, read from the compiled assemblies: the test, the rest of its class without the other tests, its fixtures and base classes, the code under test, its helpers and their helpers, shared and generated files. Besides that, what counts for every test: set-up code, files next to the test application, the versions of the packages and the runtime, and the operating system. |
 | JavaScript, TypeScript, Python, Go, Rust, Java, PHP, C, C++ | One hash for all tests: every file of the project and its workspace, files outside it that it names by a path, the installed packages, the version of the language's tools, the test options, and the operating system. |
 | Compiled modules (WebAssembly, machine code, LLVM IR) | None: these mutants are always tested again. |
 
@@ -73,6 +73,8 @@ often costs less than one that is wrong.
 **When mutate.net cannot tell** what a test depends on, it is careful:
 
 - code that finds other code by reflection depends on all code of the application; so does a test that reaches a mutant in a way the compiled code does not show;
+- the tests of one class depend on each other's code when they can leave something behind for each other: the class has a static field that can change, gets an object from the
+  framework (a shared fixture), orders its tests, or runs on NUnit with fields of its own;
 - code that reads files depends on every file of the repository;
 - code that uses something outside, such as an environment variable, a server or another process, has no fingerprint: its mutants are tested in every run.
 
@@ -105,7 +107,7 @@ A file is for one operating system: verdicts from Linux are not reused on Window
   },
   "tests": {
     "Calculator.Tests.CalcTests.Add_adds": "bec27dabef7e7f4b9cb28042e7602e25",
-    "Calculator.Tests.CalcTests.Power_multiplies": "bec27dabef7e7f4b9cb28042e7602e25"
+    "Calculator.Tests.CalcTests.Power_multiplies": "53d0f0c1b9c6e4a2a7de1b0f6c2e8d94"
   },
   "mutants": [
     {

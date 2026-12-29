@@ -36,6 +36,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--confirm-kills`: when a mutant was tested again without a flaky test, the test that then killed it was not checked itself. Now it is.
 - Razor Pages: a `razorpages.remove-tag-helper-attribute` mutant that takes the only `asp-route-*` attribute from a form left the form its `action`, so it could survive tests that
   fail with the attribute removed by hand.
+- C#: a mutant in the code of an attribute, such as the `@rendermode` of a Blazor component, survived when a library had read the attribute before in the same process. It runs in a
+  fresh one now.
+- Blazor: the reports say what a `blazor.remove-attribute` mutant of `@bind` does. It stops showing the value; what is typed is still written back.
 - JavaScript: a `--mutate` pattern that matches a folder, such as `src/**`, stopped the run with "Is a directory".
 - The Bank sample's month-end test depended on a random order, so a few of its mutants were killed in one run and survived the next.
 - Two runs in one output folder crashed or mixed their results. The second one now stops with a message.
