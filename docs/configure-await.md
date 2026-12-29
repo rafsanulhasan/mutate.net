@@ -34,8 +34,8 @@ If you would rather not add a package, copy the class into your tests:
 | `Posts` | How many times work was sent to the context |
 | `IsCurrent` | Whether the running code is on the context |
 
-It runs the work on the thread pool, so a test cannot deadlock on it. Check `Posts` rather than blocking a single-threaded context: a mutant that
-deadlocks a test ends as a timeout, which is not a kill.
+It runs the work on the thread pool, so a test cannot deadlock on it. Check `Posts` rather than blocking a single-threaded context: a `ConfigureAwait` mutant that
+only deadlocks its tests counts as survived, because none of them checked where the code goes on.
 
 ## `ConfigureAwait(false)`
 

@@ -98,7 +98,7 @@ kill means that the tests do run the code on several threads at once, and a surv
   their own or measure time: with a test host on every core they take several times as long as alone. `--timeout-ms`
   sets it. Endless loops still stop at the hit limit.
 - **A mutant that loops forever in one test and fails another** can be `Killed` in one run and `HitLimit` or `Timeout` in the next,
-  depending on which test came first. Only the kill counts in the score, so the score can move a little.
+  depending on which test came first. All three count as killed, so the score stays the same.
 - **Detection reads text**, not the compiled tests: names in strings and comments (F# `(* *)` ones
   aside) don't count, and neither does a helper library that wraps FsCheck without naming it in the test project (use
   `--include-mutator`).

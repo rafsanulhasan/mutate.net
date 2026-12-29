@@ -239,4 +239,4 @@ One run of each on December 25, 2026, on Linux with 4 cores. Small projects writ
 - C and C++ have none: RxCpp is no longer maintained.
 - ReactiveUI's `[Reactive]` and `[ObservableAsProperty]` attributes are not mutated.
 - F# has no `reactiveui.*`.
-- A mutant that never ends a stream can make a test wait. It then ends at the [time limit](loop-detection.md) and does not count.
+- A mutant that never ends a stream can make a test wait. It then ends at the [time limit](loop-detection.md), and counts as killed once a second look confirms it.

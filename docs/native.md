@@ -111,7 +111,7 @@ Every change has to fit into the bytes of the instruction it replaces:
 - When an operator was compiled to several instructions and one of them cannot change, there is no mutant.
 
 There is no [hit limit](loop-detection.md): counting would need more code in the program. An endless loop ends at the time limit, which takes
-longer. `--loop-detection` changes nothing here.
+longer, and once more in the [second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed). `--loop-detection` changes nothing here.
 
 ## Speed
 

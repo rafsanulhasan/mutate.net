@@ -189,12 +189,12 @@ These are dropped, each with a note:
   with a `mutate.json`.
 - Mutant counts are counted differently. Stryker's "N mutants created" includes mutants it then drops: those that
   do not compile (`CompileError`) and block removals that repeat a statement removal (`Ignored`, "Removed by block
-  already covered filter"). mutate.net does not create the duplicates, and compile errors, timeouts and hit limits
-  do not count as mutants, so compare Stryker's Killed + Survived + NoCoverage with mutate.net's mutants.
-- **The score leaves out timeouts.** Stryker counts a timeout as detected, so it raises the score. mutate.net's score is
-  killed ÷ (killed + survived + no coverage): timeouts and hit limits neither raise nor lower it, and have their own counts.
-  Check your `break` threshold when you move. The `stryker` reporter's format has no hit limit, so there it is written as a
-  `Timeout` with the reason, and a Stryker viewer of that file shows Stryker's score.
+  already covered filter"). mutate.net does not create the duplicates, and compile errors
+  do not count as mutants, so compare Stryker's Killed + Timeout + Survived + NoCoverage with mutate.net's mutants.
+- **A timeout counts as killed only once it is confirmed.** Stryker counts every timeout as detected. mutate.net tests such a mutant again with higher limits: stopped
+  again, it counts as killed; when every test passes then, it survived; without a clear answer it is unconfirmed and outside the score. See
+  [loop-detection.md](loop-detection.md#the-second-look-killed-survived-or-unconfirmed). Check your `break` threshold when you move. The `stryker` reporter's format
+  has no hit limit, so there it is written as a `Timeout` with the reason.
 - Mutator sets differ a little: mutate.net also turns every `if` and loop condition into `true` and `false`,
   removes assignments, and mutates the patterns of static `Regex` calls (`Regex.IsMatch(s, "...")`) as well as
   `new Regex("...")`. Conditions that declare a pattern variable (`x is Foo f && f.Ok`) get no condition mutants in
