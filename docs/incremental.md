@@ -33,13 +33,13 @@ it is usually git-ignored and wiped by clean builds, so a file you mean to commi
 StrykerJS puts its file in `reports/` for the same reason its reports live there; you can do the same with
 `--incremental-file reports/mutate-incremental.json`.
 
-The run prints what it reused:
+The run prints what it reused. Here `a + b` in `Add` became `b + a`; the second mutant is in a [static field](static-mutants.md), for which every test counts:
 
 ```
 Incremental file: mutate-incremental.json has 30 verdicts; 1 of 2 mutated files changed since it was written
 ...
-Incremental file: wrote mutate-incremental.json: 29 verdicts reused, 1 tested
-Tests     7, 1 mutants tested, 29 reused from earlier runs
+Incremental file: wrote mutate-incremental.json: 28 verdicts reused, 2 tested
+Tests     7, 2 mutants tested, 28 reused from earlier runs
 ```
 
 Each mutant in `mutate-report.json` has `"reused": true` when its verdict came from an earlier run; the HTML report

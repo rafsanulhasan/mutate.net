@@ -69,14 +69,14 @@ public sealed class IncrementalFileTests(ITestOutputHelper log) : IDisposable
         Assert.Equal(firstReport.Statuses, secondReport.Statuses);
         Assert.Equal(written, await File.ReadAllTextAsync(Path.Combine(second, "mutate-incremental.json"), TestContext.Current.CancellationToken));
 
-        // One line changes: only the mutants of that member run again.
+        // One line changes: the mutant of that member runs again, and the one of a static field, whose verdict depends on every test.
         string calc = Path.Combine(second, "Calculator", "Calculator.cs");
         string source = await File.ReadAllTextAsync(calc, TestContext.Current.CancellationToken);
         await File.WriteAllTextAsync(calc, source.Replace("=> a + b;", "=> b + a;", StringComparison.Ordinal), TestContext.Current.CancellationToken);
         (string thirdOutput, TimeSpan thirdTime) = await RunAsync(second, "--incremental");
         Report thirdReport = await ReadReportAsync(second);
-        Assert.Equal(["Calculator.cs:5"], thirdReport.Retested);
-        Assert.Equal(firstReport.Cacheable - 1, thirdReport.Reused);
+        Assert.Equal(["Calculator.cs:5", "Defaults.cs:6"], thirdReport.Retested);
+        Assert.Equal(firstReport.Cacheable - 2, thirdReport.Reused);
         Assert.Contains("1 of 2 mutated files changed", thirdOutput, StringComparison.Ordinal);
 
         // --force retests everything and still writes the file.
