@@ -1316,7 +1316,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   for each language and [`.runsettings`](docs/runsettings.md); [code coverage](docs/code-coverage.md) in the reports; a dashboard that adds projects from a folder or any git
   repository, shows runs live and can ask for a sign-in; and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run
   [the likely killers first](docs/performance.md#the-tests-that-matter-first). See [the release notes](docs/release-notes/1.0.0-preview8.md).
-- **1.0.0-preview9** (planned): stability and performance, in six milestones: fixes for the stability gaps; no stale verdicts, with [`--audit`](docs/audit.md) and
+- **1.0.0-preview9** (in progress): stability and performance, in six milestones: fixes for the stability gaps; no stale verdicts, with [`--audit`](docs/audit.md) and
   hand-edit tests to prove it (both of these are done); timeouts and hit limits in the score once a second look confirms them; two gaps in the C# mutants (texts inside patterns and
   LINQ on `ImmutableArray`), ways to leave mutants out or set their level; faster runs on Vitest and of small C# projects on Windows; and a list of real .NET projects
   that work, with all benchmarks again. Then the score, options, settings and report format are frozen.
