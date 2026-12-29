@@ -219,8 +219,14 @@ fn month_end_passes_over_frozen_accounts() {
     for code in PRODUCT_CODES {
         let fixture = BankFixture::empty();
         let customer = fixture.new_customer(wealthy());
-        let frozen = open(&fixture, code, &customer, dec!(1000));
+        let mut frozen = open(&fixture, code, &customer, dec!(1000));
         let active = open(&fixture, code, &customer, dec!(1000));
+
+        // Month end goes by start date: the frozen account has to come first to show that the next one still has its turn.
+        frozen.starts_on = frozen.starts_on.pred_opt().unwrap();
+        let mut stores = fixture.bank.contracts.iter();
+        let store = stores.find(|store| store.product() == code).unwrap();
+        store.add(frozen.clone());
         let accounts = &fixture.bank.accounts;
         accounts.get(frozen.account_id).unwrap().freeze().unwrap();
         let before = entries(&fixture, &frozen).len();

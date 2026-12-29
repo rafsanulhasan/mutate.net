@@ -1,5 +1,6 @@
 using MutateNet.Testing;
 using MutateNet.Core;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Mtp.Tests;
 
@@ -30,7 +31,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
     }
 
     private ArchitectureTestRunner NewRunner(ITestPlatforms platforms, IReadOnlyList<IAssemblyVariants>? variants = null, int concurrency = 1, string? filter = null,
-        RunTimings? timings = null, bool keep = false, RunSettings? settings = null) =>
+        RunTimings? timings = null, bool keep = false, RunSettings? settings = null, ITestDependencies? dependencies = null) =>
         new(new ArchitectureTestRunnerOptions
         {
             TestApplicationPath = _output.Application,
@@ -38,7 +39,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
             IsArchitectureTest = t => t.DisplayName.StartsWith("rule", StringComparison.Ordinal),
             WorkingDirectory = _output.Work,
             Concurrency = concurrency,
-            Fingerprint = t => t.Id == "a" ? "mark" : null,
+            Dependencies = dependencies is null ? null : Task.FromResult<ITestDependencies?>(dependencies),
             TestFilter = filter is null ? null : TestFilter.Parse(filter),
             RunSettings = settings,
             BaselineTimeout = s_long,
@@ -85,7 +86,9 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
             new FakeTest("c", Runs: _ => null) { Discovered = new DiscoveredTest("c", "rule c") },
             new FakeTest("a", Runs: _ => TestOutcome.Skipped) { Discovered = new DiscoveredTest("a", "rule d", FilePath: "Rules.cs") },
             new FakeTest("other"));
-        await using ArchitectureTestRunner runner = NewRunner(platforms, timings: timings, settings: settings);
+        ITestDependencies dependencies = Substitute.For<ITestDependencies>();
+        dependencies.Whole.Returns("mark");
+        await using ArchitectureTestRunner runner = NewRunner(platforms, timings: timings, settings: settings, dependencies: dependencies);
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
 
@@ -95,7 +98,8 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.Zero], coverage.Tests.Take(2).Select(t => t.Duration));
         Assert.All(coverage.Tests, t => Assert.Equal([1, 2], t.CoveredMutantIds));
         Assert.All(coverage.Tests, t => Assert.False(t.Repeatable));
-        Assert.Equal([null, null, $"mark|runsettings={settings.Fingerprint}", null], coverage.Tests.Select(t => t.Fingerprint));
+        // A rule can look at every type, so all have the one of the whole application.
+        Assert.All(coverage.Tests, t => Assert.Equal($"mark|runsettings={settings.Fingerprint}", t.Fingerprint));
         Assert.Equal([null, null, "Rules.cs", null], coverage.Tests.Select(t => t.SourceFile));
         Assert.Empty(coverage.StaticMutantIds);
         FakeHost host = platforms.Hosts.Single();

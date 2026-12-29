@@ -55,6 +55,20 @@ public static class ToonReport
             root["flakyTests"] = Strings(flaky);
         }
 
+        if (report.Audit is { } audit)
+        {
+            var mutants = new JsonArray([.. audit.Mutants.Select(m => new JsonObject
+            {
+                ["id"] = m.Id,
+                ["status"] = m.Status.ToString(),
+                ["reused"] = m.Reused,
+                ["auditStatus"] = m.AuditStatus.ToString(),
+                ["outcome"] = m.Outcome.ToString(),
+                ["killingTest"] = Text(m.KillingTest),
+            })]);
+            root["audit"] = new JsonObject { ["percent"] = audit.Percent, ["summary"] = Text(audit.Summary), ["mutants"] = mutants };
+        }
+
         // Columns that would be empty in every row of the report are left out; the others are the same in each table.
         Mutant[] all = [.. report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants))];
         (string Name, Func<Mutant, JsonNode?> Value)[] optional =

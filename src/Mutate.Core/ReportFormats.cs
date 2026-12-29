@@ -9,6 +9,15 @@ public static class ReportFormats
 {
     private static readonly CultureInfo s_invariant = CultureInfo.InvariantCulture;
 
+    /// <summary>One mutant whose verdict <c>--audit</c> could not repeat.</summary>
+    public static string AuditLine(AuditedMutant mutant)
+    {
+        ArgumentNullException.ThrowIfNull(mutant);
+        return string.Create(s_invariant, $"{mutant.File}:{mutant.Line}  {mutant.Mutator} (mutant {mutant.Id}): {Label(mutant.Status)}{(mutant.Reused ? " from an earlier run" : "")}, but {Label(mutant.AuditStatus)} with every test in a fresh process")
+            + (mutant.KillingTest is { } test ? $" ({test})" : "")
+            + (mutant.Outcome == AuditOutcome.Unsteady ? ", in one of two runs" : "");
+    }
+
     /// <summary>
     /// A Markdown summary: the score against the thresholds, each outcome as a count and a percentage of the
     /// mutants, what is not counted as a mutant, and every surviving mutant as a table row. Short enough to post as a pull request comment; the full
@@ -29,6 +38,21 @@ public static class ReportFormats
         {
             text.AppendLine(s_invariant, $"**Incomplete run:** {report.IncompleteReason} The score covers only the mutants that were tested.");
             text.AppendLine();
+        }
+
+        if (report.Audit is { } audit)
+        {
+            text.AppendLine(s_invariant, $"**Audit:** {audit.Summary}");
+            text.AppendLine();
+            foreach (AuditedMutant mutant in audit.Findings)
+            {
+                text.AppendLine(s_invariant, $"- {AuditLine(mutant)}");
+            }
+
+            if (audit.Findings.Any())
+            {
+                text.AppendLine();
+            }
         }
 
         text.AppendLine("| Outcome | Mutants | % of mutants |");
@@ -125,6 +149,21 @@ public static class ReportFormats
         if (report.Incomplete)
         {
             html.AppendLine(s_invariant, $"<p class=\"meta\"><b>Incomplete run:</b> {E(report.IncompleteReason)} The score covers only the mutants that were tested.</p>");
+        }
+
+        if (report.Audit is { } audit)
+        {
+            html.AppendLine(s_invariant, $"<p class=\"meta\"><b>Audit:</b> {E(audit.Summary)}</p>");
+            if (audit.Findings.Any())
+            {
+                html.AppendLine("<ul class=\"meta\">");
+                foreach (AuditedMutant mutant in audit.Findings)
+                {
+                    html.AppendLine(s_invariant, $"<li>{E(AuditLine(mutant))}</li>");
+                }
+
+                html.AppendLine("</ul>");
+            }
         }
 
         string? level = thresholds.Breaks(score.Score) ? "danger" : thresholds.Classify(score.Score);

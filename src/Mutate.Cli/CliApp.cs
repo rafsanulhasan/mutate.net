@@ -15,6 +15,7 @@ using MutateNet.Rust;
 using MutateNet.Tree;
 using MutateNet.Compiled;
 using MutateNet.Mtp;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Cli;
 
@@ -299,6 +300,9 @@ public static class CliApp
                                         (no mutant, a fresh process). A test that fails there is flaky: each mutant
                                         it killed is tested again without it, and survives if nothing else kills it.
               --confirm-runs <n>        How many times --confirm-kills runs the killing tests (default: 2).
+              --audit <percent>         After the run, test this share of the mutants again with every test in a fresh
+                                        process, and report any difference: a check of the verdicts, reused ones
+                                        included. It takes some of every outcome and changes no verdict.
               --property-seed <n>       C#, F#: the seed FsCheck and CsCheck tests generate their inputs from, the same
                                         in every run (default: 0), so that verdicts repeat. random leaves them
                                         random. A test that sets its own seed keeps it.
@@ -1373,7 +1377,21 @@ public static class CliApp
                 }
             };
 
-            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests, Checkpoint(result.Mutants, Save));
+            var inputs = new VerdictInputs(projectDirectory, VerdictInputs.OwnFiles(outputDirectory, incrementalPath, baseDirectory, [commandLine.Value("--config")]));
+            SharedInputs? shared = null;
+            if (cache is not null && !dotnet)
+            {
+                using RunTimings.Scope inputScope = timings.Measure("test dependencies");
+                string[] testOptions =
+                [
+                    .. properties.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"),
+                    testRunner ?? "", testCommand ?? "", commandLine.Value("--test-runner-config") ?? config.TestRunnerConfig ?? "",
+                    .. commandLine.Values("--test-node-args") is { Count: > 0 } nodeArguments ? nodeArguments : config.TestNodeArgs,
+                ];
+                shared = new SharedInputs(await inputs.OfProjectAsync(module, testOptions, cancellationToken));
+            }
+
+            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests, Checkpoint(result.Mutants, Save), shared);
 
             try
             {
@@ -1435,7 +1453,7 @@ public static class CliApp
                         ProjectDirectory = projectDirectory,
                         Concurrency = schedulerOptions.MaxConcurrency ?? schedulerOptions.Concurrency,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, runOptions.Memory, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, runOptions.Memory, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, cache is null ? null : inputs, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1627,6 +1645,19 @@ public static class CliApp
             + $"{testing.RetestedKills} mutant(s) tested again without them, {testing.UnconfirmedKills} now survive.";
     }
 
+    /// <summary>The summary lines of <c>--audit</c>; empty when it did not run.</summary>
+    internal static string AuditLines(SchedulerResult testing)
+    {
+        if (testing.Audit is not { } audit)
+        {
+            return "";
+        }
+
+        AuditedMutant[] findings = [.. audit.Findings];
+        string[] more = findings.Length > 20 ? [$"  and {findings.Length - 20} more, in the report"] : [];
+        return string.Concat(((string[])[$"Audit     {audit.Summary}", .. findings.Take(20).Select(m => "  " + ReportFormats.AuditLine(m)), .. more]).Select(l => l + Environment.NewLine));
+    }
+
     /// <summary>How a Python run collected coverage.</summary>
     internal static string PythonCoverageLine(PythonCoverageMode used, double switchOverhead) => used == PythonCoverageMode.Monitoring
         ? string.Create(CultureInfo.InvariantCulture, $"Python coverage: monitoring; instrumented code ran {switchOverhead:0.00}x the plain time in calibration")
@@ -1678,7 +1709,8 @@ public static class CliApp
         /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it; null for C# and F# projects together.</param>
         /// <param name="browserTests">See <see cref="TimeoutBase"/>.</param>
         /// <param name="checkpoint">See <see cref="SchedulerOptions.Checkpoint"/>.</param>
-        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false, Func<ResultCache, IReadOnlySet<int>, CancellationToken, Task>? checkpoint = null) => new()
+        /// <param name="inputs">What every verdict depends on, for a language that cannot tell it for each test.</param>
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false, Func<ResultCache, IReadOnlySet<int>, CancellationToken, Task>? checkpoint = null, SharedInputs? inputs = null) => new()
         {
             Clock = Scheduler.Clock,
             Concurrency = Scheduler.Concurrency,
@@ -1690,6 +1722,7 @@ public static class CliApp
             TimeBudget = Scheduler.TimeBudget,
             IgnoreStatic = Scheduler.IgnoreStatic,
             ConfirmKills = Scheduler.ConfirmKills,
+            AuditPercent = Scheduler.AuditPercent,
             // The runner for compiled code runs one test at a time and stops at the first that fails.
             MaxTestStages = component is "wasm" or "native" or "llvm" ? 1 : Scheduler.MaxTestStages,
             Timings = Scheduler.Timings,
@@ -1702,6 +1735,7 @@ public static class CliApp
             // can leave more cores idle.
             AddWhenIdle = true,
             Cache = cache,
+            Inputs = inputs,
             Checkpoint = checkpoint,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -1951,6 +1985,7 @@ public static class CliApp
             ConfirmKills = commandLine.Has("--confirm-kills") || config.ConfirmKills == true || commandLine.Value("--confirm-runs") is not null
                 ? ParseInt(commandLine.Value("--confirm-runs")) ?? config.ConfirmRuns ?? DefaultConfirmRuns
                 : 0,
+            AuditPercent = ParseDouble(commandLine.Value("--audit")) ?? config.Audit ?? 0,
             MaxTestStages = ParseInt(commandLine.Value("--test-stages")) ?? config.TestStages ?? TestStages.DefaultMaxStages,
             Timings = new RunTimings(),
         };
@@ -1963,6 +1998,12 @@ public static class CliApp
         if (schedulerOptions.ConfirmKills < 0 || (commandLine.Value("--confirm-runs") is not null && schedulerOptions.ConfirmKills < 1))
         {
             error = "--confirm-runs (\"confirmRuns\") must be at least 1.";
+            return null;
+        }
+
+        if (schedulerOptions.AuditPercent is not (>= 0 and <= 100) || (commandLine.Value("--audit") is not null && schedulerOptions.AuditPercent == 0))
+        {
+            error = "--audit (\"audit\") must be a percentage above 0, up to 100.";
             return null;
         }
 
@@ -2464,18 +2505,19 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, HostMemory memory, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, HostMemory memory, bool hitCountsVary, ArchitectureTestSelection architecture, VerdictInputs? inputs, StepReporter steps, CliHost host)
     {
         memory.Limited = LittleMemoryPrinter(steps);
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
         int mutantCount = result.Mutants.Max(m => m.Id);
-        var fingerprints = new TestFingerprints();
+        IReadOnlyDictionary<int, string> mutantFiles = VerdictInputs.FilesOf([result]);
         var runners = new List<ITestRunner>();
         for (int i = 0; i < testApplications.Count; i++)
         {
             RunSettings? settings = runSettings.For(testApplications[i]);
             TestFilter? testFilter = runSettings.Filter(commandLineFilter, testApplications[i]);
+            Task<ITestDependencies?>? dependencies = inputs?.OfApplication(testApplications[i]);
             runners.Add(host.DotnetRunner(new MtpTestRunnerOptions
             {
                 TestApplicationPath = testApplications[i],
@@ -2484,7 +2526,8 @@ public static class CliApp
                 WorkingDirectory = Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture)),
                 Concurrency = options.Concurrency,
                 MaxConcurrency = options.MaxConcurrency,
-                Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
+                Dependencies = dependencies,
+                MutantFiles = mutantFiles,
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
                 RunSettings = settings,
@@ -2499,7 +2542,7 @@ public static class CliApp
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter is null ? null : RunSettingsSelection.DescribeFilter(commandLineFilter, settings, withExpression: false), host.Time),
                 Timings = options.Timings,
             }));
-            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, fingerprints, settings, host) is { } architectureRunner)
+            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, dependencies, settings, host) is { } architectureRunner)
             {
                 runners.Add(architectureRunner);
             }
@@ -2570,7 +2613,11 @@ public static class CliApp
         long mutantsStart = 0;
         return p =>
         {
-            if (p.Last is null)
+            if (p.Auditing)
+            {
+                steps.Line(AuditStarts);
+            }
+            else if (p.Last is null)
             {
                 if (p.BusyCores is null)
                 {
@@ -2589,6 +2636,9 @@ public static class CliApp
             }
         };
     }
+
+    /// <summary>What a run says when its audit begins.</summary>
+    internal const string AuditStarts = "  auditing: testing a share of the mutants again, every test in a fresh process";
 
     /// <summary>The line that says automatic concurrency raised the hosts, or null when it did not.</summary>
     internal static string? AutoConcurrencyLine(SchedulerProgress start, int configured) =>
@@ -2736,6 +2786,8 @@ public static class CliApp
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
             }
+
+            text.Append(AuditLines(testing));
 
             text.AppendLine();
             IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);

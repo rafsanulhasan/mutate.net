@@ -13,6 +13,10 @@ namespace MutateNet.CSharp.Placement;
 /// A process that filled the field, or added that entry, before shows no difference, so in a warm test host such a mutant survives
 /// or not depending on what ran there earlier. The coverage pass does not see it either: the statement runs as often in every run,
 /// and only the code it calls runs less.
+/// <para>
+/// The code of an attribute is the same case: the libraries that read attributes keep what they said for the life of the process.
+/// ASP.NET does so with the <c>@rendermode</c> of a component, which Razor writes as an attribute.
+/// </para>
 /// </remarks>
 internal sealed class LazyStaticState
 {
@@ -37,6 +41,7 @@ internal sealed class LazyStaticState
     private readonly SemanticModel _model;
     private readonly CancellationToken _cancellationToken;
     private readonly List<Fill> _fills = [];
+    private readonly List<TextSpan> _attributes = [];
 
     private LazyStaticState(SemanticModel model, CancellationToken cancellationToken) => (_model, _cancellationToken) = (model, cancellationToken);
 
@@ -56,14 +61,31 @@ internal sealed class LazyStaticState
     /// True when <paramref name="mutated"/> holds such code, or is part of what decides whether the state is filled. The code that
     /// fills it is not meant: it runs once, which the coverage pass does see.
     /// </summary>
-    public bool IsKeptFromFilling(SyntaxNode mutated) => _fills.Any(fill =>
+    public bool IsKeptFromFilling(SyntaxNode mutated) => _attributes.Any(a => a.Contains(mutated.Span)) || _fills.Any(fill =>
         (mutated.Span.Contains(fill.Whole) && fill.Function?.Contains(mutated.Span) != false)
         || fill.Deciding.Any(d => d.Contains(mutated.Span)));
+
+    private static bool IsAttribute(INamedTypeSymbol type)
+    {
+        for (INamedTypeSymbol? parent = type.BaseType; parent is not null; parent = parent.BaseType)
+        {
+            if (parent is { Name: "Attribute", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     private void Visit(SyntaxNode node)
     {
         switch (node)
         {
+            case ClassDeclarationSyntax { BaseList: not null } declaration when _model.GetDeclaredSymbol(declaration, _cancellationToken) is { } type && IsAttribute(type):
+                _attributes.Add(declaration.Span);
+                break;
+
             case AssignmentExpressionSyntax assignment when assignment.IsKind(SyntaxKind.CoalesceAssignmentExpression):
                 if (Filled(assignment) is not null)
                 {

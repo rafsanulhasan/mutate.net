@@ -7,6 +7,7 @@ using MutateNet.CSharp;
 using MutateNet.CSharp.Il;
 using MutateNet.FSharp;
 using MutateNet.Mtp;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Cli;
 
@@ -628,7 +629,10 @@ internal static class SolutionRun
         TestSandbox.TryDeleteDirectory(Path.Combine(context.Options.OutputDirectory, "work"));
         TestFilter? commandLineFilter = context.Options.TestFilter;
         RunSettingsSelection runSettings = context.Options.RunSettings;
-        var fingerprints = new TestFingerprints();
+        VerdictInputs? inputs = commandLine.Has("--no-result-cache")
+            ? null
+            : new VerdictInputs(context.Directory, VerdictInputs.OwnFiles(context.Options.OutputDirectory, CliApp.ResolveIncrementalFile(commandLine, context.Config, context.BaseDirectory, context.Host), context.BaseDirectory, [commandLine.Value("--config")]));
+        IReadOnlyDictionary<int, string> mutantFiles = VerdictInputs.FilesOf(mutated.Select(t => t.Result!));
         context.Options.Memory.Limited = CliApp.LittleMemoryPrinter(context.Steps);
         var runners = new List<IsolatedRunner>();
         var reaches = new List<HashSet<int>>();
@@ -653,6 +657,7 @@ internal static class SolutionRun
             }
 
             RunSettings? settings = runSettings.For(application);
+            Task<ITestDependencies?>? dependencies = inputs?.OfApplication(application);
             TestFilter? testFilter = runSettings.Filter(commandLineFilter, application);
             string[] assemblies = [.. reached.Select(i => mutated[i].Result!.ArtifactPath!)];
             steps.Detail($"test project: {test.Project}{(test.Framework is null ? "" : $" for {test.Framework}")} ({string.Join(", ", reached.Select(i => mutated[i].Name))})");
@@ -664,7 +669,8 @@ internal static class SolutionRun
                 WorkingDirectory = Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)),
                 Concurrency = baseOptions.Concurrency,
                 MaxConcurrency = baseOptions.MaxConcurrency,
-                Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
+                Dependencies = dependencies,
+                MutantFiles = mutantFiles,
                 KeepWorkingDirectory = commandLine.Has("--keep-work"),
                 TestFilter = testFilter,
                 RunSettings = settings,
@@ -680,7 +686,7 @@ internal static class SolutionRun
                 Timings = baseOptions.Timings,
             })));
             reaches.Add(reached);
-            if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, fingerprints, settings, context.Host) is { } architectureRunner)
+            if (architecture.RunnerFor(application, [.. mutated.Select(t => t.Result!)], Path.Combine(context.Options.OutputDirectory, "work", runners.Count.ToString(CultureInfo.InvariantCulture)), baseOptions, commandLine.Has("--keep-work"), testFilter, dependencies, settings, context.Host) is { } architectureRunner)
             {
                 runners.Add(new IsolatedRunner(test, architectureRunner));
                 reaches.Add(reached);
@@ -758,6 +764,12 @@ internal static class SolutionRun
         var progress = new CliApp.SyncProgress<SchedulerProgress>(p =>
         {
             steps.Live?.Report(p);
+            if (p.Auditing)
+            {
+                steps.Line(CliApp.AuditStarts);
+                return;
+            }
+
             if (p.Last is null && CliApp.AutoConcurrencyLine(p, options.Concurrency) is { } line)
             {
                 steps.Line(line);
@@ -951,6 +963,8 @@ internal static class SolutionRun
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
             }
+
+            text.Append(CliApp.AuditLines(testing));
 
             var survivors = report.Projects
                 .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (Project: p.Name, File: f.Path, Mutant: m))))

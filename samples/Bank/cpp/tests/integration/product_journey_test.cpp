@@ -141,7 +141,12 @@ TEST_P(ProductJourney, MonthEndPassesOverFrozenAccounts) {
     const Customer customer = desk.fixture.new_customer({.monthly_income = Amount{9'000'00}});
     const ProductContract frozen = desk.open(customer, Amount{1'000'00});
     const ProductContract open = desk.open(customer, Amount{1'000'00});
-    const Bank& bank = desk.fixture.bank;
+    Bank& bank = desk.fixture.bank;
+
+    // Month end goes by start date: the frozen account has to come first to show that the next one still has its turn.
+    ProductContract earlier = frozen;
+    earlier.starts_on = frozen.starts_on - std::chrono::days{1};
+    bank.contracts.at(desk.code).add(earlier);
     bank.account_repository.get(frozen.account_id)->freeze();
     const auto before = bank.ledger.for_account(frozen.account_id).size();
 

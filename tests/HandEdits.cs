@@ -24,9 +24,11 @@ internal static class HandEdits
     /// <param name="every">Which part to check when not all: every n-th.</param>
     /// <param name="copies">How many to check at a time.</param>
     /// <param name="prepare">Makes a copy ready, once per copy.</param>
-    /// <param name="passes">Builds and tests a copy with the project's own tools.</param>
+    /// <param name="passes">Builds and tests a copy with the project's own tools; throws <see cref="NotCompiledException"/> when it doesn't build.</param>
+    /// <param name="folder">The folder in the project that the mutants' files are relative to.</param>
+    /// <param name="edit">The file with a mutant's edit in it, given the file, when it is more than putting the replacement text in; or null.</param>
     public static async Task<IReadOnlyList<string>> CheckAsync(
-        string project, string scratch, IEnumerable<Mutant> mutants, int every, int copies, Func<string, Task> prepare, Func<string, Task<bool>> passes)
+        string project, string scratch, IEnumerable<Mutant> mutants, int every, int copies, Func<string, Task> prepare, Func<string, Task<bool>> passes, string folder = "", Func<Mutant, string, string?>? edit = null)
     {
         Mutant[] judged = [.. mutants.Where(m => m.Status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.NoCoverage)];
         Mutant[] chosen = Environment.GetEnvironmentVariable(Variable) == "all" ? judged : [.. judged.Where((_, i) => i % every == 0)];
@@ -41,16 +43,34 @@ internal static class HandEdits
             Assert.True(await passes(copy), "the tests fail without an edit");
             while (left.TryDequeue(out Mutant? mutant))
             {
-                string file = Path.Combine(copy, mutant.FilePath);
+                string file = Path.Combine(copy, folder, mutant.FilePath);
                 string source = await File.ReadAllTextAsync(file);
                 int start = mutant.Location.SpanStart;
                 Assert.Equal(mutant.OriginalText, source.Substring(start, mutant.Location.SpanLength));
-                await File.WriteAllTextAsync(file, source[..start] + mutant.ReplacementText + source[(start + mutant.Location.SpanLength)..]);
-                bool passed = await passes(copy);
-                await File.WriteAllTextAsync(file, source);
-                if (passed == (mutant.Status == MutantStatus.Killed))
+                await File.WriteAllTextAsync(file, edit?.Invoke(mutant, source) ?? source[..start] + mutant.ReplacementText + source[(start + mutant.Location.SpanLength)..]);
+                bool passed, killed = mutant.Status == MutantStatus.Killed;
+                try
                 {
-                    wrong.Enqueue($"{mutant.FilePath}:{mutant.Location.StartLine} {mutant.OriginalText} -> {mutant.ReplacementText}: {mutant.Status}, but by hand the tests {(passed ? "pass" : "fail")}");
+                    passed = await passes(copy);
+                    // Tests with a clock or random inputs of their own can go either way: a difference has to last.
+                    for (int again = 0; again < 2 && passed == killed; again++)
+                    {
+                        passed = await passes(copy);
+                    }
+                }
+                catch (NotCompiledException ex)
+                {
+                    wrong.Enqueue($"{mutant.FilePath}:{mutant.Location.StartLine} {mutant.MutatorId} {mutant.OriginalText} -> {mutant.ReplacementText}: {mutant.Status}, but by hand it doesn't compile: {ex.Message}");
+                    continue;
+                }
+                finally
+                {
+                    await File.WriteAllTextAsync(file, source);
+                }
+
+                if (passed == killed)
+                {
+                    wrong.Enqueue($"{mutant.FilePath}:{mutant.Location.StartLine} {mutant.MutatorId} {mutant.OriginalText} -> {mutant.ReplacementText}: {mutant.Status}, but by hand the tests {(passed ? "pass" : "fail")}");
                 }
             }
         }));
@@ -108,3 +128,6 @@ internal static class HandEdits
         throw new InvalidOperationException("The repository was not found.");
     }
 }
+
+/// <summary>An edit made by hand that does not build.</summary>
+internal sealed class NotCompiledException(string message) : Exception(message);

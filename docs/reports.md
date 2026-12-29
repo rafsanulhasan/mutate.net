@@ -50,6 +50,7 @@ projects[1]:
   `origin` and `reused` appear when at least one mutant in the run has a value for them, and then in every table.
 - `codeCoverage` has the line, branch and method coverage in percent, and a project's `coverageGaps` lists the lines no test
   runs (`uncoveredLines`) and those with a branch that did not run (`partlyCoveredLines`).
+- `audit`, there after a run with [`--audit`](audit.md), names the mutants that were tested again and what came out.
 - Stable keys, end positions, test times and phase timings are only in `mutate-report.json`. `id` is the same in both,
   so `dotnet mutate report mutant <id>` shows the rest.
 

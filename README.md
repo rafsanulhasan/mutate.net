@@ -109,7 +109,7 @@ Test projects are found automatically (the test projects that reference the one 
 for any language, so Stryker's HTML viewer, dashboard and other tools can read it; `toon` and `pdf` are described
 under [TOON and PDF reports](#toon-and-pdf-reports)) and
 a result cache: the next run reuses a mutant's verdict when the mutant and the tests that cover it are
-unchanged, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
+unchanged, helpers and packages included, and `--since <git-ref>` tests only what changed. See [docs/milestones/m3.md](docs/milestones/m3.md). `--no-test` stops after building the mutated assembly. Loading the project takes about 2 s
 the first time; repeat runs reuse cached compiler inputs. Pass `--no-cache` to force a full load.
 
 ### Incremental file
@@ -119,10 +119,10 @@ The result cache lives in `.mutate` on one machine. `--incremental` also keeps t
 place), a portable file you commit or keep in a CI cache, so another machine or a fresh clone reuses them, like
 Stryker.NET's `--with-baseline` and StrykerJS's `--incremental`. It holds only project-relative paths, content
 hashes and test names, sorted and with `\n` line endings, so it diffs well. A verdict is reused while the mutant's
-code (its stable key) and the fingerprints of the tests that cover it are unchanged; `--force` retests everything
+code (its stable key) and everything the tests that cover it depend on are unchanged: in C# and F# the code they reach, in the other languages all
+files of the project; packages, tools and settings in all of them. `--force` retests everything
 and still writes a fresh file. The run prints how many verdicts it reused and tested, and each mutant in
-`mutate-report.json` says `"reused": true` or `false`. Every language takes part except Rust, whose tests have no fingerprint yet (F# test files are fingerprinted
-whole). Details, the file format
+`mutate-report.json` says `"reused": true` or `false`. Details, what is not seen, the file format
 and GitHub Actions examples (actions/cache, or committing the file): [docs/incremental.md](docs/incremental.md).
 
 ```powershell
@@ -357,6 +357,12 @@ the report). A test that fails there is flaky: each mutant it killed is tested a
 other test kills it. The summary's `Confirmed` line and the report's `flakyTests` name the flaky tests. See
 [docs/kill-confirmation.md](docs/kill-confirmation.md).
 
+### Checking the verdicts
+
+`--audit <percent>` (`"audit"`) tests a share of the mutants again after the run, every one with all tests in a fresh process, and reports those that end
+differently. Its sample has mutants of every outcome and verdicts reused from earlier runs. It changes no verdict and no score. See
+[docs/audit.md](docs/audit.md).
+
 ### Suggested tests for survivors
 
 `report suggest-tests` asks Claude for a test that would kill each surviving (then uncovered) mutant of an existing
@@ -495,6 +501,7 @@ which file wins and which files are read. Most settings at once:
   "ignoreStatic": false,
   "confirmKills": false,
   "confirmRuns": 2,
+  "audit": 5,
   "ilMutation": "off",
   "bytecodeMutation": "off",
   "reporters": ["json", "html", "markdown", "stryker"],
@@ -1309,8 +1316,8 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   for each language and [`.runsettings`](docs/runsettings.md); [code coverage](docs/code-coverage.md) in the reports; a dashboard that adds projects from a folder or any git
   repository, shows runs live and can ask for a sign-in; and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run
   [the likely killers first](docs/performance.md#the-tests-that-matter-first). See [the release notes](docs/release-notes/1.0.0-preview8.md).
-- **1.0.0-preview9** (planned): stability and performance, in six milestones: fixes for the stability gaps; no stale verdicts, with `--audit` and
-  hand-edit tests to prove it; timeouts and hit limits in the score once a second look confirms them; two gaps in the C# mutants (texts inside patterns and
+- **1.0.0-preview9** (planned): stability and performance, in six milestones: fixes for the stability gaps; no stale verdicts, with [`--audit`](docs/audit.md) and
+  hand-edit tests to prove it (both of these are done); timeouts and hit limits in the score once a second look confirms them; two gaps in the C# mutants (texts inside patterns and
   LINQ on `ImmutableArray`), ways to leave mutants out or set their level; faster runs on Vitest and of small C# projects on Windows; and a list of real .NET projects
   that work, with all benchmarks again. Then the score, options, settings and report format are frozen.
   See [the milestone](docs/milestones/README.md#preview-9).

@@ -33,8 +33,7 @@ dotnet mutate --project src/Mutate.Site --test-project tests/Mutate.Site.Tests -
 dotnet mutate --project site/package.json --mutate 'assets/*.js' --output .mutate/site-js --force
 ```
 
-`--force` matters after a change to `TestRepository.cs`: a verdict is reused while the classes of its tests are
-unchanged, and that file is a helper of them ([incremental.md](incremental.md#when-a-verdict-is-reused)).
+`--force` tests every mutant again. Without it, verdicts that nothing changed for come from the last run ([incremental.md](incremental.md#when-a-verdict-is-reused)).
 
 ## Publish
 

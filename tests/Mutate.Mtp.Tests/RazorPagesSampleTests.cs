@@ -96,6 +96,7 @@ public sealed class RazorPagesSampleTests(RazorPagesSampleFixture sample) : ICla
     [InlineData("Pages/Shared/_Price.cshtml", "razorpages.remove-text", "EUR")]
     [InlineData("Pages/_ViewStart.cshtml", "string.to-empty", "\"_Layout\"")]
     [InlineData("Pages/Edit.cshtml", "razorpages.skip-tag-helper", "<form")]
+    [InlineData("Pages/Edit.cshtml", "razorpages.remove-tag-helper-attribute", "asp-route-id=\"@Model.Input.Id\"")]
     [InlineData("Pages/Edit.cshtml.cs", "razorpages.skip-redirect", "RedirectToPage(\"Index\", new { saved = id })")]
     [InlineData("Pages/Edit.cshtml.cs", "razorpages.remove-route-values", "new { saved = id }")]
     public void What_the_tests_check_is_killed(string file, string mutator, string original) =>

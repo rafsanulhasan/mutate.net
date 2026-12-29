@@ -51,7 +51,10 @@ internal sealed class RazorMarkupMutator : IRazorMutator
                 RenderCall call = razor.Call(invocation);
                 if (Remover(call.Kind) is { } descriptor)
                 {
-                    output.Add((new(node, Block(), descriptor.Id, descriptor.Description), call.Span));
+                    // Without the value that @bind shows, what is typed is still written back.
+                    string text = razor.Text.ToString(call.Span);
+                    string? shown = call.Kind == RenderCallKind.DynamicAttribute && text.StartsWith("@bind", StringComparison.Ordinal) ? $"@* {text} without showing the value *@" : null;
+                    output.Add((new(node, Block(), descriptor.Id, descriptor.Description) { Shown = shown }, call.Span));
                 }
 
                 break;

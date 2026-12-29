@@ -51,6 +51,9 @@ public sealed class MutationReport
     /// </summary>
     public IReadOnlyList<string>? FlakyTests { get; init; }
 
+    /// <summary>With <c>--audit</c>: the mutants that were tested again with every test in a fresh process, and what was found. Null without.</summary>
+    public AuditReport? Audit { get; init; }
+
     /// <summary>
     /// How many mutants the equivalent-mutant filters dropped (not placed, not tested, not in the score). Each
     /// project lists them in <see cref="ReportProject.EquivalentMutants"/>. Null in reports from before 1.0.0-preview6.
@@ -121,6 +124,7 @@ public sealed class MutationReport
             IncompleteReason = testing?.Incomplete == true ? testing.IncompleteReason : null,
             Untested = testing?.Incomplete == true ? testing.Untested : null,
             FlakyTests = testing is { ConfirmedKills: > 0 } or { RetestedKills: > 0 } ? testing.FlakyTests : null,
+            Audit = testing?.Audit,
         };
     }
 
@@ -137,6 +141,7 @@ public sealed class MutationReport
         ArgumentNullException.ThrowIfNull(reports);
         var projects = new List<ReportProject>();
         int offset = 0;
+        var audits = new List<(AuditReport?, int)>();
         foreach (MutationReport report in reports)
         {
             int add = offset;
@@ -144,6 +149,7 @@ public sealed class MutationReport
             {
                 Files = [.. p.Files.Select(f => new ReportFile(f.Path, [.. f.Mutants.Select(m => add == 0 ? m : m.WithId(m.Id + add))]))],
             }));
+            audits.Add((report.Audit, offset));
             offset += report.HighestId;
         }
 
@@ -170,6 +176,7 @@ public sealed class MutationReport
             IncompleteReason = reports.Any(r => r.Incomplete) ? string.Join(" ", reports.Select(r => r.IncompleteReason).OfType<string>().Distinct(StringComparer.Ordinal)) : null,
             Untested = reports.Any(r => r.Incomplete) ? reports.Sum(r => r.Untested ?? 0) : null,
             FlakyTests = reports.Any(r => r.FlakyTests is not null) ? flaky : null,
+            Audit = AuditReport.Combine(audits),
         };
     }
 

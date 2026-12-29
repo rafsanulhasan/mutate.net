@@ -365,17 +365,17 @@ public sealed class ProjectRunTests : IDisposable
     }
 
     [Fact]
-    public async Task The_runner_fingerprints_a_test_by_its_source()
+    public async Task The_runner_gets_the_source_file_of_each_mutant_for_the_fingerprints()
     {
-        string source = _cli.Write("tests/Shop.Tests/ShopTests.cs", "class ShopTests\n{\n    void Compares() { }\n}\n");
+        Mutants(Mutant(1), Mutant(12));
 
         await RunAsync();
 
-        Func<DiscoveredTest, string?> fingerprint = Assert.Single(_cli.RunnerOptions).Fingerprint!;
-        string? before = fingerprint(new DiscoveredTest("1", "Compares", source, 3));
-        Assert.NotNull(before);
-        Assert.Equal(before, fingerprint(new DiscoveredTest("2", "Compares", source, 3)));
-        Assert.Null(fingerprint(new DiscoveredTest("3", "Other")));
+        MtpTestRunnerOptions options = Assert.Single(_cli.RunnerOptions);
+        Assert.Multiple(
+            () => options.Dependencies.ShouldNotBeNull(),
+            () => options.MutantFiles.Keys.Order().ShouldBe([1, 12]),
+            () => options.MutantFiles[12].ShouldBe(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(_project)!, Mutant(12).FilePath))));
     }
 
     [Fact]

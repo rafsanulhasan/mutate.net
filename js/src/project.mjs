@@ -1,7 +1,7 @@
 // Finds the files to mutate in a JavaScript/TypeScript project and numbers their mutants. The numbering is
 // deterministic (files sorted by path, then source order), so the CLI and every Vitest worker agree on ids.
 import { execFileSync } from 'node:child_process';
-import { readFileSync, globSync } from 'node:fs';
+import { readFileSync, globSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { analyze, place } from './instrument.mjs';
 
@@ -25,7 +25,8 @@ export function findFiles(root, patterns = []) {
   for (const pattern of include.length ? include : DEFAULT_INCLUDE) {
     for (const file of globSync(pattern, { cwd: root, exclude: (f) => f === 'node_modules' })) {
       const rel = file.split(path.sep).join('/');
-      if (!matchesAny(rel, exclude)) found.add(rel);
+      // src/** matches the folder src too.
+      if (!matchesAny(rel, exclude) && !found.has(rel) && statSync(path.join(root, file)).isFile()) found.add(rel);
     }
   }
 

@@ -80,6 +80,12 @@ public sealed class SchedulerOptions
     public ResultCache? Cache { get; init; }
 
     /// <summary>
+    /// What the verdicts of all tests depend on, for a runner that cannot tell it for each test: it takes the place of the tests' own
+    /// fingerprints. Null leaves those (.NET).
+    /// </summary>
+    public SharedInputs? Inputs { get; init; }
+
+    /// <summary>
     /// Mutants to test when no cached verdict applies, given the tests that cover them; the rest become
     /// <see cref="MutantStatus.Ignored"/> with <see cref="OutOfScopeReason"/>. Null tests every mutant. Used by <c>--since</c>.
     /// </summary>
@@ -156,7 +162,20 @@ public sealed class SchedulerOptions
     /// flaky, and each mutant it killed is tested again without it.
     /// </summary>
     public int ConfirmKills { get; init; }
+
+    /// <summary>
+    /// The share of the mutants, in percent, that <see cref="VerdictAudit"/> tests again after the run, with every test in a fresh process
+    /// (<c>--audit</c>); 0 (default) for none.
+    /// </summary>
+    public double AuditPercent { get; init; }
+
+    /// <summary>Picks the mutants of the audit; tests replace it.</summary>
+    internal Random Random { get; init; } = Random.Shared;
 }
+
+/// <summary>What every test of a run depends on.</summary>
+/// <param name="Hash">A hash of it all; null when it cannot be told, so that no verdict is reused.</param>
+public sealed record SharedInputs(string? Hash);
 
 /// <summary>Progress after each tested mutant.</summary>
 /// <param name="Done">Mutants tested so far.</param>
@@ -175,6 +194,9 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
     /// of the cores that was busy before.
     /// </summary>
     public double? BusyCores { get; init; }
+
+    /// <summary>Set in the report made when the audit starts (<see cref="SchedulerOptions.AuditPercent"/>).</summary>
+    public bool Auditing { get; init; }
 }
 
 /// <summary>What a scheduling run did.</summary>
@@ -215,6 +237,9 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
 
     /// <summary>Time spent confirming kills.</summary>
     public TimeSpan ConfirmTime { get; init; }
+
+    /// <summary>With <see cref="SchedulerOptions.AuditPercent"/>: which verdicts were checked, and what was found.</summary>
+    public AuditReport? Audit { get; init; }
 
     /// <summary>Allocations and CPU time of this process during the coverage pass (test hosts not included).</summary>
     public ResourceUse? CoverageUse { get; init; }
@@ -264,6 +289,7 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
             UnconfirmedKills = results.Sum(r => r.UnconfirmedKills),
             UncheckedKills = results.Sum(r => r.UncheckedKills),
             ConfirmTime = TimeSpan.FromTicks(results.Sum(r => r.ConfirmTime.Ticks)),
+            Audit = AuditReport.Combine(results.Select(r => (r.Audit, 0))),
             Untested = results.Sum(r => r.Untested),
             IncompleteReason = results.Any(r => r.Incomplete) ? string.Join(" ", results.Select(r => r.IncompleteReason).OfType<string>().Distinct(StringComparer.Ordinal)) : null,
             Concurrency = results.Max(r => r.Concurrency),
@@ -324,6 +350,7 @@ public static class MutantScheduler
             throw new BaselineFailedException(failing);
         }
 
+        coverage = WithInputs(coverage, options);
         Dictionary<string, TestCoverage> tests = coverage.Tests.ToDictionary(t => t.TestId, StringComparer.Ordinal);
         (List<Job> jobs, int reused, int outOfScope, int staticIgnored) = Plan(mutants, coverage, options);
         int needed = jobs.Count;
@@ -351,6 +378,7 @@ public static class MutantScheduler
         int stopped = 0;
         string? outOfMemory = null;
         Confirmation confirmation = default;
+        AuditReport? audit = null;
         try
         {
             await RunJobsAsync(jobs, rerun: false);
@@ -373,6 +401,14 @@ public static class MutantScheduler
                     // The verdicts stand, unconfirmed.
                 }
             }
+
+            if (options.AuditPercent > 0 && !cancellationToken.IsCancellationRequested && outOfMemory is null)
+            {
+                progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, null) { Auditing = true });
+                Dictionary<int, long>? hits = HitCounts(coverage);
+                audit = await VerdictAudit.RunAsync(
+                    mutants, runner, tests, m => hits is null ? 0 : HitLimit(hits.GetValueOrDefault(m.Id), options), coverage.RunOverhead, concurrency, options, cancellationToken);
+            }
         }
         finally
         {
@@ -393,6 +429,7 @@ public static class MutantScheduler
             UnconfirmedKills = confirmation.Unconfirmed,
             UncheckedKills = confirmation.Unchecked,
             ConfirmTime = confirmation.Time,
+            Audit = audit,
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
             Untested = overMax + outOfTime + stopped,
@@ -714,55 +751,72 @@ public static class MutantScheduler
         TimeSpan TimeLimit(IEnumerable<string> ids, bool hitLimited) =>
             options.TimeLimit(Sum(ids.Select(tests.GetValueOrDefault).OfType<TestCoverage>()) + coverage.RunOverhead, hitLimited);
 
-        string[] killingTests = [.. killed.Select(j => killers[j.Mutant.Id]).Distinct(StringComparer.Ordinal)];
-        (IReadOnlySet<string> flaky, IReadOnlySet<string> unfinished) = await KillConfirmation.CheckAsync(runner, killingTests, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken);
+        var flaky = new HashSet<string>(StringComparer.Ordinal);
+        var unfinished = new HashSet<string>(StringComparer.Ordinal);
+        var passed = new HashSet<string>(StringComparer.Ordinal);
         int confirmed = 0;
         int retested = 0;
         int unconfirmed = 0;
         int uncheckedKills = 0;
-        foreach (Job job in killed)
+        // The flaky test that killed the mutant first, once it was tested again.
+        List<(Job Job, string Killer, string? First)> kills = [.. killed.Select(j => (j, killers[j.Mutant.Id], (string?)null))];
+        while (kills.Count > 0)
         {
-            string killer = killers[job.Mutant.Id];
-            if (unfinished.Contains(killer))
+            // A test that killed only after a flaky one was left out gets the same check, or its kill would prove as little.
+            string[] unknown = [.. kills.Select(k => k.Killer).Distinct(StringComparer.Ordinal).Where(t => !passed.Contains(t) && !flaky.Contains(t) && !unfinished.Contains(t))];
+            if (unknown.Length > 0)
             {
-                // The kill stands, but nothing shows that the test passes without the mutant.
-                uncheckedKills++;
-                continue;
+                KillCheck check = await KillConfirmation.CheckAsync(runner, unknown, ids => TimeLimit(ids, hitLimited: false), options.ConfirmKills, cancellationToken);
+                flaky.UnionWith(check.Failing);
+                unfinished.UnionWith(check.Unfinished);
+                passed.UnionWith(unknown.Where(t => !check.Failing.Contains(t) && !check.Unfinished.Contains(t)));
             }
 
-            if (!flaky.Contains(killer))
+            var again = new List<(Job, string, string?)>();
+            foreach ((Job job, string killer, string? first) in kills)
             {
-                job.Mutant.KillConfirmed = true;
-                confirmed++;
-                continue;
-            }
+                if (passed.Contains(killer))
+                {
+                    job.Mutant.KillConfirmed = true;
+                    confirmed += first is null ? 1 : 0;
+                    continue;
+                }
 
-            retested++;
-            string? flakyName = NameOf(killer, tests);
-            string[] others = [.. job.TestIds.Where(t => !flaky.Contains(t))];
-            if (others.Length == 0)
-            {
-                Settle(job.Mutant, MutantStatus.Survived, $"Killed only by {flakyName}, which also fails without the mutant; no other test covers it.");
-                unconfirmed++;
+                if (!flaky.Contains(killer))
+                {
+                    // The kill stands, but nothing shows that the test passes without the mutant.
+                    uncheckedKills += first is null ? 1 : 0;
+                    continue;
+                }
+
+                retested += first is null ? 1 : 0;
+                string? flakyName = first ?? NameOf(killer, tests);
+                string[] others = [.. job.TestIds.Where(t => !flaky.Contains(t))];
+                if (others.Length == 0)
+                {
+                    Settle(job.Mutant, MutantStatus.Survived, job.TestIds.Count(flaky.Contains) == 1
+                        ? $"Killed only by {flakyName}, which also fails without the mutant; no other test covers it."
+                        : $"Killed only by tests that also fail without the mutant, such as {flakyName}.");
+                    unconfirmed++;
+                    options.Cache?.Record(job.Mutant, job.Covering);
+                    continue;
+                }
+
+                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken);
+                Settle(job.Mutant, result.Status, result.Status == MutantStatus.Killed ? null : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.", NameOf(result.KillingTestId, tests));
+                if (result.Status != MutantStatus.Killed)
+                {
+                    unconfirmed++;
+                }
+                else if (result.KillingTestId is { } other && others.Contains(other))
+                {
+                    again.Add((job, other, flakyName));
+                }
+
                 options.Cache?.Record(job.Mutant, job.Covering);
-                continue;
             }
 
-            MutantRunResult again = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken);
-            string? reason = again.Status == MutantStatus.Killed
-                ? null
-                : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.";
-            Settle(job.Mutant, again.Status, reason, NameOf(again.KillingTestId, tests));
-            if (again.Status == MutantStatus.Killed)
-            {
-                job.Mutant.KillConfirmed = again.KillingTestId is { } other && !flaky.Contains(other) && !unfinished.Contains(other);
-            }
-            else
-            {
-                unconfirmed++;
-            }
-
-            options.Cache?.Record(job.Mutant, job.Covering);
+            kills = again;
         }
 
         string[] flakyNames = [.. flaky.Select(t => NameOf(t, tests)!).Order(StringComparer.Ordinal)];
@@ -816,6 +870,18 @@ public static class MutantScheduler
         string? stop = stopped is { } left ? $"stopped with {left} not tested" : null;
         string memory = outOfMemory is null ? "" : outOfMemory + " ";
         return $"{memory}{string.Join("; ", new[] { max, time, stop }.OfType<string>())} ({overMax + outOfTime + (stopped ?? 0)} of {needed} mutants that needed a test run).";
+    }
+
+    /// <summary>The tests with fingerprints that also cover what the run's options change about a verdict.</summary>
+    internal static CoverageResult WithInputs(CoverageResult coverage, SchedulerOptions options)
+    {
+        var usual = new SchedulerOptions();
+        string limits = (options.HitLimitFactor, options.HitLimitFloor, options.LoopDetection) == (usual.HitLimitFactor, usual.HitLimitFloor, usual.LoopDetection)
+            ? ""
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|limit={options.HitLimitFactor},{options.HitLimitFloor},{options.LoopDetection}");
+        return options.Inputs is null && limits.Length == 0
+            ? coverage
+            : coverage with { Tests = [.. coverage.Tests.Select(t => t with { Fingerprint = (options.Inputs is { } inputs ? inputs.Hash : t.Fingerprint) is { } own ? own + limits : null })] };
     }
 
     /// <summary>

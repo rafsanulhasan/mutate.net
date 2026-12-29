@@ -22,9 +22,10 @@ In `mutate.json`: `"confirmKills": true` and `"confirmRuns": 2`.
 2. A kill whose test passed every time is **confirmed**: the mutant gets `"killConfirmed": true` in
    `mutate-report.json`.
 3. A test that failed on the original code is **flaky**. Each mutant it killed is tested again with its other
-   covering tests. If one of them kills it, the kill stands (and is confirmed when that test is not flaky either);
-   if none does, the mutant is `Survived`, with a reason that names the flaky test. A mutant whose only test is the
-   flaky one survives too.
+   covering tests. If one of them kills it, that test runs on the original code as well: when it passes there, the kill is
+   confirmed, and when it fails too, the mutant is tested again without both, and so on. If no
+   test is left that kills it, the mutant is `Survived`, with a reason that names the flaky test. A mutant whose only
+   test is the flaky one survives too.
 4. A test that timed out or crashed on the original code **could not be checked**, and later rounds leave it out. Its
    kills stand, but are not confirmed, and the summary counts them.
 5. The console summary gets a `Confirmed` line, and `mutate-report.json` lists the flaky tests under `flakyTests`:

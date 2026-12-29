@@ -19,6 +19,7 @@
     <Using Include="Xunit" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\HandEdits.cs" Link="HandEdits.cs" />
     <Compile Include="..\ShouldSucceed.cs" Link="ShouldSucceed.cs" />
     <ProjectReference Include="..\FakeProgram\FakeProgram.csproj" />
   </ItemGroup>

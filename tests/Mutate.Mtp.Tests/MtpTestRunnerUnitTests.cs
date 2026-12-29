@@ -1,5 +1,6 @@
 using MutateNet.Testing;
 using MutateNet.Core;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Mtp.Tests;
 
@@ -14,7 +15,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     public void Dispose() => _output.Dispose();
 
     private MtpTestRunnerOptions Options(int concurrency = 1, int? maxConcurrency = null, string? filter = null, Func<DiscoveredTest, bool>? leaveOut = null, int? batchSize = null,
-        RunTimings? timings = null, List<CoverageProgress>? progress = null, Func<DiscoveredTest, string?>? fingerprint = null, bool vary = false, TimeSpan? coverageTimeout = null,
+        RunTimings? timings = null, List<CoverageProgress>? progress = null, ITestDependencies? fingerprints = null, bool vary = false, TimeSpan? coverageTimeout = null,
         long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null) => new()
         {
             TestApplicationPath = _output.Application,
@@ -35,7 +36,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
                     progress.Add(p);
                 }
             },
-            Fingerprint = fingerprint,
+            Dependencies = fingerprints is null ? null : Task.FromResult<ITestDependencies?>(fingerprints),
             HitCountsVary = vary,
             CoverageTimeout = coverageTimeout ?? s_long,
             PropertySeed = seed,
@@ -45,6 +46,14 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             // Not that of this machine: the hosts and their process ids are made up.
             Memory = memory ?? new Memory().Shared,
         };
+
+    /// <summary>What says that the tests, in the order they ran, have these fingerprints.</summary>
+    private static ITestDependencies Fingerprints(params string?[] marks)
+    {
+        ITestDependencies dependencies = Substitute.For<ITestDependencies>();
+        dependencies.Fingerprints(null!, null!, null!, null!).ReturnsForAnyArgs(marks);
+        return dependencies;
+    }
 
     /// <summary>A machine with room for as many hosts as <see cref="Room"/> says, or any number.</summary>
     private sealed class Memory
@@ -1197,7 +1206,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         await File.WriteAllTextAsync(file, "<RunSettings />", Token);
         RunSettings settings = RunSettings.Load(file);
         var platforms = new FakePlatforms(new FakeTest("a")) { IsVsTest = true };
-        MtpTestRunnerOptions options = Options(fingerprint: _ => "mark");
+        MtpTestRunnerOptions options = Options(fingerprints: Fingerprints("mark"));
         await using MtpTestRunner runner = NewRunner(new MtpTestRunnerOptions
         {
             TestApplicationPath = options.TestApplicationPath,
@@ -1205,7 +1214,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             MutantCount = options.MutantCount,
             WorkingDirectory = options.WorkingDirectory,
             Concurrency = 1,
-            Fingerprint = options.Fingerprint,
+            Dependencies = options.Dependencies,
             RunSettings = settings,
         }, platforms);
 
@@ -1216,15 +1225,69 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Fact]
+    public async Task The_fingerprints_are_asked_for_by_test_and_by_the_files_of_the_mutants_that_a_test_reached()
+    {
+        ITestDependencies dependencies = Fingerprints("one", null);
+        string?[][] reached = [];
+        dependencies.WhenForAnyArgs(d => d.Fingerprints(null!, null!, null!, null!)).Do(call =>
+        {
+            var files = call.Arg<Func<int, IEnumerable<string>>>();
+            reached = [[.. files(0)], [.. files(1)], [.. files(0)]];
+        });
+        var platforms = new FakePlatforms(
+            new FakeTest("a", new() { [1] = 1, [2] = 1, [3] = 1 }) with { Discovered = new DiscoveredTest("a", "a", ClassName: "Shop.OrderTests", MethodName: "Adds") },
+            new FakeTest("b", new() { [4] = 1 }) with { Discovered = new DiscoveredTest("b", "b", ClassName: "Shop.PriceTests") });
+        MtpTestRunnerOptions options = Options();
+        await using MtpTestRunner runner = NewRunner(new MtpTestRunnerOptions
+        {
+            TestApplicationPath = options.TestApplicationPath,
+            MutatedAssemblyPath = options.MutatedAssemblyPath,
+            MutantCount = options.MutantCount,
+            WorkingDirectory = options.WorkingDirectory,
+            Concurrency = 1,
+            CoverageBatchSize = 1,
+            Dependencies = Task.FromResult<ITestDependencies?>(dependencies),
+            MutantFiles = new Dictionary<int, string> { [1] = "Order.cs", [2] = "Order.cs", [3] = "Line.cs", [5] = "Unused.cs" },
+        }, platforms);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        Assert.Multiple(
+            () => coverage.Tests.Select(t => t.Fingerprint).ShouldBe(["one", null]),
+            () => reached.ShouldBe([["Order.cs", "Line.cs"], [], ["Order.cs", "Line.cs"]]),
+            () => dependencies.Received(1).Fingerprints(
+                Arg.Is<IReadOnlyList<TestName>>(t => t.SequenceEqual(new TestName[] { new("Shop.OrderTests", "Adds"), new("Shop.PriceTests", null) })),
+                Arg.Is<IReadOnlyCollection<TestName>>(t => t.SequenceEqual(new TestName[] { new("Shop.OrderTests", "Adds"), new("Shop.PriceTests", null) })),
+                Arg.Any<Func<int, IEnumerable<string>>>(),
+                Arg.Is<IReadOnlyCollection<string>>(f => f.Count == 0)));
+    }
+
+    [Fact]
+    public async Task Without_known_dependencies_no_test_has_a_fingerprint()
+    {
+        MtpTestRunnerOptions options = Options();
+        await using MtpTestRunner runner = NewRunner(new MtpTestRunnerOptions
+        {
+            TestApplicationPath = options.TestApplicationPath,
+            MutatedAssemblyPath = options.MutatedAssemblyPath,
+            MutantCount = options.MutantCount,
+            WorkingDirectory = options.WorkingDirectory,
+            Concurrency = 1,
+            Dependencies = Task.FromResult<ITestDependencies?>(null),
+        }, new FakePlatforms(new FakeTest("a")));
+
+        (await runner.RunCoveragePassAsync(Token)).Tests.ShouldHaveSingleItem().Fingerprint.ShouldBeNull();
+    }
+
+    [Fact]
     public async Task The_fingerprint_names_the_seed_when_a_property_library_was_fixed()
     {
-        Dictionary<string, string?> marks = new() { ["a"] = "mark", ["b"] = null };
         var inputs = new List<PropertyTestInputsResult>();
         var platforms = new FakePlatforms(new FakeTest("a"), new FakeTest("b"));
 
         async Task<string?[]> FingerprintsAsync(long? seed)
         {
-            await using MtpTestRunner runner = NewRunner(Options(seed: seed, inputs: inputs, fingerprint: t => marks[t.Id]), platforms);
+            await using MtpTestRunner runner = NewRunner(Options(seed: seed, inputs: inputs, fingerprints: Fingerprints("mark", null)), platforms);
             return [.. (await runner.RunCoveragePassAsync(Token)).Tests.Select(t => t.Fingerprint)];
         }
 
@@ -1842,7 +1905,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             MutantCount = options.MutantCount,
             WorkingDirectory = options.WorkingDirectory,
             Concurrency = 1,
-            Fingerprint = _ => "mark",
+            Dependencies = Task.FromResult<ITestDependencies?>(Fingerprints("mark")),
             PlaywrightTimeout = TimeSpan.FromSeconds(2.5),
             PlaywrightTimeoutSet = r => result = r,
         }, new FakePlatforms(new FakeTest("a")));

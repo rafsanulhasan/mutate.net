@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Threading.Channels;
 using MutateNet.Core;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Mtp;
 
@@ -24,8 +25,8 @@ public sealed class ArchitectureTestRunnerOptions
     /// <summary>The most test processes at once, each with a copy of the test output of its own.</summary>
     public int Concurrency { get; init; } = Math.Max(1, Environment.ProcessorCount / 2);
 
-    /// <summary>Computes a fingerprint of a test's source for the result cache; null leaves tests without one.</summary>
-    public Func<DiscoveredTest, string?>? Fingerprint { get; init; }
+    /// <summary>The test application, for the tests' fingerprint in the result cache; null leaves tests without one.</summary>
+    public Task<ITestDependencies?>? Dependencies { get; init; }
 
     /// <summary>The run's test filter: an architecture test it leaves out does not run.</summary>
     public TestFilter? TestFilter { get; init; }
@@ -130,12 +131,13 @@ public sealed class ArchitectureTestRunner : ITestRunner
                 HostRunResult run = await host.RunAsync([.. selected.Select(t => t.Id)], stopAtFirstFailure: false, _options.BaselineTimeout, cancellationToken);
                 Dictionary<string, TestResult> results = run.Tests.ToDictionary(t => t.Id, StringComparer.Ordinal);
                 int[] ids = [.. _variants.Keys.Order()];
+                string? fingerprint = await FingerprintAsync();
                 return new CoverageResult([.. selected.Select(t =>
                 {
                     TestResult? result = results.GetValueOrDefault(t.Id);
                     bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
                     // Not repeatable: every run needs a process of its own, so a mutant's tests must not be split into stages.
-                    return new TestCoverage(t.Id, t.ReportName, passed, result?.Duration ?? TimeSpan.Zero, ids, Fingerprint(t), t.FilePath) { Repeatable = false };
+                    return new TestCoverage(t.Id, t.ReportName, passed, result?.Duration ?? TimeSpan.Zero, ids, fingerprint, t.FilePath) { Repeatable = false };
                 })], []);
             }
         }
@@ -224,9 +226,10 @@ public sealed class ArchitectureTestRunner : ITestRunner
         }
     }
 
-    private string? Fingerprint(DiscoveredTest test) =>
-        _options.Fingerprint?.Invoke(test) is not { } fingerprint ? null
-        : _options.RunSettings is { } settings ? $"{fingerprint}|runsettings={settings.Fingerprint}" : fingerprint;
+    /// <summary>One for all: a rule can look at every type of the application.</summary>
+    private async Task<string?> FingerprintAsync() =>
+        _options.Dependencies is not { } reading || await reading is not { } dependencies ? null
+        : _options.RunSettings is { } settings ? $"{dependencies.Whole}|runsettings={settings.Fingerprint}" : dependencies.Whole;
 
     internal static bool IsLoadFailure(string? message) =>
         message is not null && s_loadFailures.Any(f => message.Contains(f, StringComparison.Ordinal));
