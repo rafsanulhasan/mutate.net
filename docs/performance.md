@@ -263,10 +263,43 @@ the mutants, since this run goes through them one process at a time; the run the
 `--no-code-coverage` leaves it out.
 
 The other languages measure it with their own tools, also in one more run of the tests over the original code, next to the build of the mutants where the
-build tool allows it. On the Calculator that added 0.1 s or less in Go, Rust, Python and TypeScript, 0.1 s in C, 0.5 s in Java and 0.6 s in PHP. In PHP with Xdebug the measuring itself takes
-about half as long again since Preview 9 (13.9 s instead of 9.3 s for the Calculator's 155 tests), because it reads which way each condition went after every test. In C++ it
+build tool allows it. On the Calculator that added 0.1 s or less in Go, Rust, Python and TypeScript, 0.1 s in C, 0.5 s in Java and 0.6 s in PHP. In PHP with Xdebug the measuring itself
+takes 0.7 s for the Calculator (8.8 s in preview8) and about 11 s for the Bank (about 60 s), see [below](#the-coverage-fixes-of-preview-9). In C++ it
 added 7 s to a first run of 18 s, since the code is compiled a second time with coverage switched on. Later runs with the same output folder compile only what changed,
 and took as long with it as without.
+
+#### The coverage fixes of Preview 9
+
+Preview 9 shows [two gaps that Preview 8 hid](code-coverage.md#two-gaps-that-other-tools-hide). Only PHP with Xdebug got slower by that, and it is now faster than
+before. The time of the measuring alone, as the median of the runs (Linux, 4 cores, Dec 29):
+
+| Language | Sample | Preview 8 | With the fixes | Runs each |
+| --- | --- | ---: | ---: | ---: |
+| PHP (Xdebug) | Calculator | 8.8 s | 0.7 s (12.7 s at first) | 3 to 5 |
+| PHP (Xdebug) | Bank | 57 s and 68 s | 11 s and 12 s (95 s at first) | 2 (at first: 1) |
+| C# | Calculator | 1.16 s | 1.23 s | 16 |
+| C# | Bank.Application | 1.49 s | 1.49 s | 8 |
+| F# | Calculator | 1.11 s | 1.15 s | 16 |
+| F# | Bank.Application | 1.55 s | 1.53 s | 8 |
+| TypeScript | Calculator | 1.8 s | 1.7 s | 2 to 3 |
+| Python | Calculator | 0.67 s | 0.71 s | 6 |
+| Python | Bank | 4.3 s | 4.2 s | 3 |
+| Go | Calculator | 0.60 s | 0.60 s | 6 |
+| Go | Bank | 6.3 s | 6.6 s | 3 |
+| Rust | Calculator | 1.1 s | 1.1 s | 4 |
+| Rust | Bank | 10.6 s | 10.0 s | 3 |
+| C | Calculator | 1.3 s | 1.3 s | 6 |
+| C | Bank | 4.5 s | 4.5 s | 3 |
+| C++ | Calculator | 37.5 s | 37.1 s | 3 |
+| Java | Calculator | 11.9 s | 11.9 s | 4 |
+
+Besides PHP, every difference is smaller than the spread between runs of the same version. C++ and Java include compiling the code and starting the build
+tool, next to the rest of the run.
+
+PHP lost its time in two places. Xdebug decides for each file, when PHP loads it, whether to follow it, and PHPUnit names the project's files only after most of
+PHPUnit itself is loaded, so Xdebug followed PHPUnit too. mutate.net now names them before anything is loaded. And PHPUnit goes through every path of every function
+after every test, only to keep less than Xdebug told. mutate.net now gives PHPUnit the lines and adds up the branches itself. With PHPUnit 9 only the first of the
+two applies.
 
 ### Tuning
 

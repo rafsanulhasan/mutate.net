@@ -13,7 +13,24 @@
 // {"status": "killed|survived|hit-limit|timeout|crashed", "test": id or null}. A test's id is Class::method.
 
 error_reporting(E_ALL);
-require getcwd() . '/' . (getenv('MUTATE_AUTOLOAD') ?: 'vendor/autoload.php');
+if ($argv[1] === 'measure' && function_exists('xdebug_set_filter')) {
+    // Before any file is loaded: Xdebug follows a file for good, or never, as the filter was then. PHPUnit sets its own only after it
+    // has loaded most of itself, and following every way through PHPUnit takes far longer than the tests.
+    $sources = [];
+    foreach (json_decode((string) file_get_contents($argv[2]), true)['sources'] as $source) {
+        if (($source = realpath($source)) !== false) {
+            $sources[] = is_dir($source) ? rtrim($source, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR : $source;
+        }
+    }
+
+    if ($sources !== []) {
+        xdebug_set_filter(XDEBUG_FILTER_CODE_COVERAGE, XDEBUG_PATH_INCLUDE, $sources);
+    }
+}
+
+// PHPUnit loads this too, for a test in a process of its own.
+define('PHPUNIT_COMPOSER_INSTALL', getcwd() . '/' . (getenv('MUTATE_AUTOLOAD') ?: 'vendor/autoload.php'));
+require PHPUNIT_COMPOSER_INSTALL;
 
 /** What happened in a PHPUnit run, for every version of PHPUnit. */
 final class MutateNetRun
@@ -155,38 +172,111 @@ if (class_exists(PHPUnit\TextUI\Application::class) && class_exists(PHPUnit\Even
         }
     }
 
-    /** Which ways the code went, by Xdebug. PHPUnit keeps only which code ran, so this looks before PHPUnit throws the rest away after each test. */
-    final class MutateNetWays implements PHPUnit\Event\Tracer\Tracer
+    /** Which ways the code went, by Xdebug. */
+    final class MutateNetWays
     {
-        /** @var array<string, array<string, array<int, array<int, true>>>> */
-        public array $taken = [];
+        /** @var array<string, array<string, array{branches: array<int, array<string, mixed>>, paths: array{}}>> the functions, by file */
+        public static array $functions = [];
+        /** @var array<string, array<string, array<int, array<int, true>>>> the ways that were taken, by file, function, from and to */
+        public static array $taken = [];
 
-        /** @param list<string|false> $sources */
-        public function __construct(private array $sources)
+        /**
+         * Adds what a test did.
+         *
+         * @param array<string, array<string, mixed>> $files what Xdebug tells
+         */
+        public static function add(array $files): void
         {
-        }
-
-        public function trace(PHPUnit\Event\Event $event): void
-        {
-            if (!$event instanceof PHPUnit\Event\Test\Passed && !$event instanceof PHPUnit\Event\Test\Failed && !$event instanceof PHPUnit\Event\Test\Errored
-                && !$event instanceof PHPUnit\Event\Test\Skipped && !$event instanceof PHPUnit\Event\Test\MarkedIncomplete) {
-                return;
-            }
-
-            foreach (xdebug_get_code_coverage() as $file => $data) {
-                if (array_filter($this->sources, static fn (string|false $source): bool => $source !== false && ($file === $source || str_starts_with($file, $source . DIRECTORY_SEPARATOR))) === []) {
-                    continue;
-                }
-
+            foreach ($files as $file => $data) {
                 foreach ($data['functions'] ?? [] as $function => $found) {
+                    self::$functions[$file][$function] ??= ['branches' => [], 'paths' => []];
+                    $known = &self::$functions[$file][$function]['branches'];
                     foreach ($found['branches'] as $id => $block) {
+                        if (!isset($known[$id]) || $block['hit']) {
+                            $known[$id] = $block;
+                        }
+
                         foreach ($block['out_hit'] as $way => $hit) {
                             if ($hit) {
-                                $this->taken[$file][$function][$id][$block['out'][$way]] = true;
+                                self::$taken[$file][$function][$id][$block['out'][$way]] = true;
                             }
                         }
                     }
+
+                    unset($known);
                 }
+            }
+        }
+
+        /** The functions, for PHPUnit. It changes the names of closures and of methods from traits, which end in a brace. */
+        public static function functions(string $file): array
+        {
+            $functions = [];
+            foreach (self::$functions[$file] ?? [] as $function => $found) {
+                $functions[str_ends_with($function, '}') ? $function . '#' : $function] = $found;
+            }
+
+            return $functions;
+        }
+    }
+
+    /**
+     * Xdebug for PHPUnit, which is told only the lines after each test. Given the ways too, it goes through every path of every function
+     * after every test, which takes longer than the tests, and still keeps no ways.
+     */
+    final class MutateNetDriver extends SebastianBergmann\CodeCoverage\Driver\Driver
+    {
+        public function nameAndVersion(): string
+        {
+            return 'Xdebug ' . phpversion('xdebug');
+        }
+
+        public function canDetectDeadCode(): bool
+        {
+            return true;
+        }
+
+        public function isXdebug(): bool
+        {
+            return true;
+        }
+
+        public function start(): void
+        {
+            xdebug_start_code_coverage(XDEBUG_CC_UNUSED | XDEBUG_CC_DEAD_CODE | XDEBUG_CC_BRANCH_CHECK);
+        }
+
+        public function stop(): SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData
+        {
+            $files = xdebug_get_code_coverage();
+            xdebug_stop_code_coverage();
+            MutateNetWays::add($files);
+            return SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData::fromXdebugWithoutPathCoverage(array_map(static fn (array $data): array => $data['lines'], $files));
+        }
+    }
+
+    /** Puts MutateNetDriver in the place of PHPUnit's own driver, before the first test. */
+    final class MutateNetDriverTracer implements PHPUnit\Event\Tracer\Tracer
+    {
+        public function trace(PHPUnit\Event\Event $event): void
+        {
+            if (!$event instanceof PHPUnit\Event\TestRunner\ExecutionStarted || !PHPUnit\Runner\CodeCoverage::instance()->isActive()) {
+                return;
+            }
+
+            try {
+                $runner = PHPUnit\Runner\CodeCoverage::instance();
+                $theirs = $runner->codeCoverage();
+                $ours = new SebastianBergmann\CodeCoverage\CodeCoverage(new MutateNetDriver(), $theirs->filter());
+                foreach ((new ReflectionClass($ours))->getProperties() as $property) {
+                    if (!$property->isStatic() && !$property->isReadOnly() && $property->isInitialized($theirs)) {
+                        $property->setValue($ours, $property->getValue($theirs));
+                    }
+                }
+
+                (new ReflectionProperty($runner, 'codeCoverage'))->setValue($runner, $ours);
+            } catch (Throwable) {
+                // A PHPUnit that is built another way keeps its driver, which tells no ways.
             }
         }
     }
@@ -388,11 +478,22 @@ function mutate_net_fork(array $request): array
  * Reads what PHPUnit's coverage found: lines, branches when Xdebug told them, and functions and methods.
  *
  * @param object $coverage SebastianBergmann\CodeCoverage\CodeCoverage
- * @param array<string, array<string, array<int, array<int, true>>>>|null $taken the ways that were taken, by file, function, from and to;
- *                                                                               null when they are not known
  */
-function mutate_net_measured(object $coverage, bool $branches, ?array $taken): array
+function mutate_net_measured(object $coverage, bool $branches): array
 {
+    // The ways that were taken; not known with PHPUnit 9.
+    $taken = null;
+    if ($branches && class_exists(MutateNetWays::class, false) && MutateNetWays::$functions !== []) {
+        $taken = MutateNetWays::$taken;
+        // PHPUnit leaves out what the project ignores. The lines it has already.
+        $functions = [];
+        foreach (array_keys($coverage->getData()->lineCoverage()) as $file) {
+            $functions[$file] = ['lines' => [], 'functions' => MutateNetWays::functions($file)];
+        }
+
+        $coverage->append(SebastianBergmann\CodeCoverage\Data\RawCodeCoverageData::fromXdebugWithPathCoverage($functions), 'mutate.net');
+    }
+
     $root = realpath(getcwd()) . DIRECTORY_SEPARATOR;
     $name = static fn (string $file): string => str_replace('\\', '/', str_starts_with($file, $root) ? substr($file, strlen($root)) : $file);
     $get = static fn (array|object $from, string $key): mixed => is_array($from) ? $from[$key] : $from->$key;
@@ -431,11 +532,15 @@ function mutate_net_measured(object $coverage, bool $branches, ?array $taken): a
     if ($branches) {
         // Xdebug finds the branches of a file when PHP loads it.
         $unknown = count(array_filter(array_diff_key($coverage->getData()->lineCoverage(), $coverage->getData()->functionCoverage())));
+        $lines = $coverage->getData()->lineCoverage();
         foreach ($coverage->getData()->functionCoverage() as $file => $functions) {
+            // A test that says what it covers counts for nothing else, and PHPUnit knows that of lines.
+            $counts = static fn (int $line): bool => $taken === null || ($lines[$file][$line] ?? null) !== [];
             foreach ($functions as $function => $data) {
+                $function = rtrim($function, '#');
                 $closure = str_contains($function, '{closure');
                 // Only of functions, methods and closures, not of code outside them.
-                if (!$closure && (str_contains($function, '{') || (!str_contains($function, '->') && !isset($named[$function])))) {
+                if (!$closure && !str_contains($function, '{trait-method') && (str_contains($function, '{') || (!str_contains($function, '->') && !isset($named[$function])))) {
                     continue;
                 }
 
@@ -444,7 +549,7 @@ function mutate_net_measured(object $coverage, bool $branches, ?array $taken): a
                     // PHPUnit does not count them. The line that one is in runs without it.
                     $start = min(array_map(static fn ($block): int => $get($block, 'line_start'), $blocks));
                     $end = max(array_map(static fn ($block): int => $get($block, 'line_end'), $blocks));
-                    $ran = array_filter($blocks, static fn ($block): bool => $get($block, 'hit') !== []) === [] ? 0 : 1;
+                    $ran = array_filter($blocks, static fn ($block): bool => $get($block, 'hit') !== [] && $counts($get($block, 'line_start'))) === [] ? 0 : 1;
                     $files[$name($file)]['methods'][] = [$function, $ran];
                     if ($start === $end) {
                         $files[$name($file)]['parts'][] = [$function, $start, $ran];
@@ -483,7 +588,7 @@ function mutate_net_measured(object $coverage, bool $branches, ?array $taken): a
                     $ways = array_unique($get($block, 'out'));
                     foreach (count($ways) > 1 ? $ways : [] as $to) {
                         $line = $get($block, 'line_end');
-                        $files[$name($file)]['branches'][] = ["$function:$id>$to", $line, isset($went[$id], $goals[$line][$to]) ? 1 : 0];
+                        $files[$name($file)]['branches'][] = ["$function:$id>$to", $line, isset($went[$id], $goals[$line][$to]) && $counts($line) ? 1 : 0];
                     }
                 }
             }
@@ -527,12 +632,11 @@ if ($mode === 'coverage') {
         array_push($arguments, '--coverage-filter', $source);
     }
 
-    $ways = null;
     if ($request['branches']) {
+        // Also for tests in a process of their own, which have PHPUnit's driver.
         $arguments[] = '--path-coverage';
-        if (class_exists(MutateNetWays::class, false)) {
-            $ways = new MutateNetWays(array_map(realpath(...), $request['sources']));
-            PHPUnit\Event\Facade::instance()->registerTracer($ways);
+        if (class_exists(MutateNetDriverTracer::class, false)) {
+            PHPUnit\Event\Facade::instance()->registerTracer(new MutateNetDriverTracer());
         }
     }
 
@@ -541,9 +645,9 @@ if ($mode === 'coverage') {
     }
 
     // A test may end the process, and older versions of PHPUnit do.
-    register_shutdown_function(static function () use ($report, $second, $request, $ways): void {
+    register_shutdown_function(static function () use ($report, $second, $request): void {
         if (is_file($report)) {
-            file_put_contents($second, json_encode(mutate_net_measured(require $report, $request['branches'], $ways?->taken), JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
+            file_put_contents($second, json_encode(mutate_net_measured(require $report, $request['branches']), JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR));
         }
     });
     class_exists(PHPUnit\TextUI\Application::class) ? (new PHPUnit\TextUI\Application())->run($arguments) : (new PHPUnit\TextUI\Command())->run($arguments, false);
