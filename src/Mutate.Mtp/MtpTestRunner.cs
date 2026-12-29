@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Threading.Channels;
 using MutateNet.Core;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Mtp;
 
@@ -36,8 +37,11 @@ public sealed class MtpTestRunnerOptions
     /// </summary>
     public int? MaxConcurrency { get; init; }
 
-    /// <summary>Computes a fingerprint of a test's source for the result cache; null leaves tests without one.</summary>
-    public Func<DiscoveredTest, string?>? Fingerprint { get; init; }
+    /// <summary>What the tests can reach, for their fingerprints in the result cache; null leaves tests without one.</summary>
+    public Task<ITestDependencies?>? Dependencies { get; init; }
+
+    /// <summary>The source file of each mutant, as a full path, for <see cref="Dependencies"/>.</summary>
+    public IReadOnlyDictionary<int, string> MutantFiles { get; init; } = new Dictionary<int, string>();
 
     /// <summary>The limit for each test of the coverage pass.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(2);
@@ -322,7 +326,7 @@ public sealed class MtpTestRunner : ITestRunner
         TestCoverage[] covered = [.. results.SelectMany(r => r.Tests)];
         _baselines = covered.ToDictionary(t => t.TestId, t => t.Duration, StringComparer.Ordinal);
         _loopLimits = LoopLimits(covered, _options.MutantCount);
-        return new CoverageResult(covered, staticHits, staticCounts)
+        return new CoverageResult(await WithFingerprintsAsync(covered, discovered, staticHits), staticHits, staticCounts)
         {
             Discovered = discoveredCount,
             RunOverhead = overheads[overheads.Length / 2] is { Ticks: > 0 } overhead ? overhead : s_minOverhead,
@@ -420,8 +424,25 @@ public sealed class MtpTestRunner : ITestRunner
         return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), _loopLimits);
     }
 
-    private string? Fingerprint(DiscoveredTest test) =>
-        _options.Fingerprint?.Invoke(test) is { } fingerprint ? fingerprint + _inputs : null;
+    /// <summary>The tests with a fingerprint of all that they can reach, now that it is known which mutants they did reach.</summary>
+    private async Task<TestCoverage[]> WithFingerprintsAsync(TestCoverage[] covered, IReadOnlyList<DiscoveredTest> discovered, int[] staticHits)
+    {
+        if (_options.Dependencies is not { } reading || await reading is not { } dependencies)
+        {
+            return covered;
+        }
+
+        using RunTimings.Scope? scope = _options.Timings?.Measure("test dependencies");
+        IEnumerable<string> FilesOf(IEnumerable<int> mutants) => mutants.Select(id => _options.MutantFiles.GetValueOrDefault(id)).OfType<string>().Distinct(StringComparer.Ordinal);
+        // A batch shares its list of mutants.
+        var files = new Dictionary<IReadOnlyList<int>, string[]>(ReferenceEqualityComparer.Instance);
+        IReadOnlyList<string?> fingerprints = dependencies.Fingerprints(
+            [.. covered.Select(t => Tests[t.TestId].ClassName)],
+            discovered.Select(t => t.ClassName).OfType<string>().ToHashSet(StringComparer.Ordinal),
+            i => files.TryGetValue(covered[i].CoveredMutantIds, out string[]? known) ? known : files[covered[i].CoveredMutantIds] = [.. FilesOf(covered[i].CoveredMutantIds)],
+            [.. FilesOf(staticHits)]);
+        return [.. covered.Select((t, i) => t with { Fingerprint = fingerprints[i] is { } fingerprint ? fingerprint + _inputs : null })];
+    }
 
     /// <summary>The limit of one test, and some room for each further test of the batch.</summary>
     internal static TimeSpan BatchTimeout(TimeSpan one, int tests) => one + (TimeSpan.FromSeconds(10) * (tests - 1));
@@ -462,7 +483,7 @@ public sealed class MtpTestRunner : ITestRunner
             bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
             TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
             testTime += duration;
-            tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, Fingerprint(test), test.FilePath, i == 0 ? counts : null);
+            tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, null, test.FilePath, i == 0 ? counts : null);
         }
 
         // Tests of a batch may run in parallel, so this undercounts the overhead rather than overstating it.

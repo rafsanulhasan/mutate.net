@@ -3,6 +3,7 @@ using MutateNet.Core;
 using MutateNet.CSharp;
 using MutateNet.CSharp.Architecture;
 using MutateNet.Mtp;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Cli;
 
@@ -37,7 +38,7 @@ internal sealed class ArchitectureTestSelection
     }
 
     /// <summary>The runner for an application's architecture tests; null when it has none, or no architecture mutant was made.</summary>
-    public ITestRunner? RunnerFor(string testApplication, IReadOnlyList<MutationBuildResult> results, string workingDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, TestFingerprints fingerprints, RunSettings? runSettings, CliHost host)
+    public ITestRunner? RunnerFor(string testApplication, IReadOnlyList<MutationBuildResult> results, string workingDirectory, SchedulerOptions options, bool keepWork, TestFilter? testFilter, Task<ITestDependencies?>? dependencies, RunSettings? runSettings, CliHost host)
     {
         IAssemblyVariants[] variants = [.. results.Select(r => r.Variants).OfType<IAssemblyVariants>()];
         return variants.Length == 0 || For(testApplication) is not { } isArchitectureTest
@@ -49,7 +50,7 @@ internal sealed class ArchitectureTestSelection
                 IsArchitectureTest = isArchitectureTest,
                 WorkingDirectory = workingDirectory,
                 Concurrency = options.Concurrency,
-                Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
+                Dependencies = dependencies,
                 TestFilter = testFilter,
                 RunSettings = runSettings,
                 KeepWorkingDirectory = keepWork,

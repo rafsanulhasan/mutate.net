@@ -15,6 +15,7 @@ using MutateNet.Rust;
 using MutateNet.Tree;
 using MutateNet.Compiled;
 using MutateNet.Mtp;
+using MutateNet.Mtp.Dependencies;
 
 namespace MutateNet.Cli;
 
@@ -1373,7 +1374,21 @@ public static class CliApp
                 }
             };
 
-            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests, Checkpoint(result.Mutants, Save));
+            var inputs = new VerdictInputs(projectDirectory, VerdictInputs.OwnFiles(outputDirectory, incrementalPath, baseDirectory, [commandLine.Value("--config")]));
+            SharedInputs? shared = null;
+            if (cache is not null && !dotnet)
+            {
+                using RunTimings.Scope inputScope = timings.Measure("test dependencies");
+                string[] testOptions =
+                [
+                    .. properties.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => $"{p.Key}={p.Value}"),
+                    testRunner ?? "", testCommand ?? "", commandLine.Value("--test-runner-config") ?? config.TestRunnerConfig ?? "",
+                    .. commandLine.Values("--test-node-args") is { Count: > 0 } nodeArguments ? nodeArguments : config.TestNodeArgs,
+                ];
+                shared = new SharedInputs(await inputs.OfProjectAsync(module, testOptions, cancellationToken));
+            }
+
+            schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests, Checkpoint(result.Mutants, Save), shared);
 
             try
             {
@@ -1435,7 +1450,7 @@ public static class CliApp
                         ProjectDirectory = projectDirectory,
                         Concurrency = schedulerOptions.MaxConcurrency ?? schedulerOptions.Concurrency,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, runOptions.Memory, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, runOptions.Memory, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, cache is null ? null : inputs, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1678,7 +1693,8 @@ public static class CliApp
         /// <param name="component">The project's language, as <see cref="InstalledComponents.ForProject"/> gives it; null for C# and F# projects together.</param>
         /// <param name="browserTests">See <see cref="TimeoutBase"/>.</param>
         /// <param name="checkpoint">See <see cref="SchedulerOptions.Checkpoint"/>.</param>
-        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false, Func<ResultCache, IReadOnlySet<int>, CancellationToken, Task>? checkpoint = null) => new()
+        /// <param name="inputs">What every verdict depends on, for a language that cannot tell it for each test.</param>
+        internal SchedulerOptions ForRun(bool threadedTests, ResultCache? cache, Func<Mutant, IReadOnlyList<TestCoverage>, bool>? inScope, string? since, RunCompletion completion, string? component = null, bool browserTests = false, Func<ResultCache, IReadOnlySet<int>, CancellationToken, Task>? checkpoint = null, SharedInputs? inputs = null) => new()
         {
             Clock = Scheduler.Clock,
             Concurrency = Scheduler.Concurrency,
@@ -1702,6 +1718,7 @@ public static class CliApp
             // can leave more cores idle.
             AddWhenIdle = true,
             Cache = cache,
+            Inputs = inputs,
             Checkpoint = checkpoint,
             InScope = inScope,
             OutOfScopeReason = $"Not changed since {since}, and no earlier result applies.",
@@ -2464,18 +2481,19 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, HostMemory memory, bool hitCountsVary, ArchitectureTestSelection architecture, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, HostMemory memory, bool hitCountsVary, ArchitectureTestSelection architecture, VerdictInputs? inputs, StepReporter steps, CliHost host)
     {
         memory.Limited = LittleMemoryPrinter(steps);
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
         int mutantCount = result.Mutants.Max(m => m.Id);
-        var fingerprints = new TestFingerprints();
+        IReadOnlyDictionary<int, string> mutantFiles = VerdictInputs.FilesOf([result]);
         var runners = new List<ITestRunner>();
         for (int i = 0; i < testApplications.Count; i++)
         {
             RunSettings? settings = runSettings.For(testApplications[i]);
             TestFilter? testFilter = runSettings.Filter(commandLineFilter, testApplications[i]);
+            Task<ITestDependencies?>? dependencies = inputs?.OfApplication(testApplications[i]);
             runners.Add(host.DotnetRunner(new MtpTestRunnerOptions
             {
                 TestApplicationPath = testApplications[i],
@@ -2484,7 +2502,8 @@ public static class CliApp
                 WorkingDirectory = Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture)),
                 Concurrency = options.Concurrency,
                 MaxConcurrency = options.MaxConcurrency,
-                Fingerprint = test => fingerprints.Compute(test.FilePath, test.LineStart),
+                Dependencies = dependencies,
+                MutantFiles = mutantFiles,
                 KeepWorkingDirectory = keepWork,
                 TestFilter = testFilter,
                 RunSettings = settings,
@@ -2499,7 +2518,7 @@ public static class CliApp
                 CoverageProgress = CoverageProgressPrinter(steps, testFilter is null ? null : RunSettingsSelection.DescribeFilter(commandLineFilter, settings, withExpression: false), host.Time),
                 Timings = options.Timings,
             }));
-            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, fingerprints, settings, host) is { } architectureRunner)
+            if (architecture.RunnerFor(testApplications[i], [result], Path.Combine(outputDirectory, "work", i.ToString(CultureInfo.InvariantCulture) + "-architecture"), options, keepWork, testFilter, dependencies, settings, host) is { } architectureRunner)
             {
                 runners.Add(architectureRunner);
             }

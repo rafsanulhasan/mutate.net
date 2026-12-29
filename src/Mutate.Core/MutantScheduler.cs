@@ -80,6 +80,12 @@ public sealed class SchedulerOptions
     public ResultCache? Cache { get; init; }
 
     /// <summary>
+    /// What the verdicts of all tests depend on, for a runner that cannot tell it for each test: it takes the place of the tests' own
+    /// fingerprints. Null leaves those (.NET).
+    /// </summary>
+    public SharedInputs? Inputs { get; init; }
+
+    /// <summary>
     /// Mutants to test when no cached verdict applies, given the tests that cover them; the rest become
     /// <see cref="MutantStatus.Ignored"/> with <see cref="OutOfScopeReason"/>. Null tests every mutant. Used by <c>--since</c>.
     /// </summary>
@@ -157,6 +163,10 @@ public sealed class SchedulerOptions
     /// </summary>
     public int ConfirmKills { get; init; }
 }
+
+/// <summary>What every test of a run depends on.</summary>
+/// <param name="Hash">A hash of it all; null when it cannot be told, so that no verdict is reused.</param>
+public sealed record SharedInputs(string? Hash);
 
 /// <summary>Progress after each tested mutant.</summary>
 /// <param name="Done">Mutants tested so far.</param>
@@ -324,6 +334,7 @@ public static class MutantScheduler
             throw new BaselineFailedException(failing);
         }
 
+        coverage = WithInputs(coverage, options);
         Dictionary<string, TestCoverage> tests = coverage.Tests.ToDictionary(t => t.TestId, StringComparer.Ordinal);
         (List<Job> jobs, int reused, int outOfScope, int staticIgnored) = Plan(mutants, coverage, options);
         int needed = jobs.Count;
@@ -816,6 +827,18 @@ public static class MutantScheduler
         string? stop = stopped is { } left ? $"stopped with {left} not tested" : null;
         string memory = outOfMemory is null ? "" : outOfMemory + " ";
         return $"{memory}{string.Join("; ", new[] { max, time, stop }.OfType<string>())} ({overMax + outOfTime + (stopped ?? 0)} of {needed} mutants that needed a test run).";
+    }
+
+    /// <summary>The tests with fingerprints that also cover what the run's options change about a verdict.</summary>
+    internal static CoverageResult WithInputs(CoverageResult coverage, SchedulerOptions options)
+    {
+        var usual = new SchedulerOptions();
+        string limits = (options.HitLimitFactor, options.HitLimitFloor, options.LoopDetection) == (usual.HitLimitFactor, usual.HitLimitFloor, usual.LoopDetection)
+            ? ""
+            : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|limit={options.HitLimitFactor},{options.HitLimitFloor},{options.LoopDetection}");
+        return options.Inputs is null && limits.Length == 0
+            ? coverage
+            : coverage with { Tests = [.. coverage.Tests.Select(t => t with { Fingerprint = (options.Inputs is { } inputs ? inputs.Hash : t.Fingerprint) is { } own ? own + limits : null })] };
     }
 
     /// <summary>
