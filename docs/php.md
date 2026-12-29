@@ -44,8 +44,30 @@ dotnet mutate --project . --test-filter "Category!=slow"
 
 ## Speed
 
-On the [samples](benchmarks.md#the-two-samples-in-every-language), 4 vCPUs: the Calculator takes 9.4 s against 18.0 s with Infection 0.35.16, the Bank 1 min 54 s against
-4 min 3 s. Infection makes more mutants, 503 against 388 and 3,833 against 3,292. The 9.4 s is the median of 3 runs, the other times are of one run each.
+On the [samples](benchmarks.md#the-two-samples-in-every-language), next to Infection 0.35.16. All runs were on one machine with 4 vCPUs on Dec 29, with the code of Preview 9 so far.
+
+Whole runs:
+
+| Sample | Coverage extension | mutate.net | Infection | Runs each |
+| --- | --- | ---: | ---: | ---: |
+| Bank | PCOV | **2 min 19 s** | 4 min 30 s | 3 |
+| Bank | Xdebug | **1 min 46 s** | 5 min 0 s | 1 |
+| Calculator | PCOV | **10.3 s** | 20.1 s | 3 |
+| Calculator | Xdebug | **9.3 s** | 20.8 s | 2 |
+
+Infection makes more mutants: 509 against 388 on the Calculator and 3,836 against 3,292 on the Bank.
+
+The code coverage step, which is one PHPUnit run, measured on its own:
+
+| Sample | Coverage extension | mutate.net | Infection | Runs each |
+| --- | --- | ---: | ---: | ---: |
+| Bank | Xdebug | 10.6 s | **8.4 s** | 3 |
+| Bank | PCOV | **3.6 s** | 4.5 s | 3 |
+| Calculator | Xdebug | 0.76 s | 0.74 s | 5 |
+| Calculator | PCOV | **0.16 s** | 0.23 s | 5 |
+
+With Xdebug mutate.net measures branches too, and Infection only lines. All times are medians. The benchmark of all languages, measured for Preview 8, is in
+[benchmarks.md](benchmarks.md).
 
 ## Known limits
 
