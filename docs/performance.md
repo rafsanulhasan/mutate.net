@@ -412,8 +412,8 @@ host all the same, its mutant is tested again with fewer hosts. The run says "me
 
 | Memory | Before | Now |
 | ---: | --- | --- |
-| No limit | 93 s | MEMFREE |
-| 1.5 GB | the system ended the run | MEM1536 |
+| No limit | 93 s | 84 s |
+| 1.5 GB | the system ended the run | 3 min 1 s |
 | 1 GB | the system ended the run | 4 min 15 s |
 
 When not even one host can stay, the run stops with exit code 4, keeps its verdicts and says how much memory there is. Below about 900 MB it warns at

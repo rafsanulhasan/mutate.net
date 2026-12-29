@@ -132,7 +132,8 @@ What came of it:
   [little memory](../performance.md#little-memory) and [`--since`](../incremental.md#relation-to-the-result-cache).
 - Stopping, killing, two runs at once and patterns that match nothing behave the same on the Calculator in C#, F#, TypeScript, Rust, Go, Python, Java, C, C++
   and PHP. This found one more gap: after `kill -9`, a test that a mutant made loop went on for ever. On Linux it now ends by itself.
-REALPROJECTS
+- Four packages from their registries ran to the end: `github.com/google/uuid` 1.6.0 (Go, 188 mutants), `semver` 1.0.23 (Rust, 363), and `inflection` 0.5.1 and
+  `semver` 3.0.2 (Python, 692 and 1,069). The Rust one found a bug, now fixed: a `match` whose `_` arm is behind `#[cfg]` did not compile once mutated.
 
 Done when:
 

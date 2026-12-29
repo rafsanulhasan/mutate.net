@@ -27,6 +27,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Two runs in one output folder crashed or mixed their results. The second one now stops with a message.
 - SIGTERM left the work folder and test processes behind.
 - `--no-test` on a solution or a project with references failed when they were never built. It builds them first.
+- Rust: a `match` whose `_` arm is behind `#[cfg]` no longer keeps the mutated crate from compiling.
 - After `kill -9`, a test that a mutant made loop kept a core busy for ever. On Linux it now ends by itself.
 
 ## [1.0.0-preview8] - 2026-12-27
