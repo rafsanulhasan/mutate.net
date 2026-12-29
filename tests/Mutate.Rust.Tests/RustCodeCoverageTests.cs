@@ -9,6 +9,12 @@ public sealed class RustCodeCoverageTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-rust-coverage-").FullName;
 
+    /// <summary>What llvm-cov writes for functions that ran, by the line they start at.</summary>
+    private static string Functions(params (string File, int Line)[] functions) => JsonSerializer.Serialize(new
+    {
+        data = new[] { new { files = Array.Empty<string>(), functions = functions.Select(f => new { count = 1, filenames = new[] { f.File }, regions = new[] { new[] { f.Line, 1, f.Line + 1, 2, 1, 0, 0, 0 } } }) } },
+    });
+
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
     [Fact]
@@ -34,6 +40,34 @@ public sealed class RustCodeCoverageTests : IDisposable
         Assert.Equal(["33", "55-56"], Assert.Single(report.Files!).UncoveredLines);
         // Nothing is written into the project.
         Assert.True(Directory.Exists(Path.Combine(_root, "target", "debug")));
+
+        string shop = Path.Combine(_root, "shop");
+        Directory.CreateDirectory(Path.Combine(shop, "src"));
+        await File.WriteAllTextAsync(Path.Combine(shop, "Cargo.toml"), "[package]\nname = \"shop\"\nversion = \"0.1.0\"\nedition = \"2021\"\n", TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(shop, "src", "lib.rs"),
+            """
+            pub fn run(n: i32) -> i32 {
+                let none: Vec<i32> = vec![];
+                let sum: i32 = none.iter().map(|x| x + 1).sum(); let twice = |x: i32| x * 2;
+                sum + twice(n)
+            }
+
+            #[test]
+            fn runs() {
+                assert_eq!(run(1), 2);
+            }
+            """,
+            TestContext.Current.CancellationToken);
+
+        ReportFileCoverage closures = (await RustCodeCoverage.MeasureAsync(
+            engine, shop, MutationFilter.All, Path.Combine(_root, "work2"), Path.Combine(_root, "target2"), TestContext.Current.CancellationToken)).ToReport().Files!.ShouldHaveSingleItem();
+
+        // Of the two closures of line 3 the first never ran.
+        Assert.Multiple(
+            () => closures.Methods.ShouldBe(new CoverageFigure(2, 3)),
+            () => closures.UncoveredLines.ShouldBeEmpty(),
+            () => closures.PartlyCoveredLines.ShouldBe(["3"]));
     }
 
     [Theory]
@@ -105,7 +139,8 @@ public sealed class RustCodeCoverageTests : IDisposable
             // Tests that fail have counts too.
             new FakeAnswer { WhenArgument = "--no-fail-fast", FilePath = Path.Combine(work, "counts", "%p-%m.profraw"), FileText = "counts", ExitCode = 101 });
         using FakeCommand llvm = FakeCommand.Tools(Path.Combine(_root, "toolchain", "bin"), ["llvm-cov", "llvm-profdata"],
-            new FakeAnswer { WhenArgument = "export", Output = $"SF:{Path.Combine(copy, "src", "lib.rs")}\nFN:1,add\nFNDA:1,add\nDA:1,1\nDA:2,0\nend_of_record\n" },
+            new FakeAnswer { WhenArgument = "--format=lcov", Output = $"SF:{Path.Combine(copy, "src", "lib.rs")}\nDA:1,1\nDA:2,0\nend_of_record\n" },
+            new FakeAnswer { WhenArgument = "export", Output = Functions((Path.Combine(copy, "src", "lib.rs"), 1)) },
             new FakeAnswer());
         using var core = new FakeCommand(new FakeAnswer { Output = """{"src/lib.rs":[]}""" });
 
@@ -131,9 +166,8 @@ public sealed class RustCodeCoverageTests : IDisposable
             () => calls.Skip(2).Select(c => c.Variables["LLVM_PROFILE_FILE"]).ShouldBe([Path.Combine(work, "build", "%m.profraw"), Path.Combine(work, "counts", "%p-%m.profraw")]));
         (await File.ReadAllLinesAsync(Path.Combine(work, "counts.txt"), TestContext.Current.CancellationToken)).ShouldBe([Path.Combine(work, "counts", "%p-%m.profraw")]);
         (await File.ReadAllLinesAsync(Path.Combine(work, "programs.txt"), TestContext.Current.CancellationToken)).ShouldBe(["\"--object\" \"/t/shop-1\""]);
-        // Without branches it is asked once.
         Assert.Multiple(
-            () => llvm.Calls.Where(c => c.Arguments.Contains("export")).ShouldHaveSingleItem(),
+            () => llvm.Calls.Count(c => c.Arguments.Contains("export")).ShouldBe(2),
             () => core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["files", "--root", package, "--mutate", "src/**"]));
     }
 
@@ -170,7 +204,7 @@ public sealed class RustCodeCoverageTests : IDisposable
     {
         var files = new Dictionary<string, int[][]> { ["a.rs"] = [[2, 3], [8, 12]] };
 
-        ReportCoverage report = RustCodeCoverage.Read(new LlvmCoverage.Export($"SF:/ws/a.rs\nDA:1,1\nDA:{line},1\nend_of_record\n", null), "/ws", files).ToReport();
+        ReportCoverage report = RustCodeCoverage.Read(new LlvmCoverage.Export($"SF:/ws/a.rs\nDA:1,1\nDA:{line},1\nend_of_record\n", Functions()), "/ws", files).ToReport();
 
         (report.Lines!.Total, report.Note, report.Branches).ShouldBe((1 + counted, RustCodeCoverage.NoBranches, null));
     }
@@ -188,9 +222,9 @@ public sealed class RustCodeCoverageTests : IDisposable
     [Fact]
     public void Code_of_tests_is_left_out()
     {
-        const string Lcov = "SF:/ws/a/src/lib.rs\nFN:1,add\nFN:9,test\nFNDA:1,add\nFNDA:1,test\nDA:1,1\nDA:9,1\nend_of_record\nSF:/ws/a/build.rs\nDA:1,1\nend_of_record\n";
+        const string Lcov = "SF:/ws/a/src/lib.rs\nDA:1,1\nDA:9,1\nend_of_record\nSF:/ws/a/build.rs\nDA:1,1\nend_of_record\n";
 
-        ReportCoverage report = RustCodeCoverage.Read(new LlvmCoverage.Export(Lcov, null), "/ws/a", new Dictionary<string, int[][]> { ["src/lib.rs"] = [[8, 12]] }).ToReport();
+        ReportCoverage report = RustCodeCoverage.Read(new LlvmCoverage.Export(Lcov, Functions(("/ws/a/src/lib.rs", 1), ("/ws/a/src/lib.rs", 9))), "/ws/a", new Dictionary<string, int[][]> { ["src/lib.rs"] = [[8, 12]] }).ToReport();
 
         Assert.Equal((1, 1), (report.Lines!.Total, report.Methods!.Total));
         Assert.Equal(["src/lib.rs"], report.Files!.Select(f => f.Path));

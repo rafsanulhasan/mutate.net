@@ -87,7 +87,7 @@ public sealed record ReportCoverage
 /// <param name="Branches">Its branches.</param>
 /// <param name="Methods">Its methods.</param>
 /// <param name="UncoveredLines">The lines with code that no test ran, as ranges such as <c>12-15</c>.</param>
-/// <param name="PartlyCoveredLines">The lines that ran but not in every branch, as ranges.</param>
+/// <param name="PartlyCoveredLines">The lines that ran, but not in every branch or without a lambda in them, as ranges.</param>
 public sealed record ReportFileCoverage(
     string Path,
     CoverageFigure? Lines,
@@ -142,8 +142,8 @@ public sealed class CodeCoverage
 
     /// <summary>
     /// Reads what the engines and scripts of the other languages write:
-    /// <c>{"note": "...", "branches": false, "files": {"a.go": {"lines": [[3, 1]], "branches": [["3:0", 3, 0]], "methods": [["Add:3", 1]]}}}</c>.
-    /// The last number is 1 for what ran. <c>note</c> is optional; <c>branches</c> and <c>methods</c> next to <c>files</c> are false when they cannot be told.
+    /// <c>{"note": "...", "branches": false, "files": {"a.go": {"lines": [[3, 1]], "branches": [["3:0", 3, 0]], "methods": [["Add:3", 1]], "parts": [["func:3:9", 3, 0]]}}}</c>.
+    /// The last number is 1 for what ran. <c>parts</c> are functions within a line. <c>note</c> is optional; <c>branches</c> and <c>methods</c> next to <c>files</c> are false when they cannot be told.
     /// </summary>
     /// <param name="json">The text.</param>
     /// <param name="only">The files to keep; null for all.</param>
@@ -173,6 +173,11 @@ public sealed class CodeCoverage
             {
                 coverage.AddMethod(file.Name, method[0].GetString()!, method[1].GetInt32() > 0);
             }
+
+            foreach (JsonElement part in Items(file, "parts"))
+            {
+                coverage.AddPart(file.Name, part[0].GetString()!, part[1].GetInt32(), part[2].GetInt32() > 0);
+            }
         }
 
         return coverage;
@@ -199,6 +204,12 @@ public sealed class CodeCoverage
     /// <summary>Records a method. <paramref name="method"/> tells it from the others of the file.</summary>
     public void AddMethod(string file, string method, bool covered) => Add(File(file).Methods, method, covered);
 
+    /// <summary>
+    /// Records a function that is written within a line, such as a lambda. When it never ran, the line is covered only partly, though the
+    /// statement around it ran. <paramref name="part"/> tells it from the others of the file.
+    /// </summary>
+    public void AddPart(string file, string part, int line, bool covered) => Add(File(file).Parts, (line, part), covered);
+
     /// <summary>Adds another measurement of the same project.</summary>
     public void Merge(CodeCoverage other)
     {
@@ -221,6 +232,11 @@ public sealed class CodeCoverage
             foreach ((string method, bool covered) in data.Methods)
             {
                 AddMethod(path, method, covered);
+            }
+
+            foreach (((int line, string part), bool covered) in data.Parts)
+            {
+                AddPart(path, part, line, covered);
             }
         }
     }
@@ -251,7 +267,9 @@ public sealed class CodeCoverage
         HasBranches ? Figure(data.Branches.Values) : null,
         HasMethods ? Figure(data.Methods.Values) : null,
         Ranges(data.Lines.Where(l => !l.Value).Select(l => l.Key)),
-        HasBranches ? Ranges(data.Branches.Where(b => !b.Value).Select(b => b.Key.Line).Where(l => data.Lines.GetValueOrDefault(l))) : []);
+        Ranges((HasBranches ? data.Branches.Where(b => !b.Value).Select(b => b.Key.Line) : [])
+            .Concat(data.Parts.Where(p => !p.Value).Select(p => p.Key.Line))
+            .Where(l => data.Lines.GetValueOrDefault(l))));
 
     private static CoverageFigure Figure(IReadOnlyCollection<bool> covered) => new(covered.Count(c => c), covered.Count);
 
@@ -303,5 +321,7 @@ public sealed class CodeCoverage
         public Dictionary<(int Line, string Branch), bool> Branches { get; } = [];
 
         public Dictionary<string, bool> Methods { get; } = new(StringComparer.Ordinal);
+
+        public Dictionary<(int Line, string Part), bool> Parts { get; } = [];
     }
 }

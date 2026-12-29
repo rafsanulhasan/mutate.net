@@ -95,6 +95,28 @@ public sealed class CodeCoverageTests
     }
 
     [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public void A_line_with_a_lambda_that_never_ran_is_partly_covered(bool first, bool second, bool partly)
+    {
+        CodeCoverage coverage = Measured(("a.cs", 1, true), ("a.cs", 2, false));
+        // Without branches too: a lambda is none.
+        coverage.HasBranches = false;
+        coverage.AddPart("a.cs", "lambda", 1, first);
+        coverage.AddPart("a.cs", "other", 2, covered: false);
+        var other = new CodeCoverage();
+        other.AddPart("a.cs", "lambda", 1, second);
+
+        Should.NotThrow(() => coverage.Merge(other));
+
+        ReportFileCoverage file = coverage.ToReport().Files!.Single();
+        Assert.Multiple(
+            () => file.PartlyCoveredLines.ShouldBe(partly ? ["1"] : []),
+            () => file.Lines.ShouldBe(new CoverageFigure(1, 2)));
+    }
+
+    [Theory]
     [InlineData(true, false)]
     [InlineData(false, true)]
     public void A_figure_that_one_measurement_cannot_tell_is_left_out(bool branches, bool methods)
@@ -230,7 +252,7 @@ public sealed class CodeCoverageTests
             {
               "note": "",
               "files": {
-                "a.go": { "lines": [[3, 1], [4, 0], [5, 2]], "branches": [["3:0", 3, 1], ["3:1", 3, 0], ["3:2", 3, 1]], "methods": [["Add:3", 1], ["Sub:9", 0], ["Mul:12", 4]] },
+                "a.go": { "lines": [[3, 1], [4, 0], [5, 2]], "branches": [["3:0", 3, 1], ["3:1", 3, 0], ["3:2", 3, 1]], "methods": [["Add:3", 1], ["Sub:9", 0], ["Mul:12", 4]], "parts": [["f", 5, 0], ["g", 3, 1]] },
                 "b.go": {}, "c.go": { "lines": [[1, 1]] }
               }
             }
@@ -243,7 +265,7 @@ public sealed class CodeCoverageTests
             () => report.Note.ShouldBeNull(),
             () => report.Files!.Select(f => f.Path).ShouldBe(["a.go", "c.go"]),
             () => report.Files![0].UncoveredLines.ShouldBe(["4"]),
-            () => report.Files![0].PartlyCoveredLines.ShouldBe(["3"]),
+            () => report.Files![0].PartlyCoveredLines.ShouldBe(["3", "5"]),
             () => CodeCoverage.Parse(Json, new HashSet<string> { "c.go", "d.go" }).ToReport().Files!.Select(f => f.Path).ShouldBe(["c.go"]));
     }
 

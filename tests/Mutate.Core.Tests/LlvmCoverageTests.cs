@@ -8,16 +8,6 @@ public sealed class LlvmCoverageTests
 {
     private const string Lcov = """
         SF:/work/a.cpp
-        FN:3,_Z4pickIiET_S0_S0_
-        FN:3,_Z4pickIdET_S0_S0_
-        FN:9,main
-        FN:20,a,b
-        FNDA:0,_Z4pickIiET_S0_S0_
-        FNDA:2,_Z4pickIdET_S0_S0_
-        FNDA:0,main
-        FNDA:1,a,b
-        FNDA:1,unknown
-        FNF:3
         DA:3,2
         DA:4,1
         DA:9,0
@@ -31,15 +21,17 @@ public sealed class LlvmCoverageTests
         BRDA:20,0,0,5
         end_of_record
         SF:/usr/include/vector
-        FN:1,x
-        FNDA:1,x
         DA:1,1
         BRDA:1,0,0,1
         end_of_record
 
         """;
 
-    private static ReportCoverage Read(string? json, Func<string, int, bool>? leftOut = null)
+    // pick is a template with two copies, of which one ran. The last function is of another file.
+    private const string Functions =
+        """{"count":0,"filenames":["/work/a.cpp"],"regions":[[3,30,5,2,0,0,0,0]]},{"count":2,"filenames":["/work/a.cpp"],"regions":[[3,30,5,2,2,0,0,0]]},{"count":0,"filenames":["/work/a.cpp"],"regions":[[9,12,12,2,0,0,0,0]]},{"count":1,"filenames":["/work/a.cpp"],"regions":[[20,5,22,2,1,0,0,0],[21,1,21,2,0,0,0,0]]},{"count":1,"filenames":["/usr/include/vector"],"regions":[[1,1,1,9,1,0,0,0]]}""";
+
+    private static ReportCoverage Read(string json, Func<string, int, bool>? leftOut = null)
     {
         var coverage = new CodeCoverage();
         LlvmCoverage.Read(new LlvmCoverage.Export(Lcov, json), path => path.StartsWith("/work/", StringComparison.Ordinal) ? path[6..] : null, leftOut ?? ((_, _) => false), coverage);
@@ -47,7 +39,7 @@ public sealed class LlvmCoverageTests
     }
 
     private static string Json(string branches, string expansions = "") =>
-        $$"""{"data":[{"files":[{"filename":"/usr/include/vector","expansions":[],"branches":[[1,1,1,2,1,0,0,0,4]]},{"filename":"/work/a.cpp","branches":[{{branches}}],"expansions":[{{expansions}}]}]}]}""";
+        $$"""{"data":[{"files":[{"filename":"/usr/include/vector","expansions":[],"branches":[[1,1,1,2,1,0,0,0,4]]},{"filename":"/work/a.cpp","branches":[{{branches}}],"expansions":[{{expansions}}]}],"functions":[{{Functions}}]}]}""";
 
     [Fact]
     public void Copies_of_a_template_are_one_function_and_one_set_of_branches()
@@ -65,15 +57,15 @@ public sealed class LlvmCoverageTests
     }
 
     [Theory]
-    [InlineData(null)]
+    [InlineData("")]
     // Two conditions, not one twice.
     [InlineData("[4,5,4,9,0,1,0,0,4],[4,15,4,19,3,0,0,0,4]")]
     // A count that does not fit: better too many than wrong ones.
     [InlineData("[4,5,4,9,0,1,0,0,4],[4,5,4,9,0,1,0,0,4],[4,5,4,9,3,0,0,0,4]")]
     [InlineData("[4,5,4,9,0,1,0,0,4],[4,15,4,19,0,1,0,0,4],[4,5,4,9,3,0,0,0,4],[4,15,4,19,0,1,0,0,4],[4,5,4,9,3,0,0,0,4]")]
-    public void Other_branches_of_a_line_stay_apart(string? branches)
+    public void Other_branches_of_a_line_stay_apart(string branches)
     {
-        ReportFileCoverage file = Read(branches is null ? null : Json(branches)).Files!.ShouldHaveSingleItem();
+        ReportFileCoverage file = Read(Json(branches)).Files!.ShouldHaveSingleItem();
 
         Assert.Multiple(
             () => (file.Branches!.Covered, file.Branches.Total).ShouldBe((3, 7)),
@@ -94,7 +86,7 @@ public sealed class LlvmCoverageTests
     [Fact]
     public void Lines_that_are_left_out_have_no_figures()
     {
-        ReportCoverage report = Read(null, (file, line) => file == "a.cpp" && line >= 9);
+        ReportCoverage report = Read(Json(""), (file, line) => file == "a.cpp" && line >= 9);
 
         Assert.Equal((2, 2), (report.Lines!.Covered, report.Lines.Total));
         Assert.Equal((1, 1), (report.Methods!.Covered, report.Methods.Total));
@@ -114,7 +106,7 @@ public sealed class LlvmCoverageTests
                 File.Copy(file, Path.Combine(work, name == Path.GetFileName(tool.FilePath) ? Path.GetFileName(LlvmCoverage.Tool(work, "llvm-profdata")) : name));
             }
 
-            InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(() => LlvmCoverage.ExportAsync(work, ["a"], ["b"], branches: true, work, TestContext.Current.CancellationToken));
+            InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(() => LlvmCoverage.ExportAsync(work, ["a"], ["b"], work, TestContext.Current.CancellationToken));
             Assert.Multiple(
                 () => error.Message.ShouldBe("llvm-profdata failed: no counts"),
                 () => File.ReadAllLines(Path.Combine(work, "programs.txt")).ShouldBe(["\"--object\" \"b\""]));
@@ -128,22 +120,35 @@ public sealed class LlvmCoverageTests
     [Fact]
     public void Each_file_has_its_own_functions_and_branches()
     {
-        const string Two = "SF:/work/a.c\nFN:3,main\nFN:5,main\nFNDA:0,main\nDA:3,1\nDA:4,1\nBRDA:3,0,0,1\nBRDA:3,0,1,1\nBRDA:4,0,0,1\nend_of_record\nSF:/work/b.c\nFN:7,g\nFNDA:4,main\nFNDA:4,g\nDA:7,1\nBRDA:7,0,0,0\nend_of_record\n";
+        const string Two = "SF:/work/a.c\nDA:3,1\nDA:4,1\nBRDA:3,0,0,1\nBRDA:3,0,1,1\nBRDA:4,0,0,1\nend_of_record\nSF:/work/b.c\nDA:7,1\nBRDA:7,0,0,0\nend_of_record\n";
+        const string Json = """{"data":[{"files":[],"functions":[{"count":7,"filenames":["/work/a.c"],"regions":[[3,1,4,2]]},{"count":0,"filenames":["/work/a.c"],"regions":[[5,1,6,2]]},{"count":4,"filenames":["/work/b.c"],"regions":[[7,1,8,2]]}]}]}""";
         var coverage = new CodeCoverage();
 
-        LlvmCoverage.Read(new LlvmCoverage.Export(Two, null), path => path[6..], (file, line) => (file, line) == ("a.c", 3), coverage);
+        LlvmCoverage.Read(new LlvmCoverage.Export(Two, Json), path => path[6..], (file, line) => (file, line) == ("a.c", 3), coverage);
 
         IReadOnlyList<ReportFileCoverage> files = coverage.ToReport().Files!;
-        // The last place of a name counts, so main is not in the line that is left out.
         Assert.Multiple(
             () => files[0].Methods.ShouldBe(new CoverageFigure(0, 1)),
             () => (files[1].Methods, files[1].Branches).ShouldBe((new CoverageFigure(1, 1), new CoverageFigure(0, 1))));
     }
 
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task The_counts_are_merged_and_exported(bool branches)
+    [Fact]
+    public void Lambdas_of_one_line_are_told_apart_and_one_that_never_ran_leaves_it_partly_covered()
+    {
+        const string Json = """{"data":[{"files":[],"functions":[{"count":1,"filenames":["/work/a.rs"],"regions":[[1,1,4,2]]},{"count":0,"filenames":["/work/a.rs"],"regions":[[2,20,2,30]]},{"count":3,"filenames":["/work/a.rs"],"regions":[[2,40,2,50]]},{"count":3,"filenames":["/work/a.rs"],"regions":[[3,40,3,50]]}]}]}""";
+        var coverage = new CodeCoverage { HasBranches = false };
+
+        LlvmCoverage.Read(new LlvmCoverage.Export("SF:/work/a.rs\nDA:1,1\nDA:2,3\nDA:3,3\nend_of_record\n", Json), path => path[6..], (_, _) => false, coverage);
+
+        ReportFileCoverage file = coverage.ToReport().Files!.ShouldHaveSingleItem();
+        Assert.Multiple(
+            () => file.Methods.ShouldBe(new CoverageFigure(3, 4)),
+            () => file.Lines.ShouldBe(new CoverageFigure(3, 3)),
+            () => file.PartlyCoveredLines.ShouldBe(["2"]));
+    }
+
+    [Fact]
+    public async Task The_counts_are_merged_and_exported()
     {
         string root = Directory.CreateTempSubdirectory("mutate-llvm-").FullName, bin = Path.Combine(root, "bin"), work = Path.Combine(root, "work");
         try
@@ -151,16 +156,16 @@ public sealed class LlvmCoverageTests
             Directory.CreateDirectory(work);
             using FakeCommand tools = FakeCommand.Tools(bin, ["llvm-profdata", "llvm-cov"],
                 new FakeAnswer { WhenArgument = "--format=lcov", Output = "lcov" },
-                new FakeAnswer { WhenArgument = "--skip-functions", Output = "json" },
-                new FakeAnswer { WhenArgument = "merge" });
+                new FakeAnswer { WhenArgument = "merge" },
+                new FakeAnswer { Output = "json" });
 
-            LlvmCoverage.Export export = await new CallersContext().CheckAsync(() => LlvmCoverage.ExportAsync(bin, ["1.profraw", "2.profraw"], ["b/a.o", @"b\b.o"], branches, work, TestContext.Current.CancellationToken));
+            LlvmCoverage.Export export = await new CallersContext().CheckAsync(() => LlvmCoverage.ExportAsync(bin, ["1.profraw", "2.profraw"], ["b/a.o", @"b\b.o"], work, TestContext.Current.CancellationToken));
 
-            ((export.Lcov.Trim(), export.Json?.Trim())).ShouldBe(("lcov", branches ? "json" : null));
+            (export.Lcov.Trim(), export.Json.Trim()).ShouldBe(("lcov", "json"));
             string merged = $"--instr-profile={Path.Combine(work, "counts.profdata")}", programs = "@" + Path.Combine(work, "programs.txt");
             Assert.Multiple(
                 () => tools.Calls[0].Arguments.ShouldBe(["merge", "-sparse", "--failure-mode=all", $"--input-files={Path.Combine(work, "counts.txt")}", "-o", Path.Combine(work, "counts.profdata")]),
-                () => tools.Calls.Skip(1).Select(c => c.Arguments).OrderBy(a => a[1], StringComparer.Ordinal).ShouldBe(branches ? [["export", "--format=lcov", merged, programs], ["export", "--skip-functions", merged, programs]] : [["export", "--format=lcov", merged, programs]]));
+                () => tools.Calls.Skip(1).Select(c => c.Arguments).OrderBy(a => a[1], StringComparer.Ordinal).ShouldBe([["export", "--format=lcov", merged, programs], ["export", merged, programs]]));
             (await File.ReadAllLinesAsync(Path.Combine(work, "counts.txt"), TestContext.Current.CancellationToken)).ShouldBe(["1.profraw", "2.profraw"]);
             (await File.ReadAllLinesAsync(Path.Combine(work, "programs.txt"), TestContext.Current.CancellationToken)).ShouldBe(["\"--object\" \"b/a.o\"", "\"--object\" \"b/b.o\""]);
         }
@@ -173,9 +178,9 @@ public sealed class LlvmCoverageTests
     [Fact]
     public async Task Arguments_are_required()
     {
-        var export = new LlvmCoverage.Export("", null);
-        (await Should.ThrowAsync<ArgumentNullException>(() => LlvmCoverage.ExportAsync("", null!, [], false, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("counts");
-        (await Should.ThrowAsync<ArgumentNullException>(() => LlvmCoverage.ExportAsync("", [], null!, false, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("programs");
+        var export = new LlvmCoverage.Export("", "{}");
+        (await Should.ThrowAsync<ArgumentNullException>(() => LlvmCoverage.ExportAsync("", null!, [], "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("counts");
+        (await Should.ThrowAsync<ArgumentNullException>(() => LlvmCoverage.ExportAsync("", [], null!, "", TestContext.Current.CancellationToken))).ParamName.ShouldBe("programs");
         Assert.Multiple(
             () => Should.Throw<ArgumentNullException>(() => LlvmCoverage.Read(null!, p => p, (_, _) => false, new CodeCoverage())).ParamName.ShouldBe("export"),
             () => Should.Throw<ArgumentNullException>(() => LlvmCoverage.Read(export, null!, (_, _) => false, new CodeCoverage())).ParamName.ShouldBe("fileOf"),

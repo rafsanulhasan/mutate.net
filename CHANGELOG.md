@@ -41,6 +41,12 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Blazor: the reports say what a `blazor.remove-attribute` mutant of `@bind` does. It stops showing the value; what is typed is still written back.
 - JavaScript: a `--mutate` pattern that matches a folder, such as `src/**`, stopped the run with "Is a directory".
 - The Bank sample's month-end test depended on a random order, so a few of its mutants were killed in one run and survived the next.
+- Code coverage hid two kinds of gaps, so figures can be lower than in preview8 for the same tests. See
+  [docs/code-coverage.md](docs/code-coverage.md#two-gaps-that-other-tools-hide).
+  - A lambda or closure that never ran counted as covered when the line around it ran. It is now a method that is not covered, on a partly covered line, in C#,
+    F#, JavaScript, TypeScript, Python, Go, Rust, Java, C++ and PHP (with Xdebug).
+  - An `if` without `else` whose condition was only ever true counted as fully covered, in C#, F# and PHP. The other languages had it right.
+- Python functions written on one line were never shown as covered.
 - Two runs in one output folder crashed or mixed their results. The second one now stops with a message.
 - SIGTERM left the work folder and test processes behind.
 - `--no-test` on a solution or a project with references failed when they were never built. It builds them first.

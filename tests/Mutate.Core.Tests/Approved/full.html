@@ -58,7 +58,7 @@
 <tr class="mutants"><td class="n"></td><td class="b"></td><td><ul>
 <li><span class="status survived">Survived</span> <code>10 + 1</code> → <code>10 - 1</code> <span class="mutator">arith.plus-to-minus · line 3 · </span><span class="detail">No test failed. &#183; 12 tests &#183; static (code that runs once per process)</span></li>
 </ul></td></tr>
-<tr class="line survived"><td class="n partly" title="The tests do not run every branch of this line">4</td><td class="b"><button class="badge survived" aria-expanded="true" aria-label="3 mutants on line 4">3</button></td><td class="src">    bool Low(int a) =&gt; a &lt; s_limit &amp;&amp; a &gt; 0;</td></tr>
+<tr class="line survived"><td class="n partly" title="The tests do not run every branch or lambda of this line">4</td><td class="b"><button class="badge survived" aria-expanded="true" aria-label="3 mutants on line 4">3</button></td><td class="src">    bool Low(int a) =&gt; a &lt; s_limit &amp;&amp; a &gt; 0;</td></tr>
 <tr class="mutants"><td class="n"></td><td class="b"></td><td><ul>
 <li><span class="status nocoverage">No coverage</span> <code>a &lt; s_limit</code> → <code>a &gt; s_limit</code> <span class="mutator">rel.lt-to-gt · line 4</span><span class="detail"></span></li>
 <li><span class="status killed">Killed</span> <code>a &lt; s_limit</code> → <code>a &lt;= s_limit</code> <span class="mutator">rel.lt-to-le · line 4 · </span><span class="detail">killed by AccountTests.Low(a: &quot;&lt;10&gt;&quot;) &#183; 1 test &#183; reused from an earlier run</span></li>

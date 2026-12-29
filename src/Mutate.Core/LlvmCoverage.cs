@@ -8,17 +8,16 @@ public static class LlvmCoverage
 {
     /// <summary>What <c>llvm-cov export</c> writes.</summary>
     /// <param name="Lcov">The figures as lcov.</param>
-    /// <param name="Json">The same as JSON, which has the place of each branch; null when not asked for.</param>
-    public sealed record Export(string Lcov, string? Json);
+    /// <param name="Json">The same as JSON, which has the place of each function and branch.</param>
+    public sealed record Export(string Lcov, string Json);
 
     /// <summary>Runs the two tools.</summary>
     /// <param name="tools">The folder they are in.</param>
     /// <param name="counts">The files that the programs wrote.</param>
     /// <param name="programs">The programs or object files with the code.</param>
-    /// <param name="branches">Whether branches are wanted.</param>
     /// <param name="work">A folder for files.</param>
     /// <param name="cancellationToken">Stops the tools.</param>
-    public static async Task<Export> ExportAsync(string tools, IEnumerable<string> counts, IEnumerable<string> programs, bool branches, string work, CancellationToken cancellationToken)
+    public static async Task<Export> ExportAsync(string tools, IEnumerable<string> counts, IEnumerable<string> programs, string work, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(counts);
         ArgumentNullException.ThrowIfNull(programs);
@@ -30,7 +29,7 @@ public static class LlvmCoverage
         await File.WriteAllLinesAsync(arguments, programs.Select(p => $"\"--object\" \"{p.Replace('\\', '/')}\""), cancellationToken);
         await RunAsync("llvm-profdata", "merge", "-sparse", "--failure-mode=all", $"--input-files={list}", "-o", merged);
         Task<string> lcov = RunAsync("llvm-cov", "export", "--format=lcov", $"--instr-profile={merged}", "@" + arguments);
-        string? json = branches ? await RunAsync("llvm-cov", "export", "--skip-functions", $"--instr-profile={merged}", "@" + arguments) : null;
+        string json = await RunAsync("llvm-cov", "export", $"--instr-profile={merged}", "@" + arguments);
         return new Export(await lcov, json);
 
         async Task<string> RunAsync(string tool, params string[] given)
@@ -45,7 +44,7 @@ public static class LlvmCoverage
 
     /// <summary>
     /// Adds the figures. A generic function or a template is in the output once for each set of types: its lines, branches and
-    /// functions are covered when one of them ran. A function is told by its line.
+    /// functions are covered when one of them ran. A function is told by its place.
     /// </summary>
     /// <param name="export">What the tools wrote.</param>
     /// <param name="fileOf">The name of a file in the report, or null when it is not reported.</param>
@@ -57,9 +56,11 @@ public static class LlvmCoverage
         ArgumentNullException.ThrowIfNull(fileOf);
         ArgumentNullException.ThrowIfNull(isLeftOut);
         ArgumentNullException.ThrowIfNull(coverage);
-        Dictionary<(string File, int Line), int> copies = export.Json is null ? [] : Copies(export.Json, fileOf);
+        using JsonDocument json = JsonDocument.Parse(export.Json);
+        JsonElement data = json.RootElement.GetProperty("data")[0];
+        Dictionary<(string File, int Line), int> copies = Copies(data, fileOf);
+        ReadFunctions(data, fileOf, isLeftOut, coverage);
         string? file = null;
-        var functions = new Dictionary<string, int>(StringComparer.Ordinal);
         var branches = new List<(int Line, bool Ran)>();
         foreach (string line in export.Lcov.Split('\n', StringSplitOptions.TrimEntries))
         {
@@ -81,19 +82,12 @@ public static class LlvmCoverage
             else if (record is ["SF", { } path])
             {
                 file = fileOf(path);
-                functions.Clear();
                 branches.Clear();
             }
             else if (file is not null && record.Length == 2 && record[1].Split(',') is [{ } first, .., { } last] values)
             {
                 switch (record[0])
                 {
-                    case "FN":
-                        functions[record[1][(first.Length + 1)..]] = Number(first);
-                        break;
-                    case "FNDA" when functions.TryGetValue(record[1][(first.Length + 1)..], out int at) && !isLeftOut(file, at):
-                        coverage.AddMethod(file, at.ToString(CultureInfo.InvariantCulture), first != "0");
-                        break;
                     case "DA" when !isLeftOut(file, Number(first)):
                         coverage.AddLine(file, Number(first), values[1] != "0");
                         break;
@@ -107,12 +101,33 @@ public static class LlvmCoverage
         static int Number(string text) => int.Parse(text, CultureInfo.InvariantCulture);
     }
 
-    /// <summary>How often each line's branches are in the output: the places of the branches repeat.</summary>
-    private static Dictionary<(string File, int Line), int> Copies(string json, Func<string, string?> fileOf)
+    private static void ReadFunctions(JsonElement data, Func<string, string?> fileOf, Func<string, int, bool> isLeftOut, CodeCoverage coverage)
     {
-        using JsonDocument document = JsonDocument.Parse(json);
+        foreach (JsonElement function in data.TryGetProperty("functions", out JsonElement functions) ? functions.EnumerateArray() : [])
+        {
+            // The first region is the whole body: line, column, last line, last column, ...
+            int[] place = [.. function.GetProperty("regions")[0].EnumerateArray().Take(3).Select(n => n.GetInt32())];
+            if (fileOf(function.GetProperty("filenames")[0].GetString()!) is not { } file || isLeftOut(file, place[0]))
+            {
+                continue;
+            }
+
+            string name = string.Create(CultureInfo.InvariantCulture, $"{place[0]}:{place[1]}");
+            bool ran = function.GetProperty("count").GetInt64() > 0;
+            coverage.AddMethod(file, name, ran);
+            if (place[0] == place[2])
+            {
+                // A closure or lambda within a line: the statement around it runs without it.
+                coverage.AddPart(file, name, place[0], ran);
+            }
+        }
+    }
+
+    /// <summary>How often each line's branches are in the output: the places of the branches repeat.</summary>
+    private static Dictionary<(string File, int Line), int> Copies(JsonElement data, Func<string, string?> fileOf)
+    {
         // Branches of a macro count where it is used.
-        return document.RootElement.GetProperty("data")[0].GetProperty("files").EnumerateArray()
+        return data.GetProperty("files").EnumerateArray()
             .SelectMany(file => fileOf(file.GetProperty("filename").GetString()!) is { } name
                 ? Branches(name, file, null).Concat(file.GetProperty("expansions").EnumerateArray().SelectMany(e => Branches(name, e, e.GetProperty("source_region"))))
                 : Enumerable.Empty<((string File, int Line) Line, string Place)>())

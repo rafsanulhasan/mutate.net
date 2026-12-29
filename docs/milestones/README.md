@@ -20,7 +20,7 @@ Status: **done**, **in progress**, **planned**, **to be decided** or **proposed*
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | planned |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
 | [1.0](#10) | The stable release | planned |
 
@@ -75,8 +75,8 @@ Status: done. Released on 2026-12-27 as `1.0.0-preview8`. See [the release notes
 
 ## Preview 9
 
-Status: planned. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
-found so far. The only new features are `--audit` and four settings that Stryker.NET users need.
+Status: in progress. Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
+found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
 
 The work has six milestones. Whatever changes a verdict, the score or the mutants comes before the benchmarks, or they would have to run twice. There are
 no dates, because 9.5 depends on causes that are not known yet.
@@ -89,6 +89,12 @@ no dates, because 9.5 depends on causes that are not known yet.
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14 | planned, after 9.3 |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | planned, after 9.2, beside 9.3 and 9.4 |
 | [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | planned, last |
+
+Also in Preview 9, outside the six milestones:
+
+| What | What it adds | Status |
+| --- | --- | --- |
+| [Code coverage without hidden gaps](../code-coverage.md#two-gaps-that-other-tools-hide) | A lambda that never ran is shown as not covered, in every language whose tool can tell. An `if` without `else` whose condition was only ever true is shown as half covered. | done, merged ([PR 144](https://github.com/rafsanulhasan/mutate.net/pull/144)) |
 
 The items:
 
@@ -185,12 +191,124 @@ Done when:
 
 ### 9.4 Mutants and settings
 
-Four settings are new: leaving out code marked `[ExcludeFromCodeCoverage]`, comments that switch mutants off for a region, `// Stryker disable`
-comments included, methods whose calls are ignored, and line ranges in `--mutate`.
+New are an attribute, comments, blocks and `.editorconfig` levels that decide which mutants run and how much a survivor weighs, a setting for methods whose
+calls are ignored, and line ranges in `--mutate`. Code marked `[ExcludeFromCodeCoverage]` is still mutated: that attribute is about coverage, and mutants get
+one of their own.
+
+**The attribute** comes with the package `MutateNet.Testing`:
+
+```csharp
+[ExcludeFromMutationCoverage]                                        // every mutant in the class
+[ExcludeFromMutationCoverage("arith.*", "rel.gt-to-ge")]             // only these, as many as you like
+[assembly: ExcludeFromMutationCoverage("string.*", Reason = "...")]  // in the whole project
+```
+
+- It goes on an assembly, class, struct, interface, constructor, method, property or event, in C# and F#, and covers everything inside. On one part of a
+  partial class it covers all parts. It can be repeated, so that each reason has its own mutants.
+- Its constructor takes `params string[]`, and its property `Mutators` is a `HashSet<string>` of them. A method can take `params HashSet<string>` or
+  `params List<string>`, but the constructor of an attribute cannot: `[X("a", "b")]` then fails with CS1729.
+- It is found by its name, in any namespace, so a project can declare it itself instead of using the package.
+- The compiler drops it from the built assembly, so with `PrivateAssets="all"` an application ships neither the attribute nor the package.
+
+**Global suppressions** are the same attribute in one central file, with the `Scope` and `Target` that .NET's `SuppressMessage` has:
+
+```csharp
+// MutationSuppressions.cs
+[assembly: ExcludeFromMutationCoverage("arith.*", Scope = "type", Target = "~T:Bank.Domain.Money", Reason = "...")]
+```
+
+`Scope` is `namespace`, `namespaceanddescendants`, `type` or `member`. A target that does not exist is a warning, because it may exist for another framework.
+
+**Comments and blocks** take one or more names, or none for every mutant:
+
+```csharp
+if (amount <= 0m) // mutate-disable-line rel.le-to-lt, rel.le-to-gt -- zero is refused by the caller
+
+// #START MUTATE_DISABLE_LINES arith.*, rel.* -- reason
+// #START MUTATE_ENABLE_LINES arith.plus-to-minus
+Balance += amount;
+// #END MUTATE_ENABLE_LINES
+// #END MUTATE_DISABLE_LINES
+```
+
+| Form | Covers |
+| --- | --- |
+| `// mutate-disable-next-line` | the mutants that start on the next line |
+| `// mutate-disable-line` | those that start on its own line |
+| `// #START MUTATE_DISABLE_LINES` to `// #END MUTATE_DISABLE_LINES` | those that start on the lines between |
+| `// #START MUTATE_ENABLE_LINES` to `// #END MUTATE_ENABLE_LINES` | the same, but switches mutants on again inside something wider that is off |
+| `#region MUTATE_DISABLE_LINES` or `MUTATE_ENABLE_LINES` to `#endregion` | the same as the two above, in C# and in the C# parts of Razor only |
+| `// Stryker disable ...` and `// Stryker restore ...` | what they cover in Stryker, in C# only; Stryker's names are translated |
+
+Blocks can be nested. A block without its end, or two that cross, stops the run and names the line.
+
+Every source language gets them, each in its own comments. All were tried with the real compilers:
+
+| Language | Comment | Today |
+| --- | --- | --- |
+| C#, JavaScript, TypeScript | `//` or `/* */`; in JSX `{/* */}` | `mutate-disable-next-line` |
+| Blazor (`.razor`) and Razor (`.cshtml`) | `@* *@` in markup and after an inline expression; `//` or `@* *@` in `@code` and `@functions` | `mutate-disable-next-line` |
+| F#, Go, Java | `//` | nothing |
+| Rust | `//` | `#[mutants::skip]` on an item, for all its mutants. It stays |
+| Python | `#` | `# pragma: no mutate` on the line, for all its mutants. It stays |
+| C, C++ | `//` or `/* */` | nothing |
+| PHP | `//` or `#` | nothing |
+| Assembly | `#` in x64 `.s`, `//` in `.S` and on Arm64, `;` in NASM | nothing |
+
+- `#START` without the comment stops the compiler in C#, F#, Rust, Go, Java, C, C++, NASM, JavaScript and TypeScript. In Razor markup it compiles, and so do
+  `#region` and `//`, but then the text shows up on the page.
+- Compiled code (IL, Java bytecode, WebAssembly, LLVM IR and machine code) needs no form of its own. Each of its mutants already has a file and a line in the
+  source, from the debug information, so the comments there count for it too. A generated file is the exception, because the next build writes it again: use
+  `.editorconfig` for it, or the attribute on your part of a partial class.
+- The attribute stays with C# and F#. An annotation for Java and an attribute for PHP can come after 1.0, because blocks do the same. A Python decorator would
+  run in production code and make it depend on a package, so there is none.
+
+**Levels in `.editorconfig`** are set for a mutator, a group or all mutators. They go by path, so they work in every language:
+
+```ini
+[*.cs]
+mutate_mutator.default.severity = warning
+mutate_mutator.arith.severity = error
+mutate_mutator.arith.mod-to-mul.severity = none
+```
+
+| Level | A survivor |
+| --- | --- |
+| `error` | is an error in the console and on GitHub, and the run ends with exit code 5, as with `--fail-on-survivors`, whatever the score |
+| `warning` | is a warning, as today. This is the default |
+| `suggestion` | is a note |
+| `silent` | is only in the report files |
+| `none` | does not exist: the mutant is not tested, and is reported as ignored |
+
+- Only `none` changes the score. `--break-at` still judges the score alone. When both apply, exit code 3 for the score comes before 5, as today.
+- A single mutator beats its group, and a group beats `default`. Groups are written without `.*`, because .NET's reader skips a line with a `*` in its key.
+- A level does not switch on a mutator that the profile leaves out.
+
+**Which one wins**, from strongest to weakest:
+
+1. What the run leaves out: `--exclude-mutator` and `excludeMutators`. Nothing in the code brings those back.
+2. The closest one in the code that names the mutant: its line, the innermost block, method, class, and so on up to the assembly. A global suppression counts
+   as if it stood on its target.
+3. `.editorconfig`.
+
+**For all of them:**
+
+- A name is a mutator id or a group such as `arith.*`, as in `--exclude-mutator`. An unknown one stops the run before the first test, with the file, the line
+  and the nearest name. Today a comment with one has no effect and says nothing. In a Stryker comment it is a warning.
+- The mutants stay in the reports as ignored, outside the score, with what left them out and its reason. Today the reason is not shown.
+- When one is taken away, its mutants are tested again.
+
+This part comes in three steps, all before the freeze:
+
+1. C#, F#, Razor, Blazor, JavaScript and TypeScript, with the attribute, the levels and the order of which one wins.
+2. Python, Rust, Go, Java, C, C++, PHP and assembly. The rules are the same, so each language adds how its comments are found, and its tests.
+3. Compiled code, which reads what the first two steps found in the source.
 
 Done when:
 
-- Code that Stryker.NET leaves out through its comments, `ignore-methods` or `[ExcludeFromCodeCoverage]` is left out here too.
+- Every form above has tests in each of its languages, with all mutants, with several names and with an unknown name, and the order of which one wins has too.
+- Code that Stryker.NET leaves out through its comments or `ignore-methods` is left out here too, and the migration guide says what to do about
+  `[ExcludeFromCodeCoverage]`.
 - The new mutants of items 13 and 14 have hand-edit tests.
 - A test checks that every setting is in the help and the docs, and that what `migrate` writes fits the schema.
 - From here on, nothing adds, removes or renames a mutant or a setting.
