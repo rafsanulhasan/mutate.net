@@ -1265,6 +1265,7 @@ public static class CliApp
 
         var architecture = ArchitectureTestSelection.Find(testApplications, runOptions.ArchitectureTests);
         var built = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        await using LeanMemory? lean = module is PhpLanguageModule ? new LeanMemory(TimeSpan.FromMilliseconds(200)) : null;
         await using CodeCoverageRun? codeCoverage = CodeCoverageRun.Start(
             testApplications.Select(t => (t, (IReadOnlyList<string>)[project])),
             new CodeCoverageRun.Settings(runOptions, architecture, commandLine.Has("--keep-work")),
@@ -1389,6 +1390,12 @@ public static class CliApp
                     .. commandLine.Values("--test-node-args") is { Count: > 0 } nodeArguments ? nodeArguments : config.TestNodeArgs,
                 ];
                 shared = new SharedInputs(await inputs.OfProjectAsync(module, testOptions, cancellationToken));
+            }
+
+            if (module is PhpLanguageModule && codeCoverage is not null)
+            {
+                // Measuring and testing mutants at the same time saves little time, and is when a run would take the most memory.
+                await codeCoverage.WaitAsync(cancellationToken);
             }
 
             schedulerOptions = runOptions.ForRun(TestLibraryMutators.HasThreadedTests(filter), cache, inScope, since, run.Completion, component, browserTests, Checkpoint(result.Mutants, Save), shared);

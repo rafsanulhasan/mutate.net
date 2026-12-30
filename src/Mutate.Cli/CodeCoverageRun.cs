@@ -68,6 +68,13 @@ internal sealed class CodeCoverageRun : IAsyncDisposable
         }
     }
 
+    /// <summary>Waits until the coverage is measured. A failure is left for <see cref="ResultAsync"/>.</summary>
+    public async Task WaitAsync(CancellationToken cancellationToken)
+    {
+        await ((Task)_measuring).WaitAsync(cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     /// <summary>
     /// The coverage of each project, by its path. When its tests take longer than all the mutants did, waiting for them is a step
     /// that <paramref name="steps"/> shows.

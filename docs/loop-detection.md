@@ -59,5 +59,5 @@ A loop without any mutant in it still takes the time limit.
 
 ## PHP
 
-Memory has a limit too, in the modes `both` and `hit-limit`: twice what all tests take without a mutant, and at least 32 MB. A loop that fills an array, or a function that calls
-itself without an end, reaches it long before it has run 100 times as often as usual. The report shows a hit limit with the reason "The tests took more than 32 MB of memory".
+Memory has a limit too, in the modes `both` and `hit-limit`: twice what all tests take without a mutant, and at least 16 MB. A loop that fills an array, or a function that calls
+itself without an end, reaches it long before it has run 100 times as often as usual. The report shows a hit limit with the reason "The tests took more than 20 MB of memory".

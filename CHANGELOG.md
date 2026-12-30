@@ -31,7 +31,7 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/performance.md](docs/performance.md#the-coverage-fixes-of-preview-9).
 - PHP runs take less time, processor time and memory: one PHPUnit process that has loaded everything makes a copy of itself for each mutant, instead of several that each load
   everything. See [docs/php.md](docs/php.md#speed).
-- PHP: a mutant that makes the tests take more than twice their usual memory, and more than 32 MB, is stopped and reported as a hit limit.
+- PHP: a mutant that makes the tests take more than twice their usual memory, and more than 16 MB, is stopped and reported as a hit limit.
 - `--since` compares with the commit where the branch left the ref, not with the ref's tip. What others added to `main` since no longer counts as changed.
 - `--mutate` patterns that match no file stop the run with exit code 2; it was a success before, also with `--break-at`. When only some match nothing,
   the run warns.

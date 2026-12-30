@@ -303,7 +303,7 @@ public sealed class PhpTestRunner : ITestRunner
     /// The least memory a mutant gets. It gets twice what all tests together take without one, as with Infection; more than
     /// that is a loop or a recursion without an end.
     /// </summary>
-    internal const long LeastMemory = 32 << 20;
+    internal const long LeastMemory = 16 << 20;
 
     /// <summary>What a report says of a mutant that takes too much memory.</summary>
     internal static string MemoryLimitReason(long bytes) =>

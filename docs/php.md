@@ -29,7 +29,7 @@ Neither Xdebug nor PCOV is needed.
    that no two runs share it.
 4. Without `pcntl` and `posix`, and for code that runs while a file is loaded, each mutant gets a new PHP process, which is slower.
 
-Endless loops stop at the [hit limit](loop-detection.md). A mutant that makes the tests take more than twice their usual memory, and more than 32 MB, is stopped
+Endless loops stop at the [hit limit](loop-detection.md). A mutant that makes the tests take more than twice their usual memory, and more than 16 MB, is stopped
 too: that is a loop that fills an array, or a function that calls itself without an end. Reports show it as a hit limit and say how much memory it was.
 
 ## Choosing tests
