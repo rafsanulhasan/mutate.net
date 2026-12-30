@@ -207,5 +207,5 @@ These are dropped, each with a note:
   beside it, or name the files or namespaces once for the project:
 
   ```csharp
-  [assembly: ExcludeFromMutationCoverage(Scope = "namespaceanddescendants", Target = "~N:Bank.Infrastructure.Migrations", Reason = "Written by a tool.")]
+  [assembly: ExcludeFromMutationCoverage(Scope = "namespaceanddescendants", Target = "~N:Bank.Contracts", Reason = "Holds data only.")]
   ```

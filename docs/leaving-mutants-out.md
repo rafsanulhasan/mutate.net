@@ -127,7 +127,7 @@ mutate_mutator.default.severity = warning
 mutate_mutator.arith.severity = error
 mutate_mutator.arith.mod-to-mul.severity = none
 
-[**/Migrations/**.cs]
+[src/Bank.Contracts/**.cs]
 mutate_mutator.default.severity = none
 ```
 
