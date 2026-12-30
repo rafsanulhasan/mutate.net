@@ -232,7 +232,9 @@ public sealed class RustTestRunnerTests : IDisposable
 
         MutantRunResult result = await runner.RunMutantAsync(1, ["0:a::one", "1:three"], limit, freshHost: false, TestContext.Current.CancellationToken);
 
-        Assert.Equal((MutantStatus.Timeout, limit), (result.Status, result.Duration));
+        // Two answers one after the other would take 3 seconds.
+        Assert.Equal(MutantStatus.Timeout, result.Status);
+        Assert.InRange(result.Duration, limit, TimeSpan.FromSeconds(2.95));
     }
 
     [Fact]

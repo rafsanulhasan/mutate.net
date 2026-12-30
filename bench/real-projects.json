@@ -3,5 +3,5 @@
   { "name": "YamlDotNet", "repository": "https://github.com/aaubry/YamlDotNet", "revision": "96e95091cd4f554fe0e6b5adfdd78032aed87272", "project": "YamlDotNet/YamlDotNet.csproj", "tests": "YamlDotNet.Test/YamlDotNet.Test.csproj", "framework": "net10.0", "submodules": ["YamlDotNet.Test/yaml-test-suite"] },
   { "name": "Mapster", "repository": "https://github.com/MapsterMapper/Mapster", "revision": "cbc1e5f04e6e003744b04f83d4705670a85e459b", "project": "src/Mapster/Mapster.csproj", "tests": "src/Mapster.Tests/Mapster.Tests.csproj", "framework": "net10.0" },
   { "name": "Polly", "repository": "https://github.com/App-vNext/Polly", "revision": "63b0c8b820679e060cfa7414ad91a85805643cb9", "project": "src/Polly.Core/Polly.Core.csproj", "tests": "test/Polly.Core.Tests/Polly.Core.Tests.csproj", "framework": "net10.0" },
-  { "name": "MoreLINQ", "repository": "https://github.com/morelinq/MoreLINQ", "revision": "d217ab1e8eac68247650c27e977b767dd66bcab0", "project": "MoreLinq/MoreLinq.csproj", "tests": "MoreLinq.Test/MoreLinq.Test.csproj", "framework": "net10.0" }
+  { "name": "MoreLINQ", "repository": "https://github.com/morelinq/MoreLINQ", "revision": "d217ab1e8eac68247650c27e977b767dd66bcab0", "project": "MoreLinq/MoreLinq.csproj", "tests": "MoreLinq.Test/MoreLinq.Test.csproj", "framework": "net10.0", "sdkRollForward": "latestFeature", "quiet": ["IDE0370"] }
 ]

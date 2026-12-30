@@ -4,9 +4,9 @@ finds their tests, finishes, and gives the same verdicts twice. Mutato and Stryk
 
     python3 bench/run_real_projects.py --results FILE [--only Polly ...] [--tools mutate mutato stryker] [--runs 2] [--concurrency 4]
 
-One JSON line is appended for each run: time, CPU and memory of the whole process tree (bench/measure_run.py), the mutant counts and, from
+One JSON line is appended for each run: time, CPU and memory of the whole process tree (bench/measure_run.py, or Measure-Run.ps1 on Windows), the mutant counts and, from
 mutate.net's second run on, the mutants whose verdict differs from the first run's. Killed by a test in one run and stopped by a limit in the
-other is the same verdict: both count as killed (docs/loop-detection.md). Needs git, the .NET SDKs that the projects name, a Release build of
+other is the same verdict: both count as killed (docs/loop-detection.md). Needs git, PowerShell 7 on Windows, the .NET SDKs that the projects name, a Release build of
 src/Mutate.Tool (or MUTATE_TOOL, the path of an installed dotnet-mutate) and, for the other tools, mutato and dotnet-stryker on PATH.
 The clones and reports go to MUTATE_BENCH_WORK, or ~/mutate-real.
 """
@@ -14,11 +14,12 @@ import argparse
 import collections
 import json
 import os
+import shutil
 import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-TOOL = os.environ.get("MUTATE_TOOL", f"{REPO}/src/Mutate.Tool/bin/Release/net11.0/dotnet-mutate")
+TOOL = os.environ.get("MUTATE_TOOL", f"{REPO}/src/Mutate.Tool/bin/Release/net11.0/dotnet-mutate{'.exe' if os.name == 'nt' else ''}")
 WORK = os.environ.get("MUTATE_BENCH_WORK", os.path.expanduser("~/mutate-real"))
 FOUND = {"Killed", "Timeout", "HitLimit"}
 
@@ -34,6 +35,17 @@ def clone(project, tool):
     subprocess.run(["git", "checkout", "-q", "--force", project["revision"]], cwd=folder, check=True)
     for path in project.get("submodules", []):
         subprocess.run(["git", "submodule", "update", "-q", "--init", "--depth", "1", path], cwd=folder, check=True)
+    if "sdkRollForward" in project:
+        # Any SDK of the same major version, where the project insists on one that few machines have.
+        with open(f"{folder}/global.json", encoding="utf-8-sig") as file:
+            settings = json.load(file)
+        settings["sdk"]["rollForward"] = project["sdkRollForward"]
+        with open(f"{folder}/global.json", "w", encoding="utf-8") as file:
+            json.dump(settings, file)
+    if "quiet" in project:
+        # Hints that only a newer SDK has, and that the project makes errors of.
+        with open(f"{folder}/.editorconfig", "a", encoding="utf-8") as file:
+            file.write("\n[*.cs]\n" + "".join(f"dotnet_diagnostic.{rule}.severity = none\n" for rule in project["quiet"]))
     return folder
 
 
@@ -43,11 +55,33 @@ def command(tool, project, folder, report, concurrency):
         return folder, [TOOL, "run", "--project", project["project"], "-t", project["tests"], "--framework", framework, "--concurrency", str(concurrency),
                         "--output", report, "--no-cache", "--no-result-cache", "--no-code-coverage", "--reporter", "json", "--timings"]
     if tool == "mutato":
-        return folder, ["bash", "-c", "find . -type d \\( -path '*/obj/mutato' -o -path '*/bin/mutato-*' \\) -prune -exec rm -rf {} +; "
-                        f"mkdir -p {report}; exec mutato --project {project['project']} --test-project {project['tests']} --target-framework {framework} "
-                        f"--workers {concurrency} --plain --no-history --no-html --json {report}/report.json"]
+        # What its last run left; verdicts must not come from there.
+        for directory, folders, _ in os.walk(folder):
+            for name in [n for n in folders if os.path.basename(directory) == "obj" and n == "mutato" or os.path.basename(directory) == "bin" and n.startswith("mutato-")]:
+                folders.remove(name)
+                shutil.rmtree(f"{directory}/{name}")
+        return folder, ["mutato", "--project", project["project"], "--test-project", project["tests"], "--target-framework", framework,
+                        "--workers", str(concurrency), "--plain", "--no-history", "--no-html", "--json", f"{report}/report.json"]
     return os.path.dirname(f"{folder}/{project['tests']}"), ["dotnet-stryker", "--skip-version-check", "-p", os.path.basename(project["project"]),
                                                             "--target-framework", framework, "--concurrency", str(concurrency), "-r", "json", "-O", report]
+
+
+def measure(directory, line, output):
+    """Runs a command with its output in a file, and returns what its processes used."""
+    line = [shutil.which(line[0]) or line[0], *line[1:]]
+    if os.name != "nt":
+        # Straight into the file, so that a long run can be followed.
+        with open(output, "w", encoding="utf-8") as file:
+            done = subprocess.run([sys.executable, f"{REPO}/bench/measure_run.py", "--cwd", directory, "--", *line], stdout=subprocess.PIPE, stderr=file, text=True, check=True)
+        return json.loads(done.stdout.strip().splitlines()[-1])
+    script = ("$c = $env:MUTATE_BENCH_LINE | ConvertFrom-Json; $r = & $c.script -FilePath $c.line[0] -ArgumentList @($c.line | Select-Object -Skip 1) -WorkingDirectory $c.directory; "
+              "[IO.File]::WriteAllText($c.output, $r.Output); $r | Select-Object * -ExcludeProperty Output | ConvertTo-Json -Compress")
+    call = json.dumps({"script": f"{REPO}/bench/Measure-Run.ps1", "line": line, "directory": directory, "output": output})
+    done = subprocess.run(["pwsh", "-NoProfile", "-Command", script], stdout=subprocess.PIPE, text=True, check=True, env={**os.environ, "MUTATE_BENCH_LINE": call})
+    r = json.loads(done.stdout.strip().splitlines()[-1])
+    return {"wallMs": round(r["WallMs"], 1), "cpuMs": round(r["UserCpuMs"] + r["KernelCpuMs"], 1), "peakRssMb": round(r["PeakWorkingSetMb"], 1), "peakCommitMb": round(r["PeakCommitMb"], 1),
+            "processes": r["Processes"], "machineCpuMs": round(r["MachineCpuMs"], 1), "baselineCores": round(r["BaselineCores"], 2), "avgCores": round(r["AvgCores"], 2),
+            "peakCores": round(r["PeakCores"], 2), "exitCode": r["ExitCode"], "os": "Windows"}
 
 
 def verdicts(tool, report):
@@ -82,10 +116,7 @@ def main():
                 report = f"{WORK}/reports/{project['name']}-{tool}-{run}"
                 directory, line = command(tool, project, folder, report, args.concurrency)
                 os.makedirs(report, exist_ok=True)
-                # Straight into a file, so that a long run can be followed.
-                with open(f"{report}/output.txt", "w", encoding="utf-8") as file:
-                    measured = subprocess.run([sys.executable, f"{REPO}/bench/measure_run.py", "--cwd", directory, "--", *line], stdout=subprocess.PIPE, stderr=file, text=True, check=True)
-                result = json.loads(measured.stdout.strip().splitlines()[-1])
+                result = measure(directory, line, f"{report}/output.txt")
                 output = open(f"{report}/output.txt", encoding="utf-8", errors="replace").read()
                 entry = {"project": project["name"], "revision": project["revision"], "tool": tool, "run": run, "concurrency": args.concurrency, **result}
                 try:
@@ -99,7 +130,7 @@ def main():
                         same = {k: "found" if v in FOUND else v for k, v in found.items()}
                         before = {k: "found" if v in FOUND else v for k, v in first.items()}
                         entry["differ"] = {k: [before.get(k), same.get(k)] for k in sorted(before.keys() | same.keys()) if before.get(k) != same.get(k)}
-                print(f"{project['name']} {tool} run {run}: {result['wallMs'] / 1000:.0f} s, {result['cpuMs'] / 1000:.0f} s CPU, {result['peakPssMb']:.0f} MB, exit {result['exitCode']}, "
+                print(f"{project['name']} {tool} run {run}: {result['wallMs'] / 1000:.0f} s, {result['cpuMs'] / 1000:.0f} s CPU, {result.get('peakPssMb', result['peakRssMb']):.0f} MB, exit {result['exitCode']}, "
                       f"{entry.get('failed') or dict(entry['counts'])}{', ' + str(len(entry['differ'])) + ' differ' if 'differ' in entry else ''}", flush=True)
                 with open(args.results, "a", encoding="utf-8") as f:
                     f.write(json.dumps(entry) + "\n")

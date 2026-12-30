@@ -105,6 +105,18 @@ public sealed class FrameworkRunTests : IDisposable
     }
 
     [Fact]
+    public async Task A_test_project_that_cannot_be_read_is_not_said_to_target_nothing()
+    {
+        CliHost host = _cli.Host with { TestFrameworks = (_, _, _) => Task.FromResult(new TestProjectFrameworks([], [], [])) };
+
+        (IReadOnlyList<TestBuild>? builds, string? error) = await FrameworkRun.PlanAsync(["a/A.csproj"], ["net10.0"], new Dictionary<string, string>(), host, new StepReporter(TextWriter.Null, false, host.Time), TestContext.Current.CancellationToken);
+
+        Assert.Multiple(
+            () => builds.ShouldBeNull(),
+            () => error.ShouldBe("--framework net10.0: the target frameworks of A could not be read. This says why: dotnet build \"a/A.csproj\""));
+    }
+
+    [Fact]
     public void The_first_of_two_framework_properties_counts()
     {
         var properties = new Dictionary<string, string> { ["TargetFrameworks"] = "net8.0", ["TargetFramework"] = "net11.0", ["TARGETFRAMEWORK"] = "net10.0" };

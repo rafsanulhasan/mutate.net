@@ -50,6 +50,12 @@ internal static class FrameworkRun
                 continue;
             }
 
+            if (testProjects.Zip(frameworks).FirstOrDefault(p => p.Second.All.Count == 0).First is { } unread)
+            {
+                // Most often a global.json that names an SDK this machine does not have.
+                return (null, $"--framework {name}: the target frameworks of {Path.GetFileNameWithoutExtension(unread)} could not be read. This says why: dotnet build \"{unread}\"");
+            }
+
             string listed = string.Join("; ", testProjects.Zip(frameworks, (t, f) => $"{Path.GetFileNameWithoutExtension(t)} targets {string.Join(", ", f.All)}"));
             return (null, frameworks.Any(f => TargetFrameworks.Find(f.All, name) is not null)
                 ? $"--framework {name}: its tests do not run as a program on this machine (docs/platforms.md)."

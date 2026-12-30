@@ -77,6 +77,10 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 - C# and F#: tests that read files by a path from their output folder, such as `../../../TestFiles`, failed without any mutant. The copy of the test output that a run uses now
   lies beside the original, equally deep (`bin/mutate-<id>/net10.0`), and is deleted after the run.
+- C#: signed projects whose version is set while building, for example by MinVer, could not be tested ("The test host stopped responding"), because the mutated assembly had
+  another version. It has the versions of the built assembly now.
+- JavaScript, with Mocha, Jasmine, Cucumber or Karma: a mutant that ended the test process while something the tests had started was still running, such as a server, held
+  the run until its time limit. It is killed at once now.
 - mutate.net started by `dotnet test`, an MSBuild target or another `dotnet` command failed to build projects whose `global.json` names another SDK.
 - The console repeated "100%" for every mutant whose verdict was checked again.
 - Windows: with several test projects the coverage pass of the second waited for the first, because each new test process had the memory of all the others looked up the slow way.

@@ -16,6 +16,8 @@ exports.quit = (x) => { if (x > 3) process.exit(3); return x; };
 `;
 const TESTS = `const assert = require('node:assert');
 const a = require('../src/a.js');
+// What a test left running keeps the output of the process open after it has ended.
+process.on('exit', () => require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 8000)'], { stdio: 'inherit', cwd: require('node:os').tmpdir() }));
 const once = typeof before === 'function' ? before : beforeAll;
 let base, each;
 beforeEach(() => { each = a.each(); });
@@ -79,7 +81,9 @@ for (const framework of ['mocha', 'jasmine']) {
 
     test('a mutant that ends the process is killed, and the next one gets a new process', async () => {
       const exits = runner.project.mutants.find((m) => m.originalText === 'x > 3' && m.replacementText === 'x <= 3').id;
+      const start = performance.now();
       assert.match((await run(exits)).killedBy, /exit code 3/);
+      assert.ok(performance.now() - start < 7000);
       assert.equal((await run(mutant('5 * 1', '5 / 1'))).killedBy, null);
     });
   });
