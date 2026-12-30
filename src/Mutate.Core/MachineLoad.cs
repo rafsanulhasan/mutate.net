@@ -101,12 +101,41 @@ internal static partial class MachineLoad
                 return kilobytes * 1024;
             }
 
+            if (OperatingSystem.IsWindows())
+            {
+                return WindowsWorkingSet(processId);
+            }
+
             using Process process = Process.GetProcessById(processId);
             return process.WorkingSet64;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
         {
             return 0;
+        }
+    }
+
+    /// <summary>
+    /// The working set of one process. <see cref="Process.WorkingSet64"/> has Windows list every process and thread there is, which takes
+    /// milliseconds, and each test process that starts asks for all that run: with 32 of them that adds up to seconds.
+    /// </summary>
+    private static long WindowsWorkingSet(int processId)
+    {
+        const uint QueryLimitedInformation = 0x1000;
+        nint process = OpenProcess(QueryLimitedInformation, false, (uint)processId);
+        if (process == 0)
+        {
+            return 0;
+        }
+
+        try
+        {
+            var counters = new ProcessMemoryCounters { Size = (uint)Marshal.SizeOf<ProcessMemoryCounters>() };
+            return K32GetProcessMemoryInfo(process, ref counters, counters.Size) ? (long)counters.WorkingSetSize : 0;
+        }
+        finally
+        {
+            CloseHandle(process);
         }
     }
 
@@ -216,6 +245,33 @@ internal static partial class MachineLoad
     [LibraryImport("kernel32", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool GetSystemTimes(out long idleTime, out long kernelTime, out long userTime);
+
+    /// <summary>PROCESS_MEMORY_COUNTERS.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessMemoryCounters
+    {
+        public uint Size;
+        public uint PageFaultCount;
+        public nuint PeakWorkingSetSize;
+        public nuint WorkingSetSize;
+        public nuint QuotaPeakPagedPoolUsage;
+        public nuint QuotaPagedPoolUsage;
+        public nuint QuotaPeakNonPagedPoolUsage;
+        public nuint QuotaNonPagedPoolUsage;
+        public nuint PagefileUsage;
+        public nuint PeakPagefileUsage;
+    }
+
+    [LibraryImport("kernel32")]
+    private static partial nint OpenProcess(uint access, [MarshalAs(UnmanagedType.Bool)] bool inheritHandle, uint processId);
+
+    [LibraryImport("kernel32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool K32GetProcessMemoryInfo(nint process, ref ProcessMemoryCounters counters, uint size);
+
+    [LibraryImport("kernel32")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CloseHandle(nint handle);
 
     [LibraryImport("libSystem.dylib")]
     private static partial uint mach_host_self();

@@ -258,6 +258,55 @@ public sealed class TestHostTests : IDisposable
         host.Killed.ShouldBeTrue();
     }
 
+    /// <summary>A second look at an endless loop: its hits go up until the next one is past the limit.</summary>
+    [Theory]
+    [InlineData(200, true)]
+    [InlineData(60_000, false)]
+    public async Task A_loop_that_goes_on_past_a_tenth_of_its_limit_is_ended_when_patience_runs_out(int patience, bool ends)
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.Page.Activate(1, 1_000_000);
+        int limit = 0;
+        host.BeforeRun = async _ =>
+        {
+            SetHits(host.Page, 100_001);
+            for (int i = 0; i < 40 && (limit = host.Page.HitLimit) != 1; i++)
+            {
+                await Task.Delay(25, Token);
+            }
+        };
+
+        await Should.NotThrowAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(s_long, [1, 1, 1, 1]) { Patience = TimeSpan.FromMilliseconds(patience) }, Token));
+
+        limit.ShouldBe(ends ? 1 : 1_000_000);
+    }
+
+    [Theory]
+    [InlineData(100_000, 1_000_000)]
+    [InlineData(5, 0)]
+    public async Task A_mutant_short_of_a_tenth_of_its_limit_or_without_one_runs_on(int hits, int hitLimit)
+    {
+        await using FakeHost host = NewHost(new FakeTest("a"));
+        host.Page.Activate(1, hitLimit);
+        host.BeforeRun = async _ =>
+        {
+            SetHits(host.Page, hits);
+            await Task.Delay(300, Token);
+        };
+
+        await Should.NotThrowAsync(() => host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(s_long, [1, 1, 1, 1]) { Patience = TimeSpan.FromMilliseconds(1) }, Token));
+
+        host.Page.HitLimit.ShouldBe(hitLimit);
+    }
+
+    /// <summary>What the mutated code does: the count of the active mutant is the sixth number of the page.</summary>
+    private static void SetHits(ControlPage page, int hits)
+    {
+        using var file = new FileStream(page.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
+        file.Position = 5 * sizeof(int);
+        file.Write(BitConverter.GetBytes(hits));
+    }
+
     [Fact]
     public async Task A_host_that_cannot_stop_after_a_failure_fails_the_run()
     {

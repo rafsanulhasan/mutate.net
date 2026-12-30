@@ -42,8 +42,16 @@ its own notes in [docs/release-notes](docs/release-notes).
 - An unknown name in `--exclude-mutator`, `--include-mutator`, `--disable-equivalent-filter` or their settings stops the run with exit code 2 and the
   nearest name. It was ignored before.
 
+- **Vitest runs are faster than StrykerJS now, with a quarter of the memory of preview8:** 45 s instead of 57 s and 1.4 GB instead of 5.3 GB on the TypeScript Calculator
+  (StrykerJS: 48 s, 1.9 GB), 154 s instead of 209 s on the Bank's React module (StrykerJS: 177 s). A mutant's test files run in mutate.net's order and
+  stop at the first failure. Node.js keeps its compiled code in `.mutate/node-compile-cache`. See [docs/performance.md](docs/performance.md#speed-and-memory-in-preview-9).
+- Large C# projects load faster: `Mutate.Cli` in 41 s instead of 6 min 48 s. Mutants that do not compile are found by halving.
+- C# and F# test hosts use less memory: the Bank with all tests peaks at 3.7 GB instead of 5.4 GB. A `DOTNET_GCgen0size` of your own still counts.
+- JavaScript and TypeScript: an endless loop that does not hold the active mutant ends as a hit limit after a moment, not at the time limit, with Vitest, Jest, Mocha, Jasmine and Cucumber.
+
 ### Fixed
 
+- Windows: with several test projects the coverage pass of the second waited for the first, because each new test process had the memory of all the others looked up the slow way.
 - `--confirm-kills`: when a mutant was tested again without a flaky test, the test that then killed it was not checked itself. Now it is.
 - Razor Pages: a `razorpages.remove-tag-helper-attribute` mutant that takes the only `asp-route-*` attribute from a form left the form its `action`, so it could survive tests that
   fail with the attribute removed by hand.

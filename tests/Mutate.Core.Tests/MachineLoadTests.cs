@@ -229,6 +229,20 @@ public sealed class MachineLoadTests
             () => MachineLoad.MemoryOf(int.MaxValue).ShouldBe(0));
     }
 
+    [Fact(SkipUnless = nameof(OnWindows), Skip = "Windows only")]
+    public void Windows_tells_the_working_set_of_one_process_as_dotnet_does()
+    {
+        using var self = System.Diagnostics.Process.GetCurrentProcess();
+        long ours = Should.NotThrow(() => MachineLoad.MemoryOf(Environment.ProcessId));
+
+        // It changes between the two looks, but not to half or double.
+        Assert.Multiple(
+            () => ours.ShouldBeGreaterThan(self.WorkingSet64 / 2),
+            () => ours.ShouldBeLessThan(self.WorkingSet64 * 2),
+            // Process 0 is the idle one, which nobody may open.
+            () => MachineLoad.MemoryOf(0).ShouldBe(0));
+    }
+
     [Theory]
     [InlineData("nr_free_pages 5\noom_kill 12\n", 12L)]
     [InlineData("nr_free_pages 5\n", null)]

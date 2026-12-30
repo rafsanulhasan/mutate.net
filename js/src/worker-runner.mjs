@@ -74,10 +74,10 @@ export async function startWorkerRunner({ runner, root, mutate = [], excludeMuta
   });
 
   /** A worker with the project's tests loaded, with `mutant` active while they load. */
-  async function load(mutant = 0, hitLimit = 0) {
+  async function load(mutant = 0, hitLimit = 0, watch = {}) {
     for (;;) {
       worker = new Worker(workerFile, sandbox.directory, execArgv, env);
-      const answer = await worker.request({ cmd: 'load', runner, config, mutant, hitLimit });
+      const answer = await worker.request({ cmd: 'load', runner, config, mutant, hitLimit, watch });
       if (!answer.nodeArgs) return answer;
       // The framework's own configuration asks for Node.js options (Mocha's "import" or "node-option").
       worker.kill();
@@ -117,18 +117,18 @@ export async function startWorkerRunner({ runner, root, mutate = [], excludeMuta
     };
   }
 
-  async function run({ mutant, tests, hitLimit = 0, fresh = false }) {
+  async function run({ mutant, tests, hitLimit = 0, fresh = false, watch = {} }) {
     const ids = tests.map((test) => (typeof test === 'string' ? test : test.id));
     const restart = fresh && !reloads;
     if (restart) discard();
     else await ready();
     try {
       if (restart) {
-        const loaded = await load(mutant, hitLimit);
-        if (loaded.loadError) return { killedBy: loaded.hitLimit ? null : loaded.loadError, ran: 1, hitLimit: loaded.hitLimit };
+        const loaded = await load(mutant, hitLimit, watch);
+        if (loaded.loadError) return { killedBy: loaded.hitLimit ? null : loaded.loadError, ran: 1, hitLimit: loaded.hitLimit, ...(loaded.loopStopped && { loopStopped: true }) };
       }
 
-      return await worker.request({ cmd: 'run', mutant, tests: ids, hitLimit });
+      return await worker.request({ cmd: 'run', mutant, tests: ids, hitLimit, watch });
     } catch (error) {
       // The tests end normally without the mutant, so a mutant that ends the process is found by them.
       if (error instanceof WorkerExit) return { killedBy: error.message.slice(0, 500), ran: 1, hitLimit: false };
