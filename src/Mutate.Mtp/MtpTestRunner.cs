@@ -827,15 +827,13 @@ public sealed class MtpTestRunner : ITestRunner
         try
         {
             HostRunResult run = await host.RunAsync([testId], stopAtFirstFailure: true, timeout, cancellationToken);
+            host.Page.ActiveMutant = 0;
             return run.Tests.Any(t => t.Outcome == TestOutcome.Failed);
         }
         catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
         {
+            // Its page can be gone with it, so there is nothing to switch off.
             return null;
-        }
-        finally
-        {
-            host.Page.ActiveMutant = 0;
         }
     }
 

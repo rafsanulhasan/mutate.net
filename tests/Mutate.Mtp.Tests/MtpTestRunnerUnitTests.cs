@@ -202,9 +202,10 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, 1)]
-    [InlineData(true, 2)]
-    public async Task What_an_earlier_mutant_left_for_one_test_does_not_kill_the_next_mutant(bool crashesThen, int processesLeftAlone)
+    [InlineData("passes", 1)]
+    [InlineData("crashes", 2)]
+    [InlineData("hangs", 2)]
+    public async Task What_an_earlier_mutant_left_for_one_test_does_not_kill_the_next_mutant(string then, int processesLeftAlone)
     {
         // Mutant 1 puts a dirty object in a pool. The first test after it takes the object out and fails; from then on nothing is wrong.
         var platforms = new FakePlatforms(
@@ -226,8 +227,10 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         MutantRunResult leaves = await runner.RunMutantAsync(1, ["leaves"], s_long, Token);
         int runs = warm.Runs.Count;
-        warm.BeforeRun = host => crashesThen && host.Runs.Count > runs ? throw new HostFailedException("crashed") : Task.CompletedTask;
-        MutantRunResult next = await runner.RunMutantAsync(2, ["a"], s_long, Token);
+        warm.BeforeRun = host => host.Runs.Count <= runs + 1 || then == "passes" ? Task.CompletedTask
+            : then == "crashes" ? throw new HostFailedException("crashed")
+            : Task.Delay(Timeout.Infinite, Token);
+        MutantRunResult next = await runner.RunMutantAsync(2, ["a"], TimeSpan.FromMilliseconds(500), Token);
         warm.BeforeRun = _ => Task.CompletedTask;
         MutantRunResult real = await runner.RunMutantAsync(3, ["a"], s_long, Token);
 
@@ -237,7 +240,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => real.Status.ShouldBe(MutantStatus.Killed),
             () => platforms.Hosts.Count(h => h.MutantAtStart == 2).ShouldBe(1),
             () => platforms.Hosts.Count(h => h.MutantAtStart == 0).ShouldBe(processesLeftAlone),
-            () => warm.Disposed.ShouldBe(crashesThen));
+            () => warm.Disposed.ShouldBe(then != "passes"));
     }
 
     [Theory]
