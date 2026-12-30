@@ -201,6 +201,67 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         static void TestHostCrash(FakeHost host) => host.BeforeRun = _ => throw new HostFailedException("crashed");
     }
 
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)]
+    public async Task What_an_earlier_mutant_left_for_one_test_does_not_kill_the_next_mutant(bool crashesThen, int processesLeftAlone)
+    {
+        // Mutant 1 puts a dirty object in a pool. The first test after it takes the object out and fails; from then on nothing is wrong.
+        var platforms = new FakePlatforms(
+            new FakeTest("a", new() { [1] = 1, [2] = 1, [3] = 1 }, host => host.State.Remove("dirty") || host.ActiveMutant == 3 ? TestOutcome.Failed : TestOutcome.Passed),
+            new FakeTest("leaves", new() { [1] = 1 }, host =>
+            {
+                // The pool makes its object once per process.
+                host.Hit(4, host.State.Add("pool") ? 1 : 0);
+                if (host.ActiveMutant == 1)
+                {
+                    host.State.Add("dirty");
+                }
+
+                return TestOutcome.Passed;
+            }));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        FakeHost warm = platforms.Hosts.Single();
+
+        MutantRunResult leaves = await runner.RunMutantAsync(1, ["leaves"], s_long, Token);
+        int runs = warm.Runs.Count;
+        warm.BeforeRun = host => crashesThen && host.Runs.Count > runs ? throw new HostFailedException("crashed") : Task.CompletedTask;
+        MutantRunResult next = await runner.RunMutantAsync(2, ["a"], s_long, Token);
+        warm.BeforeRun = _ => Task.CompletedTask;
+        MutantRunResult real = await runner.RunMutantAsync(3, ["a"], s_long, Token);
+
+        Assert.Multiple(
+            () => leaves.Status.ShouldBe(MutantStatus.Survived),
+            () => next.Status.ShouldBe(MutantStatus.Survived),
+            () => real.Status.ShouldBe(MutantStatus.Killed),
+            () => platforms.Hosts.Count(h => h.MutantAtStart == 2).ShouldBe(1),
+            () => platforms.Hosts.Count(h => h.MutantAtStart == 0).ShouldBe(processesLeftAlone),
+            () => warm.Disposed.ShouldBe(crashesThen));
+    }
+
+    [Theory]
+    [InlineData(true, 3)]
+    [InlineData(false, 2)]
+    public async Task A_kill_is_repeated_only_where_the_code_keeps_state_and_another_mutant_ran_before(bool keepsState, int runs)
+    {
+        var platforms = new FakePlatforms(new FakeTest("a", new() { [1] = 1, [2] = 1 }, host =>
+        {
+            host.Hit(3, host.State.Add("pool") || !keepsState ? 1 : 0);
+            return host.ActiveMutant is 1 or 2 ? TestOutcome.Failed : TestOutcome.Passed;
+        }));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        MutantRunResult first = await runner.RunMutantAsync(1, ["a"], s_long, Token);
+        MutantRunResult second = await runner.RunMutantAsync(2, ["a"], s_long, Token);
+
+        Assert.Multiple(
+            () => first.Status.ShouldBe(MutantStatus.Killed),
+            () => second.Status.ShouldBe(MutantStatus.Killed),
+            () => platforms.Hosts.Single().Runs.Count(r => r.Mutant != 0).ShouldBe(runs));
+    }
+
     [Fact]
     public async Task A_second_process_does_not_count_as_a_stage()
     {

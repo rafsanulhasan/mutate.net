@@ -52,6 +52,7 @@ These were fixed in Preview 9 because one of these projects showed them:
 - The second look gave tests with threads 60 seconds each, and a run seemed to stand still (Polly).
 - After many timeouts a long run went on with a single test host (Polly).
 - The two `Debug.Assert` mutants above (Polly), and the tests that depend on their order (Mapster).
+- An object that one mutant left dirty in a pool made the next mutant's first test fail, and that mutant counted as killed (YamlDotNet).
 - A thread that one mutant left behind could end the test process during a later mutant, which then counted as a runtime error (YamlDotNet).
 - After a mutant that filled the memory, the run went on with one or two test hosts until its end (Scriban: 76 minutes before the fix, 45 after it).
 

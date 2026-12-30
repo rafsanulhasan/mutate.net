@@ -816,6 +816,30 @@ public sealed class MtpTestRunner : ITestRunner
     }
 
     /// <summary>
+    /// Whether a test that failed in a host fails there again with the same mutant; null when the host did not survive that. An earlier mutant
+    /// can leave something behind that only the next test meets, such as a dirty object in a pool: that test fails once, and by the time
+    /// the host is checked the trace is gone. Only projects with code that runs less often the second time have such a place to leave it in;
+    /// in all others this would only cost time.
+    /// </summary>
+    private static async Task<bool?> FailsAgainAsync(TestHost host, int mutantId, string testId, TimeSpan timeout, int hitLimit, CancellationToken cancellationToken)
+    {
+        host.Page.Activate(mutantId, hitLimit);
+        try
+        {
+            HostRunResult run = await host.RunAsync([testId], stopAtFirstFailure: true, timeout, cancellationToken);
+            return run.Tests.Any(t => t.Outcome == TestOutcome.Failed);
+        }
+        catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
+        {
+            return null;
+        }
+        finally
+        {
+            host.Page.ActiveMutant = 0;
+        }
+    }
+
+    /// <summary>
     /// Whether tests that failed with a mutant active pass in the same host once the mutant is off. When they do not,
     /// the host is broken (an earlier mutant left bad state in the process), and the failures prove nothing.
     /// </summary>
@@ -1019,6 +1043,12 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 if (!freshHost && keep)
                 {
+                    if (_keepsState && usedBefore && await FailsAgainAsync(host, mutantId, failure.Id, timeout, hitLimit, cancellationToken) is var again and not true)
+                    {
+                        keep = again == false && host.IsReusable;
+                        return null;
+                    }
+
                     if (_doubtful.ContainsKey(mutantId))
                     {
                         if (!await PassWithoutMutantAsync(host, [failure.Id], cancellationToken))

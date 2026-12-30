@@ -86,6 +86,11 @@ way, only the likely killers still run first, and everything else runs in a seco
 The same static settings can hide a mutant in a warm process, where an earlier test has already set them. So in such a
 project every mutant that survived in a warm process runs once more in a fresh one, at the end of the run.
 
+**What an earlier mutant left behind** (C# and F#). A mutant can leave a dirty object in a pool, and the next test that
+takes it out fails, whatever mutant is active by then. So in a project with code that runs less often the second time,
+such as a pool, a kill in a warm process counts only when the same test fails again with the same mutant. If it passes,
+the mutant gets a fresh process.
+
 A static mutant that nothing reaches is `NoCoverage`, as any other.
 
 ## `--ignore-static`
