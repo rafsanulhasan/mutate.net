@@ -21,11 +21,18 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Changed
 
+- **One score rule: a timeout or hit limit counts as killed once a second look confirms it.** Every mutant that a limit stopped is tested again with higher limits. Stopped
+  again while its tests end without it, it counts as killed; when every test passes, it survived, such as a loop that is only longer than before; without a clear answer
+  it is `Unconfirmed`, a new status outside the score. Up to preview8 timeouts and hit limits were left out of the score. **Scores and totals can change without a change to
+  your code: look at `--break-at` again.** See [docs/loop-detection.md](docs/loop-detection.md#moving-from-preview8).
+- In `--format json`, `mutate-report.json` and TOON, `timeout` and `hitLimit` moved to the counts, `unconfirmed` is new, and `scoringRule` (2) names the rule. The dashboard
+  keeps the score of older reports. Update the dashboard before the tool.
+- A `ConfigureAwait` mutant that only makes its tests wait forever counts as survived: no test checked where the code goes on.
 - **A verdict is reused only while nothing it depends on has changed.** A change to a helper of the tests or the code, a shared file, a fixture, generated code, a
   package, the SDK or a build setting left old verdicts in place before. In C# and F# an edit tests again the mutants whose tests can reach it; in the other languages
   any edit in the project tests every mutant again. Where mutate.net cannot tell what a test depends on, it tests the mutant again. See
   [docs/incremental.md](docs/incremental.md#when-a-verdict-is-reused).
-- The result cache and the incremental file have a new format (version 4) and are for one operating system. Files from earlier versions are ignored, so the first
+- The result cache and the incremental file have a new format (version 5) and are for one operating system. Files from earlier versions are ignored, so the first
   run tests every mutant.
 - PHP with Xdebug measures code coverage five times faster or more: 0.7 s instead of 8.8 s on the Calculator, about 11 s instead of about 60 s on the Bank. See
   [docs/performance.md](docs/performance.md#the-coverage-fixes-of-preview-9).
@@ -47,7 +54,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   fresh one now.
 - Blazor: the reports say what a `blazor.remove-attribute` mutant of `@bind` does. It stops showing the value; what is typed is still written back.
 - JavaScript: a `--mutate` pattern that matches a folder, such as `src/**`, stopped the run with "Is a directory".
-- The Bank sample's month-end test depended on a random order, so a few of its mutants were killed in one run and survived the next.
+- The Bank sample's month-end test depended on a random order, so a few of its mutants were killed in one run and survived the next. So did the mutants
+  of its contract references, about one in 40 runs each: their tests used an id without letters, so a missing upper case only showed with random ones.
 - Code coverage hid two kinds of gaps, so figures can be lower than in preview8 for the same tests. See
   [docs/code-coverage.md](docs/code-coverage.md#two-gaps-that-other-tools-hide).
   - A lambda or closure that never ran counted as covered when the line around it ran. It is now a method that is not covered, on a partly covered line, in C#,
@@ -56,6 +64,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - Python functions written on one line were never shown as covered.
 - PHP: a test that PHPUnit runs in a process of its own (`#[RunInSeparateProcess]`) failed, since that process did not load the project's classes.
 - PHP with Xdebug: the branches of methods from traits were missing.
+- C# and F#: when memory was short, the last mutants of a run could wait forever for a free test process.
 - Two runs in one output folder crashed or mixed their results. The second one now stops with a message.
 - SIGTERM left the work folder and test processes behind.
 - `--no-test` on a solution or a project with references failed when they were never built. It builds them first.

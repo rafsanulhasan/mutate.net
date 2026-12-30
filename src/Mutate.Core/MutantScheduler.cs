@@ -76,6 +76,13 @@ public sealed class SchedulerOptions
     /// <summary>The lowest hit limit, so code the coverage pass reached only a few times still has room to run.</summary>
     public int HitLimitFloor { get; init; } = 1000;
 
+    /// <summary>
+    /// A hit limit for the second look at a mutant it stopped: 100 times higher, so that a loop which is only longer can end. A limit that
+    /// would pass 10 million that way is only 10 times higher: a loop that fills a list would run out of memory first. 0 stays 0.
+    /// </summary>
+    public static int RaisedHitLimit(int hitLimit) =>
+        (int)Math.Min(int.MaxValue, Math.Min(hitLimit * 100L, Math.Max(10_000_000, hitLimit * 10L)));
+
     /// <summary>Earlier verdicts to reuse, and to update with this run's; null runs every mutant.</summary>
     public ResultCache? Cache { get; init; }
 
@@ -197,6 +204,12 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
 
     /// <summary>Set in the report made when the audit starts (<see cref="SchedulerOptions.AuditPercent"/>).</summary>
     public bool Auditing { get; init; }
+
+    /// <summary>
+    /// Set in the reports of the second look (<see cref="SecondLookResult"/>): how many mutants a limit had stopped. The first one has no
+    /// <see cref="Last"/>.
+    /// </summary>
+    public int? SecondLook { get; init; }
 }
 
 /// <summary>What a scheduling run did.</summary>
@@ -237,6 +250,9 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
 
     /// <summary>Time spent confirming kills.</summary>
     public TimeSpan ConfirmTime { get; init; }
+
+    /// <summary>What the second look at the mutants found that a limit had stopped; null when there were none.</summary>
+    public SecondLookResult? SecondLook { get; init; }
 
     /// <summary>With <see cref="SchedulerOptions.AuditPercent"/>: which verdicts were checked, and what was found.</summary>
     public AuditReport? Audit { get; init; }
@@ -289,6 +305,7 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
             UnconfirmedKills = results.Sum(r => r.UnconfirmedKills),
             UncheckedKills = results.Sum(r => r.UncheckedKills),
             ConfirmTime = TimeSpan.FromTicks(results.Sum(r => r.ConfirmTime.Ticks)),
+            SecondLook = SecondLookResult.Combine(results.Select(r => r.SecondLook)),
             Audit = AuditReport.Combine(results.Select(r => (r.Audit, 0))),
             Untested = results.Sum(r => r.Untested),
             IncompleteReason = results.Any(r => r.Incomplete) ? string.Join(" ", results.Select(r => r.IncompleteReason).OfType<string>().Distinct(StringComparer.Ordinal)) : null,
@@ -363,6 +380,11 @@ public static class MutantScheduler
         var killers = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
         var judgedAt = new System.Collections.Concurrent.ConcurrentDictionary<int, long>();
         var judgedAgain = new System.Collections.Concurrent.ConcurrentDictionary<int, bool>();
+        // The mutants that a limit stopped: how, until the second look has the last word.
+        var stops = new System.Collections.Concurrent.ConcurrentDictionary<int, MutantRunResult>();
+        var secondLook = new SecondLook(runner, tests, coverage.RunOverhead, options);
+        var looked = new HashSet<int>();
+        TimeSpan lookTime = TimeSpan.Zero;
         int concurrency = AutoConcurrency(options.Concurrency, options.MaxConcurrency, coverage.HostCpuUtilization);
         progress?.Report(new SchedulerProgress(0, jobs.Count, null) { Concurrency = concurrency, HostCpuUtilization = coverage.HostCpuUtilization });
         // Asked to stop, the check of the verdicts there are gets some time.
@@ -381,11 +403,13 @@ public static class MutantScheduler
         AuditReport? audit = null;
         try
         {
-            await RunJobsAsync(jobs, rerun: false);
+            await RunJobsAsync(jobs, (job, token) => TestAsync(job, rerun: false, token));
+            await LookAgainAsync(jobs);
             IReadOnlyCollection<int> doubtful = await FindDoubtfulAsync();
             // Already counted as done, so the progress stays at the total.
             Job[] again = [.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))];
-            await RunJobsAsync([.. again], rerun: true);
+            await RunJobsAsync([.. again], (job, token) => TestAsync(job, rerun: true, token));
+            await LookAgainAsync(again);
             if (cancellationToken.IsCancellationRequested || outOfMemory is not null)
             {
                 stopped = MarkStopped(again);
@@ -394,7 +418,7 @@ public static class MutantScheduler
             {
                 try
                 {
-                    confirmation = await ConfirmKillsAsync(jobs, killers, runner, coverage, tests, options, cancellationToken);
+                    confirmation = await ConfirmKillsAsync(jobs, killers, runner, secondLook, coverage, tests, options, cancellationToken);
                 }
                 catch (Exception) when (cancellationToken.IsCancellationRequested)
                 {
@@ -429,6 +453,7 @@ public static class MutantScheduler
             UnconfirmedKills = confirmation.Unconfirmed,
             UncheckedKills = confirmation.Unchecked,
             ConfirmTime = confirmation.Time,
+            SecondLook = looked.Count == 0 ? null : CountLooks(),
             Audit = audit,
             CoverageUse = coverageUse,
             MutantUse = ResourceUse.Now() - before,
@@ -440,7 +465,7 @@ public static class MutantScheduler
             IncompleteReason = IncompleteReason(options, needed, overMax, outOfTime, wasStopped ? stopped : null, outOfMemory),
         };
 
-        async Task RunJobsAsync(List<Job> batch, bool rerun)
+        async Task RunJobsAsync(List<Job> batch, Func<Job, CancellationToken, ValueTask> test)
         {
             if (outOfMemory is not null)
             {
@@ -459,7 +484,7 @@ public static class MutantScheduler
                     await free.WaitAsync(token);
                     try
                     {
-                        await TestAsync(job, rerun, token);
+                        await test(job, token);
                     }
                     finally
                     {
@@ -486,6 +511,136 @@ public static class MutantScheduler
                 await finished.CancelAsync();
                 await adding;
             }
+        }
+
+        SecondLookResult CountLooks()
+        {
+            ILookup<MutantStatus, Job> ends = jobs.Where(j => looked.Contains(j.Mutant.Id)).ToLookup(j => j.Mutant.Status);
+            return new SecondLookResult(
+                looked.Count,
+                ends[MutantStatus.Timeout].Count() + ends[MutantStatus.HitLimit].Count(),
+                ends[MutantStatus.Killed].Count(),
+                ends[MutantStatus.Survived].Count(),
+                ends[MutantStatus.Unconfirmed].Count(),
+                lookTime);
+        }
+
+        // Every stopped mutant of the batch gets its second look. Until then it is unconfirmed, and stays so when the run ends before.
+        async Task LookAgainAsync(IReadOnlyCollection<Job> batch)
+        {
+            List<Job> stopped = [.. batch.Where(j => stops.ContainsKey(j.Mutant.Id))];
+            if (stopped.Count == 0 || cancellationToken.IsCancellationRequested || outOfMemory is not null)
+            {
+                return;
+            }
+
+            long began = options.Clock.GetTimestamp();
+            looked.UnionWith(stopped.Select(j => j.Mutant.Id));
+            progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, null) { SecondLook = stopped.Count, Concurrency = concurrency });
+
+            // Beside the looks, once: which of these tests fail or hang on the original code. They prove nothing about a mutant.
+            using var over = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            Task<KillCheck> checking = OutOfTime(out _) ? Task.FromResult(new KillCheck(new HashSet<string>(), new HashSet<string>())) : KillConfirmation.CheckAsync(
+                runner, [.. stopped.SelectMany(j => j.TestIds).Distinct(StringComparer.Ordinal)], ids => secondLook.TimeLimit(ids, hitLimited: false), runs: 1, over.Token);
+            var results = new System.Collections.Concurrent.ConcurrentDictionary<int, MutantRunResult>();
+            try
+            {
+                await RunJobsAsync(stopped, async (job, token) =>
+                {
+                    if (OutOfTime(out TimeSpan budget))
+                    {
+                        results[job.Mutant.Id] = SecondLook.Unconfirmed(stops[job.Mutant.Id], $"The --time-budget of {MutantBudget.FormatDuration(budget)} ran out before a second look.");
+                        return;
+                    }
+
+                    results[job.Mutant.Id] = await secondLook.LookAsync(job.Mutant, job.Requests(_ => true), job.HitLimit, job.FreshHost, stops[job.Mutant.Id], token);
+                });
+            }
+            catch
+            {
+                await over.CancelAsync();
+                await ((Task)checking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                throw;
+            }
+
+            HashSet<string> bad = [];
+            if (cancellationToken.IsCancellationRequested || outOfMemory is not null)
+            {
+                await over.CancelAsync();
+                await ((Task)checking).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                return;
+            }
+
+            try
+            {
+                KillCheck check = await checking;
+                bad = [.. check.Failing, .. check.Unfinished];
+            }
+            catch (NotEnoughMemoryException ex)
+            {
+                outOfMemory = ex.Message;
+                return;
+            }
+            catch (Exception) when (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            await RunJobsAsync(stopped, async (job, token) =>
+            {
+                MutantRunResult first = stops[job.Mutant.Id];
+                MutantRunResult result = results[job.Mutant.Id];
+                bool proven = result.Status == MutantStatus.Survived || (result.Status == MutantStatus.Killed && (result.KillingTestId is not { } killer || !bad.Contains(killer)));
+                if (!proven && job.TestIds.Any(bad.Contains) && !OutOfTime(out _))
+                {
+                    string[] others = [.. job.TestIds.Where(t => !bad.Contains(t))];
+                    if (others.Length > 0)
+                    {
+                        result = await secondLook.LookAsync(job.Mutant, job.Requests(t => !bad.Contains(t)), job.HitLimit, job.FreshHost, first, token);
+                    }
+
+                    if (others.Length == 0 || result.Status == MutantStatus.Survived)
+                    {
+                        result = SecondLook.Unconfirmed(first, $"{NameOf(job.TestIds.First(bad.Contains), tests)} fails or does not end without the mutant either, and no other test finds it.");
+                    }
+                }
+
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                stops.TryRemove(job.Mutant.Id, out _);
+                Settled(job, result, result.Reason);
+                progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, job.Mutant) { SecondLook = stopped.Count });
+            });
+            TimeSpan took = options.Clock.GetElapsedTime(began);
+            lookTime += took;
+            options.Timings?.Add("second look", took, stopped.Count);
+        }
+
+        bool OutOfTime(out TimeSpan budget)
+        {
+            budget = options.TimeBudget ?? TimeSpan.MaxValue;
+            return options.TimeBudget is not null && options.Clock.GetElapsedTime(start) >= budget;
+        }
+
+        // Keeps a verdict: on the mutant, in the cache, and for the order of the tests to come.
+        void Settled(Job job, MutantRunResult result, string? reason)
+        {
+            if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
+            {
+                killers[job.Mutant.Id] = killerId;
+                order.Killed(job.Mutant.FilePath, killerId, result.Duration);
+            }
+            else
+            {
+                killers.TryRemove(job.Mutant.Id, out _);
+            }
+
+            job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
+            Settle(job.Mutant, result.Status, reason, NameOf(result.KillingTestId, tests));
+            options.Cache?.Record(job.Mutant, job.Covering);
         }
 
         async Task<IReadOnlyCollection<int>> FindDoubtfulAsync()
@@ -579,7 +734,7 @@ public static class MutantScheduler
 
         async ValueTask TestAsync(Job job, bool rerun, CancellationToken token)
         {
-            if (options.TimeBudget is { } budget && options.Clock.GetElapsedTime(start) >= budget)
+            if (OutOfTime(out TimeSpan budget))
             {
                 Settle(job.Mutant, MutantStatus.Ignored, $"{MutantBudget.ReasonPrefix} the --time-budget of {MutantBudget.FormatDuration(budget)} ran out before it started.");
                 if (rerun)
@@ -607,29 +762,30 @@ public static class MutantScheduler
                 judgedAgain[job.Mutant.Id] = true;
             }
 
-            if (result.Status == MutantStatus.Killed && result.KillingTestId is { } killerId)
+            string? reason = ReasonFor(result, limit);
+            if (SecondLook.IsStop(result.Status))
             {
-                killers[job.Mutant.Id] = killerId;
-                order.Killed(job.Mutant.FilePath, killerId, result.Duration);
+                stops[job.Mutant.Id] = result with { Reason = reason };
+                result = SecondLook.Unconfirmed(result with { Reason = reason }, "The run ended before a second look.");
+                reason = result.Reason;
             }
             else
             {
-                killers.TryRemove(job.Mutant.Id, out _);
+                stops.TryRemove(job.Mutant.Id, out _);
             }
 
-            job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
-            string? reason = result.Status switch
-            {
-                MutantStatus.Timeout => result.Reason ?? $"Did not finish within {limit.TotalMilliseconds:0} ms.",
-                MutantStatus.HitLimit => result.Reason,
-                MutantStatus.RuntimeError => result.Reason ?? "The test host failed without reporting a test result.",
-                _ => null,
-            };
-            Settle(job.Mutant, result.Status, reason, NameOf(result.KillingTestId, tests));
-            options.Cache?.Record(job.Mutant, job.Covering);
+            Settled(job, result, reason);
             progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
         }
     }
+
+    private static string? ReasonFor(MutantRunResult result, TimeSpan limit) => result.Status switch
+    {
+        MutantStatus.Timeout => result.Reason ?? $"Did not finish within {limit.TotalMilliseconds:0} ms.",
+        MutantStatus.HitLimit => result.Reason,
+        MutantStatus.RuntimeError => result.Reason ?? "The test host failed without reporting a test result.",
+        _ => null,
+    };
 
     /// <summary>The status reason of the mutants that a stopped run did not test.</summary>
     internal const string StoppedReason = MutantBudget.ReasonPrefix + " the run was stopped before.";
@@ -744,7 +900,7 @@ public static class MutantScheduler
     /// flaky test killed again with its other covering tests.
     /// </summary>
     private static async Task<Confirmation> ConfirmKillsAsync(
-        List<Job> jobs, System.Collections.Concurrent.ConcurrentDictionary<int, string> killers, ITestRunner runner, CoverageResult coverage, Dictionary<string, TestCoverage> tests, SchedulerOptions options, CancellationToken cancellationToken)
+        List<Job> jobs, System.Collections.Concurrent.ConcurrentDictionary<int, string> killers, ITestRunner runner, SecondLook secondLook, CoverageResult coverage, Dictionary<string, TestCoverage> tests, SchedulerOptions options, CancellationToken cancellationToken)
     {
         long started = options.Clock.GetTimestamp();
         Job[] killed = [.. jobs.Where(j => killers.ContainsKey(j.Mutant.Id))];
@@ -802,11 +958,17 @@ public static class MutantScheduler
                     continue;
                 }
 
-                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, others, TimeLimit(others, job.HitLimit > 0), job.FreshHost, job.HitLimit, cancellationToken);
-                Settle(job.Mutant, result.Status, result.Status == MutantStatus.Killed ? null : $"Killed first by {flakyName}, which also fails without the mutant; tested again without it.", NameOf(result.KillingTestId, tests));
+                TimeSpan limit = TimeLimit(others, job.HitLimit > 0);
+                MutantRunResult result = await runner.RunMutantAsync(job.Mutant.Id, others, limit, job.FreshHost, job.HitLimit, cancellationToken);
+                if (SecondLook.IsStop(result.Status))
+                {
+                    result = await secondLook.LookAsync(job.Mutant, job.Requests(t => !flaky.Contains(t)), job.HitLimit, job.FreshHost, result with { Reason = ReasonFor(result, limit) }, cancellationToken);
+                }
+
+                Settle(job.Mutant, result.Status, result.Status == MutantStatus.Killed ? null : $"{(result.Reason is { } why ? why.Trim() + " " : "")}Killed first by {flakyName}, which also fails without the mutant; tested again without it.", NameOf(result.KillingTestId, tests));
                 if (result.Status != MutantStatus.Killed)
                 {
-                    unconfirmed++;
+                    unconfirmed += SecondLook.IsStop(result.Status) ? 0 : 1;
                 }
                 else if (result.KillingTestId is { } other && others.Contains(other))
                 {
@@ -879,6 +1041,11 @@ public static class MutantScheduler
         string limits = (options.HitLimitFactor, options.HitLimitFloor, options.LoopDetection) == (usual.HitLimitFactor, usual.HitLimitFloor, usual.LoopDetection)
             ? ""
             : string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|limit={options.HitLimitFactor},{options.HitLimitFloor},{options.LoopDetection}");
+        if ((options.TimeoutFactor, options.TimeoutBase) != (usual.TimeoutFactor, usual.TimeoutBase))
+        {
+            limits += string.Create(System.Globalization.CultureInfo.InvariantCulture, $"|time={options.TimeoutFactor},{options.TimeoutBase.TotalMilliseconds}");
+        }
+
         return options.Inputs is null && limits.Length == 0
             ? coverage
             : coverage with { Tests = [.. coverage.Tests.Select(t => t with { Fingerprint = (options.Inputs is { } inputs ? inputs.Hash : t.Fingerprint) is { } own ? own + limits : null })] };
@@ -1059,5 +1226,10 @@ public static class MutantScheduler
     /// <param name="Stages">Where each run request ends in <paramref name="TestIds"/> (see <see cref="TestStages.Split"/>).</param>
     /// <param name="HitLimit">The hit limit; 0 for none.</param>
     /// <param name="FreshHost">Whether the mutant needs a new process.</param>
-    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, IReadOnlyList<int> Stages, int HitLimit, bool FreshHost);
+    internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, IReadOnlyList<int> Stages, int HitLimit, bool FreshHost)
+    {
+        /// <summary>The tests of each run request, without those that <paramref name="keep"/> refuses.</summary>
+        internal IReadOnlyList<IReadOnlyList<string>> Requests(Func<string, bool> keep) =>
+            [.. Stages.Select((end, i) => TestIds.Take(end).Skip(i == 0 ? 0 : Stages[i - 1]).Where(keep).ToArray()).Where(ids => ids.Length > 0)];
+    }
 }

@@ -13,7 +13,7 @@ TODAY = date(2026, 6, 15)
 
 
 def contract(term: int, start: date, amount: Decimal = Decimal("1234.5")) -> ProductContract:
-    contract_id = UUID("0123456789abcdef0123456789abcdef")
+    contract_id = UUID("ab23456789abcdef0123456789abcdef")
     return ProductContract(
         contract_id, uuid4(), uuid4(), "PAY8", amount, term, Decimal("0.0425"), ProductTier.SILVER, start
     )
@@ -26,7 +26,7 @@ def test_term_is_written_out(term: int, expected: str) -> None:
 
 def test_view_shows_reference_amount_and_status() -> None:
     view = mapper.to_view(contract(12, add_months(TODAY, -13)), TODAY)
-    assert view.reference == "PAY8-01234567"
+    assert view.reference == "PAY8-AB234567"
     assert view.amount == "1,234.50"
     assert view.tier == "silver"
     assert view.status == "ended"

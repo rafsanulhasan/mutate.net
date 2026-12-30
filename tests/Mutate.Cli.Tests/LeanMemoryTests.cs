@@ -10,7 +10,7 @@ public class LeanMemoryTests
         await using var lean = new LeanMemory(TimeSpan.FromMilliseconds(5));
         WeakReference garbage = Allocate((int)LeanMemory.Worth);
 
-        for (int i = 0; i < 1000 && garbage.IsAlive; i++)
+        for (int i = 0; i < 1000 && (garbage.IsAlive || lean.Collections == 0); i++)
         {
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }

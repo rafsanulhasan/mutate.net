@@ -6,12 +6,12 @@ public sealed class CountsTests
     [Fact]
     public void Live_counts_and_a_score_hold_the_same_numbers()
     {
-        var counts = new LiveCounts(1, 2, 3, 4, 5, 6, 7, 8, 9);
+        var counts = new LiveCounts(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
 
         MutationScore score = counts.ToScore();
 
         Assert.Multiple(
-            () => (score.Killed, score.Survived, score.Timeout, score.HitLimit, score.NoCoverage, score.CompileError, score.RuntimeError, score.Ignored, score.Pending).ShouldBe((1, 2, 3, 4, 5, 6, 7, 8, 9)),
+            () => (score.Killed, score.Survived, score.Timeout, score.HitLimit, score.NoCoverage, score.CompileError, score.RuntimeError, score.Ignored, score.Pending, score.Unconfirmed, score.ScoringRule).ShouldBe((1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)),
             () => LiveCounts.From(score).ShouldBe(counts));
     }
 
@@ -28,6 +28,7 @@ public sealed class CountsTests
             UncheckedKills = n,
             ConfirmTime = TimeSpan.FromSeconds(n),
             Untested = reason is null ? 0 : n,
+            SecondLook = reason is null ? null : new SecondLookResult(n, n * 10, n * 100, n * 1000, n * 10_000, TimeSpan.FromSeconds(n)),
             IncompleteReason = reason,
         };
 
@@ -36,6 +37,9 @@ public sealed class CountsTests
         Assert.Multiple(
             () => (all.StaticTested, all.StaticIgnored, all.RetestedKills, all.UnconfirmedKills, all.UncheckedKills, all.Untested).ShouldBe((7, 7, 7, 7, 7, 7)),
             () => (all.StaticTime, all.ConfirmTime).ShouldBe((TimeSpan.FromSeconds(7), TimeSpan.FromSeconds(7))),
+            () => all.SecondLook.ShouldBe(new SecondLookResult(7, 70, 700, 7000, 70_000, TimeSpan.FromSeconds(7))),
+            () => SchedulerResult.Combine([Result(1, null), Result(2, "Too many.")])!.SecondLook!.Looked.ShouldBe(2),
+            () => SchedulerResult.Combine([Result(1, null)])!.SecondLook.ShouldBeNull(),
             () => all.IncompleteReason.ShouldBe("Out of time. Too many."),
             () => SchedulerResult.Combine([Result(1, null)])!.IncompleteReason.ShouldBeNull(),
             () => Should.Throw<ArgumentNullException>(() => SchedulerResult.Combine(null!)).ParamName.ShouldBe("results"));

@@ -210,7 +210,18 @@ public sealed class PhpTestRunner : ITestRunner
         RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, _memory, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The memory limit goes up by half only: what grows without an end reaches any limit, and the tests of a mutant that
+    /// only needs more have room left.
+    /// </remarks>
+    public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, _memory + (_memory / 2), cancellationToken);
+
+    private async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, long memory, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await OffContext.Leave();
@@ -226,7 +237,7 @@ public sealed class PhpTestRunner : ITestRunner
             ["mutant"] = mutantId,
             ["tests"] = null,
             ["hitLimit"] = hitLimit,
-            ["memory"] = hitLimit > 0 ? _memory : 0,
+            ["memory"] = hitLimit > 0 ? memory : 0,
             ["timeout"] = Math.Max(0.001, timeout.TotalSeconds),
             ["strict"] = _strict,
         };
@@ -256,7 +267,7 @@ public sealed class PhpTestRunner : ITestRunner
             "survived" => new MutantRunResult(MutantStatus.Survived, null, elapsed),
             "timeout" => new MutantRunResult(MutantStatus.Timeout, null, timeout),
             "hit-limit" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit)),
-            "memory-limit" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MemoryLimitReason(_memory)),
+            "memory-limit" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MemoryLimitReason(memory)),
             _ => new MutantRunResult(MutantStatus.Killed, document.RootElement.GetProperty("test").GetString(), elapsed),
         };
 

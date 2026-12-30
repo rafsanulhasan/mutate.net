@@ -1,23 +1,24 @@
 ## Mutation testing
 
-**Score 33.3%** ❌ bad: below low 65.5% · covered code 42.9% · mutate.net 1.2.3-preview<4>
+**Score 45.5%** ❌ bad: below low 65.5% · covered code 55.6% · mutate.net 1.2.3-preview<4>
 
-Thresholds: high 90% · low 65.5% · break 12.25% · **passed**
+Thresholds: high 90% · low 65.5% · break 12.25% · **passed** (1 unconfirmed mutant is not in the score)
 
 **Incomplete run:** The --time-budget of 5 min <ran> out. The score covers only the mutants that were tested.
 
 | Outcome | Mutants | % of mutants |
 | --- | ---: | ---: |
-| Killed | 3 | 30.0% |
-| Survived | 4 | 40.0% |
-| No coverage | 2 | 20.0% |
-| Pending | 1 | 10.0% |
-| **Total** | **10** | 100% |
+| Killed | 3 | 25.0% |
+| Timeout | 1 | 8.3% |
+| Hit limit | 1 | 8.3% |
+| Survived | 4 | 33.3% |
+| No coverage | 2 | 16.7% |
+| Pending | 1 | 8.3% |
+| **Total** | **12** | 100% |
 
 | Not counted as mutants | |
 | --- | ---: |
-| Timeout | 1 |
-| Hit limit | 1 |
+| Unconfirmed | 1 |
 | Compile error | 1 |
 | Runtime error | 1 |
 | Ignored | 1 |

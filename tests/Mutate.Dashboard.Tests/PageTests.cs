@@ -32,7 +32,7 @@ public sealed class PageTests : BunitContext
         new("app", true, "https://github.com/acme/app", "", "", "", s_now, "0123456789", 0, error, null, null, null, activity);
 
     private static ScorePoint Point(double hours, string module, double? score) =>
-        new(s_now.AddHours(hours), module, score, score, Killed: 1, Survived: 2, Timeout: 3, HitLimit: 4, CompileError: 5, NoCoverage: 6, Total: 9, "1.0.0");
+        new(s_now.AddHours(hours), module, score, score, Killed: 1, Survived: 2, Timeout: 3, HitLimit: 4, CompileError: 5, NoCoverage: 6, Total: 9, "1.0.0", Unconfirmed: 0, MutationScore.StopsCount);
 
     private IRenderedComponent<T> At<T>(string address, Action<ComponentParameterCollectionBuilder<T>>? parameters = null)
         where T : IComponent

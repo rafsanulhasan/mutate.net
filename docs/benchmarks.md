@@ -47,7 +47,9 @@ Measured 2026-12-19 on 11th Gen Intel(R) Core(TM) i7-11700K @ 3.60GHz (8 cores /
 ## How mutants are counted
 
 - **Mutants are the ones a test could judge:** killed, survived and not covered. Timeouts, hit limits and compile errors do
-  not count as mutants and are shown on their own. A kill is never a timeout.
+  not count as mutants on this page and are shown on their own. A kill is never a timeout. That is the rule up to preview8, when these runs were made. Since preview9 a
+  timeout or hit limit counts as killed once [a second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed) confirms it, so a run today has a higher total
+  than the tables. All of them will be measured again before the score is frozen.
 - **Hit limit and timeout differ:** a hit limit is an endless loop, stopped because its code ran far more often than in the
   coverage pass. A timeout is a test that ran past its time limit, such as a deadlock or an await that never completes.
 - **All runs except [the two samples](#the-two-samples-in-every-language) and

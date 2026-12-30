@@ -29,11 +29,16 @@ public sealed class VerdictAuditTests
         runner.RunCoveragePassAsync(Arg.Any<CancellationToken>()).Returns(coverage);
         runner.FindDoubtfulVerdictsAsync(Arg.Any<CancellationToken>()).Returns([]);
         runner.UncheckedVerdicts.Returns([]);
+        runner.LookAgainAsync(Arg.Any<int>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<TimeSpan>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
+            .Returns(Answer);
         runner.RunMutantAsync(Arg.Any<int>(), Arg.Any<IReadOnlyList<string>>(), Arg.Any<TimeSpan>(), Arg.Any<bool>(), Arg.Any<int>(), Arg.Any<CancellationToken>())
-            .Returns(call => killer(call.ArgAt<int>(0), call.Arg<IReadOnlyList<string>>(), call.Arg<bool>()) is { } test
-                ? new MutantRunResult(MutantStatus.Killed, test, TimeSpan.FromMilliseconds(1))
-                : new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(1)));
+            .Returns(Answer);
         return runner;
+
+        MutantRunResult Answer(NSubstitute.Core.CallInfo call) =>
+             killer(call.ArgAt<int>(0), call.Arg<IReadOnlyList<string>>(), call.Arg<bool>()) is { } test
+                ? new MutantRunResult(MutantStatus.Killed, test, TimeSpan.FromMilliseconds(1))
+                : new MutantRunResult(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(1));
     }
 
     private static Task<SchedulerResult> Run(Mutant[] mutants, ITestRunner runner, double percent = 100, ResultCache? cache = null) =>

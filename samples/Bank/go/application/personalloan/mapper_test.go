@@ -14,7 +14,7 @@ var today = domain.NewDate(2026, 6, 15)
 
 func contract(term int, start domain.Date, amount domain.Amount) application.ProductContract {
 	return application.ProductContract{
-		ID:         uuid.MustParse("01234567-89ab-cdef-0123-456789abcdef"),
+		ID:         uuid.MustParse("ab234567-89ab-cdef-0123-456789abcdef"),
 		CustomerID: uuid.New(),
 		AccountID:  uuid.New(),
 		Product:    personalloan.ProductCode,
@@ -45,8 +45,8 @@ func TestTermIsWrittenOut(t *testing.T) {
 
 func TestViewShowsReferenceAmountAndStatus(t *testing.T) {
 	view := personalloan.ToView(contract(12, today.AddMonths(-13), 1_234_50), today)
-	if view.Reference != "PER12-01234567" || view.Amount != "1,234.50" || view.Tier != "silver" || view.Status != "ended" {
-		t.Errorf("got %+v, want PER12-01234567, 1,234.50, silver and ended", view)
+	if view.Reference != "PER12-AB234567" || view.Amount != "1,234.50" || view.Tier != "silver" || view.Status != "ended" {
+		t.Errorf("got %+v, want PER12-AB234567, 1,234.50, silver and ended", view)
 	}
 
 	if got := personalloan.ToView(contract(12, today+1, 1_234_50), today).Status; got != "pending" {

@@ -770,6 +770,16 @@ internal static class SolutionRun
                 return;
             }
 
+            if (p.SecondLook is { } stopped)
+            {
+                if (p.Last is null)
+                {
+                    steps.Line(CliApp.SecondLookStarts(stopped));
+                }
+
+                return;
+            }
+
             if (p.Last is null && CliApp.AutoConcurrencyLine(p, options.Concurrency) is { } line)
             {
                 steps.Line(line);
@@ -919,9 +929,9 @@ internal static class SolutionRun
         int width = Math.Max(8, report.Projects.Max(p => p.Name.Length));
         foreach (ReportProject project in report.Projects)
         {
-            MutationScore own = MutationScore.From(project.Files.SelectMany(f => f.Mutants));
+            MutationScore own = MutationScore.From(project.Files.SelectMany(f => f.Mutants), report.Score.ScoringRule);
             string state = project.Errors.Count > 0 ? "  FAILED" : "";
-            text.AppendLine(CultureInfo.InvariantCulture, $"  {project.Name.PadRight(width)}  {own.Total,5} mutants  {own.Killed,5} killed  {own.Survived,5} survived  score {CliApp.Percent(own.Score),6}{state}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"  {project.Name.PadRight(width)}  {own.Total,5} mutants  {own.Killed,5} killed  {own.Stopped,5} stopped  {own.Survived,5} survived  score {CliApp.Percent(own.Score),6}{state}");
         }
 
         return text.ToString();
@@ -959,6 +969,7 @@ internal static class SolutionRun
                 text.AppendLine(CultureInfo.InvariantCulture, $"Static    {statics}");
             }
 
+            text.Append(CliApp.SecondLookLine(testing));
             if (CliApp.ConfirmLine(testing) is { } confirm)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"Confirmed {confirm}");
@@ -1043,6 +1054,9 @@ internal static class SolutionRun
 
         public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
             inner.RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
+
+        public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+            inner.LookAgainAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
 
         public Task<StagedRunResult> RunMutantInStagesAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, CancellationToken cancellationToken) =>
             inner.RunMutantInStagesAsync(mutantId, stages, hitLimit, cancellationToken);

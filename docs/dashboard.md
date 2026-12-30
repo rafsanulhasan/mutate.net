@@ -7,7 +7,8 @@ own and you host it yourself: one small ASP.NET Core app with one SQLite file, n
 
 - **Source:** `src/Mutate.Dashboard` (not part of the `dotnet-mutate` package).
 - **Upload:** `dotnet mutate run --reporter dashboard` (or `PUT /api/reports/...` with any HTTP client).
-- **Pages:** a project list, a page per project with its branches and a score history chart, and a report page
+- **Pages:** a project list, a page per project with its branches and a score history chart (a line marks where [the score rule](loop-detection.md#moving-from-preview8)
+  of preview9 starts), and a report page
   that shows the same HTML report the tool writes (`mutate-report.html`), source included, and the [code coverage](code-coverage.md).
 - **Add projects:** [point it at a folder or a git repository](#add-projects), on GitHub, GitLab, Bitbucket or your own
   server, and it shows the reports it finds there. It can also [run the mutation tests itself](#run-mutation-tests-from-the-dashboard),
@@ -444,7 +445,7 @@ When [reading needs a sign-in](#ask-for-a-sign-in), every `GET` except `/health`
 | --- | --- |
 | `PUT /api/reports/{project}/{version}?module={module}` | Stores a report. Header `X-Api-Key`; body a `mutate-report.json`, optionally with a top-level `sources` object (`{ "<project path>": { "<file>": "<text>" } }`). Answers `200` with `{ href, project, version, module, score }`, `401` for a missing or wrong key, `400` for a body that is not a report, `413` when too large. |
 | `GET /api/reports/{project}/{version}?module={module}` | The latest report, as uploaded (`404` when there is none). Without a module: the module-less report, else all modules' latest reports merged. |
-| `GET /api/history/{project}/{version}?module={module}&limit={n}` | Score history, oldest first: `uploadedAt`, `module`, `score`, `coveredScore`, `killed`, `survived`, `noCoverage`, `total` (the three together), `timeout`, `hitLimit`, `compileError` (not in `total` or the score), `toolVersion`. Default limit 200, at most 1,000. |
+| `GET /api/history/{project}/{version}?module={module}&limit={n}` | Score history, oldest first: `uploadedAt`, `module`, `score`, `coveredScore`, `killed`, `survived`, `noCoverage`, `total`, `timeout`, `hitLimit`, `unconfirmed`, `compileError`, `toolVersion`, `scoringRule`. With `scoringRule` 2, `total` and the score include `timeout` and `hitLimit`; with 1, the rule up to preview8, they do not. Default limit 200, at most 1,000. |
 | `GET /api/projects` | Every project with its number of versions and uploads and its latest upload's version and score. |
 | `GET /api/versions/{project}` | A project's versions and modules with their latest score. |
 | `GET /api/badges/{project}/{version}?module={module}` | The SVG badge. |

@@ -43,8 +43,8 @@ public sealed class RealRunTests : IDisposable
         Assert.False(monitored && coverage == "switch");
         Assert.Contains(
             monitored
-                ? "\nMutants   74: Killed 71.6% (53) · Survived 16.2% (12) · No coverage 12.2% (9)\n"
-                : "\nMutants   74: Killed 71.6% (53) · Survived 13.5% (10) · No coverage 14.9% (11)\n",
+                ? "\nMutants   76: Killed 69.7% (53) · Hit limit 2.6% (2) · Survived 15.8% (12) · No coverage 11.8% (9)\n"
+                : "\nMutants   76: Killed 69.7% (53) · Hit limit 2.6% (2) · Survived 13.2% (10) · No coverage 14.5% (11)\n",
             output,
             StringComparison.Ordinal);
         Assert.Contains("  calculator/core.py:19  value < low -> value <= low  (rel.lt-to-le)\n", output, StringComparison.Ordinal);
@@ -72,7 +72,7 @@ public sealed class RealRunTests : IDisposable
         (int exit, string output, string error) = await RunAsync("go.mod");
 
         Assert.Equal((0, ""), (exit, error));
-        Assert.Contains("\nMutants   25: Killed 80.0% (20) · Survived 16.0% (4) · No coverage 4.0% (1)\n", output, StringComparison.Ordinal);
+        Assert.Contains("\nMutants   26: Killed 76.9% (20) · Hit limit 3.8% (1) · Survived 15.4% (4) · No coverage 3.8% (1)\n", output, StringComparison.Ordinal);
         Assert.Contains("  calc.go:29  value < min -> value <= min  (rel.lt-to-le)\n", output, StringComparison.Ordinal);
     }
 
@@ -85,7 +85,7 @@ public sealed class RealRunTests : IDisposable
         (int exit, string output, string error) = await RunAsync("Cargo.toml");
 
         Assert.Equal((0, ""), (exit, error));
-        Assert.Contains("\nMutants   65: Killed 75.4% (49) · Survived 6.2% (4) · No coverage 18.5% (12)\n", output, StringComparison.Ordinal);
+        Assert.Contains("\nMutants   67: Killed 73.1% (49) · Hit limit 3.0% (2) · Survived 6.0% (4) · No coverage 17.9% (12)\n", output, StringComparison.Ordinal);
         Assert.Contains("  src/lib.rs:20  value < min -> value <= min  (rel.lt-to-le)\n", output, StringComparison.Ordinal);
     }
 
@@ -99,12 +99,12 @@ public sealed class RealRunTests : IDisposable
         (int exit, string output, string error) = await RunAsync("pom.xml");
 
         Assert.Equal((0, ""), (exit, error));
-        Assert.Contains("\nMutants   33: Killed 72.7% (24) · Survived 12.1% (4) · No coverage 15.2% (5)\n", output, StringComparison.Ordinal);
+        Assert.Contains("\nMutants   37: Killed 64.9% (24) · Hit limit 10.8% (4) · Survived 10.8% (4) · No coverage 13.5% (5)\n", output, StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData("c-calculator", "\nMutants   25: Killed 68.0% (17) · Survived 16.0% (4) · No coverage 16.0% (4)\n")]
-    [InlineData("cpp-calculator", "\nMutants   33: Killed 84.8% (28) · Survived 15.2% (5) · No coverage 0%\n")]
+    [InlineData("c-calculator", "\nMutants   26: Killed 65.4% (17) · Hit limit 3.8% (1) · Survived 15.4% (4) · No coverage 15.4% (4)\n")]
+    [InlineData("cpp-calculator", "\nMutants   34: Killed 82.4% (28) · Hit limit 2.9% (1) · Survived 14.7% (5) · No coverage 0%\n")]
     public async Task A_CMake_project(string fixture, string mutants)
     {
         SkipWithout(() => CppEngine.Locate());
@@ -129,7 +129,7 @@ public sealed class RealRunTests : IDisposable
         (int exit, string output, string error) = await RunAsync("composer.json");
 
         Assert.Equal((0, ""), (exit, error));
-        Assert.Contains("\nMutants   58: Killed 77.6% (45) · Survived 15.5% (9) · No coverage 6.9% (4)\n", output, StringComparison.Ordinal);
+        Assert.Contains("\nMutants   59: Killed 76.3% (45) · Hit limit 1.7% (1) · Survived 15.3% (9) · No coverage 6.8% (4)\n", output, StringComparison.Ordinal);
     }
 
     [Fact]

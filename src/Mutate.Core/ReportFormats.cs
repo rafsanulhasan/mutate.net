@@ -32,7 +32,7 @@ public static class ReportFormats
         text.AppendLine();
         text.AppendLine(s_invariant, $"**Score {Percent(score.Score)}** {Verdict(score.Score, thresholds)} · covered code {Percent(score.CoveredScore)} · mutate.net {report.ToolVersion}");
         text.AppendLine();
-        text.AppendLine(s_invariant, $"Thresholds: {ThresholdsText(thresholds)} · **{(thresholds.Breaks(score.Score) ? "failed" : "passed")}**");
+        text.AppendLine(s_invariant, $"Thresholds: {ThresholdsText(thresholds)} · **{(thresholds.Breaks(score.Score) ? "failed" : "passed")}**{UnconfirmedNote(score)}");
         text.AppendLine();
         if (report.Incomplete)
         {
@@ -170,7 +170,7 @@ public static class ReportFormats
         html.AppendLine("<div class=\"tiles\">");
         Tile(html, "Mutation score", Percent(score.Score), Level("score", level), Verdict(score.Score, thresholds));
         Tile(html, "Covered code", Percent(score.CoveredScore), Level("score", thresholds.Classify(score.CoveredScore)), "killed of the mutants a test reaches");
-        Tile(html, "Mutants", score.Total.ToString(s_invariant), "total", $"{score.Killed} killed · {score.Survived} survived");
+        Tile(html, "Mutants", score.Total.ToString(s_invariant), "total", $"{score.Killed} killed · {(score.Stopped > 0 ? $"{score.Stopped} stopped · " : "")}{score.Survived} survived");
         html.AppendLine("</div>");
         Gauge(html, score.Score, thresholds);
         html.AppendLine(s_invariant, $"<h2 class=\"breakdown\">Outcomes of {score.Total} mutants</h2>");
@@ -220,7 +220,7 @@ public static class ReportFormats
             Dictionary<string, ReportFileCoverage> coverageOf = (project.Coverage?.Files ?? []).ToDictionary(f => f.Path, StringComparer.Ordinal);
             foreach (ReportFile file in project.Files)
             {
-                MutationScore fileScore = MutationScore.From(file.Mutants);
+                MutationScore fileScore = MutationScore.From(file.Mutants, report.Score.ScoringRule);
                 bool hasSurvivors = fileScore.Survived > 0;
                 html.AppendLine(s_invariant, $"<details class=\"file\" data-survivors=\"{(hasSurvivors ? "yes" : "no")}\"{(hasSurvivors ? " open" : "")}>");
                 html.Append(s_invariant, $"<summary><span class=\"path\">{E(file.Path)}</span><span class=\"{Level("fscore", thresholds.Classify(fileScore.Score))}\">{E(Percent(fileScore.Score))}</span>");
@@ -290,14 +290,45 @@ public static class ReportFormats
     /// The outcomes as shares of the mutants, on one line: "Killed 48.3% (281) · Survived 37.6% (230) · ...".
     /// </summary>
     public static string Breakdown(MutationScore score) =>
-        string.Join(" · ", Outcomes(score).Select(o => o.Count == 0 ? $"{o.Label} 0%" : $"{o.Label} {Share(score, o.Count)} ({o.Count.ToString(s_invariant)})"));
+        string.Join(" · ", Outcomes(score).Where(o => o.Count > 0 || o.Label is not ("Timeout" or "Hit limit")).Select(o => o.Count == 0 ? $"{o.Label} 0%" : $"{o.Label} {Share(score, o.Count)} ({o.Count.ToString(s_invariant)})"));
 
     /// <summary>
-    /// What is not counted as mutants, on one line: "Timeout 2 · Hit limit 1 · Compile error 0". Runtime errors and
+    /// What is not counted as mutants, on one line: "Compile error 0 · Unconfirmed 1". Unconfirmed stops, runtime errors and
     /// ignored mutants appear only when there are any.
     /// </summary>
     public static string NotCountedLine(MutationScore score) =>
         string.Join(" · ", CommonNotCounted(score).Select(o => $"{o.Label} {o.Count.ToString(s_invariant)}"));
+
+    /// <summary>
+    /// What stands beside the verdict on the thresholds, so that a pass does not hide the stops without a clear answer: " (2 unconfirmed
+    /// mutants are not in the score)"; empty without any.
+    /// </summary>
+    public static string UnconfirmedNote(MutationScore score) => score.Unconfirmed switch
+    {
+        0 => "",
+        1 => " (1 unconfirmed mutant is not in the score)",
+        int count => string.Create(s_invariant, $" ({count} unconfirmed mutants are not in the score)"),
+    };
+
+    /// <summary>The second look at the mutants that a limit had stopped, in one line.</summary>
+    public static string SecondLookLine(SecondLookResult look)
+    {
+        ArgumentNullException.ThrowIfNull(look);
+        string[] ends = [.. new[] { (look.Confirmed, "confirmed"), (look.Killed, "killed"), (look.Survived, "survived"), (look.Unconfirmed, "unconfirmed") }
+            .Where(e => e.Item1 > 0).Select(e => string.Create(s_invariant, $"{e.Item1} {e.Item2}"))];
+        return string.Create(s_invariant, $"{look.Looked} {(look.Looked == 1 ? "mutant" : "mutants")} stopped by a limit had a second look in {look.Time.TotalSeconds:0.0} s: {string.Join(", ", ends)}");
+    }
+
+    /// <summary>The counts that add up to the total, by their names in the JSON and TOON reports.</summary>
+    public static IEnumerable<(string Name, int Count)> CountFields(MutationScore score) =>
+        [("killed", score.Killed), .. StopFields(score, counted: true), ("survived", score.Survived), ("noCoverage", score.NoCoverage), ("pending", score.Pending)];
+
+    /// <summary>The counts outside the total, by the same names.</summary>
+    public static IEnumerable<(string Name, int Count)> NotCountedFields(MutationScore score) =>
+        [.. StopFields(score, counted: false), ("unconfirmed", score.Unconfirmed), ("compileError", score.CompileError), ("runtimeError", score.RuntimeError), ("ignored", score.Ignored)];
+
+    private static (string Name, int Count)[] StopFields(MutationScore score, bool counted) =>
+        counted == score.ScoringRule >= MutationScore.StopsCount ? [("timeout", score.Timeout), ("hitLimit", score.HitLimit)] : [];
 
     /// <summary>
     /// One line on the static mutants (<see cref="Mutant.Static"/>): how many there are, how many were tested and in
@@ -343,6 +374,11 @@ public static class ReportFormats
     internal static IEnumerable<(string Label, int Count, string Css)> Outcomes(MutationScore score)
     {
         yield return ("Killed", score.Killed, "killed");
+        foreach ((string, int, string) stop in Stops(score, counted: true))
+        {
+            yield return stop;
+        }
+
         yield return ("Survived", score.Survived, "survived");
         yield return ("No coverage", score.NoCoverage, "nocoverage");
         if (score.Pending > 0)
@@ -354,12 +390,20 @@ public static class ReportFormats
     /// <summary>The outcomes outside the total and the score.</summary>
     private static IEnumerable<(string Label, int Count, string Css)> NotCounted(MutationScore score)
     {
-        yield return ("Timeout", score.Timeout, "timeout");
-        yield return ("Hit limit", score.HitLimit, "hitlimit");
+        foreach ((string, int, string) stop in Stops(score, counted: false))
+        {
+            yield return stop;
+        }
+
+        yield return ("Unconfirmed", score.Unconfirmed, "unconfirmed");
         yield return ("Compile error", score.CompileError, "compile");
         yield return ("Runtime error", score.RuntimeError, "runtime");
         yield return ("Ignored", score.Ignored, "ignored");
     }
+
+    /// <summary>Timeouts and hit limits, on the side of the score where the report's rule has them.</summary>
+    private static (string Label, int Count, string Css)[] Stops(MutationScore score, bool counted) =>
+        counted == score.ScoringRule >= MutationScore.StopsCount ? [("Timeout", score.Timeout, "timeout"), ("Hit limit", score.HitLimit, "hitlimit")] : [];
 
     /// <summary><see cref="NotCounted"/> without the rare ones that did not occur.</summary>
     private static IEnumerable<(string Label, int Count, string Css)> CommonNotCounted(MutationScore score) =>
@@ -515,8 +559,9 @@ public static class ReportFormats
         MutantStatus.RuntimeError => 2,
         MutantStatus.Timeout => 3,
         MutantStatus.HitLimit => 4,
-        MutantStatus.Killed => 5,
-        _ => 6,
+        MutantStatus.Unconfirmed => 5,
+        MutantStatus.Killed => 6,
+        _ => 7,
     };
 
     private static string Css(MutantStatus status) => status switch
@@ -587,7 +632,7 @@ public static class ReportFormats
         .seg { flex-basis: 0; min-width: 2px; background: var(--nocoverage); }
         .seg.killed, .sw.killed { background: var(--killed); } .seg.survived, .sw.survived { background: var(--survived); }
         .sw.timeout { background: var(--timeout); } .sw.hitlimit { background: var(--hitlimit); } .seg.nocoverage, .sw.nocoverage { background: var(--nocoverage); }
-        .sw.runtime { background: var(--other); } .sw.compile { background: var(--compile); }
+        .sw.runtime, .sw.unconfirmed { background: var(--other); } .sw.compile { background: var(--compile); }
         .sw.ignored { background: repeating-linear-gradient(135deg, var(--nocoverage) 0 3px, transparent 3px 6px); }
         .seg.pending, .sw.pending { background: var(--pending); }
         .legend { list-style: none; display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 8px 0 0; padding: 0; font-size: 14px; }

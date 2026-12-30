@@ -133,7 +133,7 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : 
 
         if (thresholds.Breaks(report.Score.Score))
         {
-            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {thresholds.Break}%. Exiting with code {CliApp.ScoreBelowBreak}."));
+            error.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Mutation score {report.Score.Score:0.00}% is below the break threshold of {thresholds.Break}%{ReportFormats.UnconfirmedNote(report.Score)}. Exiting with code {CliApp.ScoreBelowBreak}."));
             return CliApp.ScoreBelowBreak;
         }
 
@@ -196,6 +196,7 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : 
 
             MutationScore? score = Report?.Score;
             WriteNumberOrNull(json, "score", score?.Score);
+            WriteNumberOrNull(json, "scoringRule", score?.ScoringRule);
             WriteNumberOrNull(json, "coveredScore", score?.CoveredScore);
             if (Thresholds is { } thresholds)
             {
@@ -220,17 +221,18 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : 
             {
                 json.WriteStartObject("counts");
                 json.WriteNumber("total", s.Total);
-                json.WriteNumber("killed", s.Killed);
-                json.WriteNumber("survived", s.Survived);
-                json.WriteNumber("noCoverage", s.NoCoverage);
-                json.WriteNumber("pending", s.Pending);
+                foreach ((string name, int count) in ReportFormats.CountFields(s))
+                {
+                    json.WriteNumber(name, count);
+                }
+
                 json.WriteEndObject();
                 json.WriteStartObject("notCounted");
-                json.WriteNumber("timeout", s.Timeout);
-                json.WriteNumber("hitLimit", s.HitLimit);
-                json.WriteNumber("compileError", s.CompileError);
-                json.WriteNumber("runtimeError", s.RuntimeError);
-                json.WriteNumber("ignored", s.Ignored);
+                foreach ((string name, int count) in ReportFormats.NotCountedFields(s))
+                {
+                    json.WriteNumber(name, count);
+                }
+
                 json.WriteEndObject();
             }
             else

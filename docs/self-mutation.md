@@ -7,7 +7,7 @@ the reason. A mutant that is left is counted as survived, also when it is equiva
 ## Results
 
 Mutants is killed + survived + not covered, and the score is killed ÷ mutants. Timeouts, hit limits, compile errors and runtime
-errors are not mutants, so they have columns of their own ([how mutants are counted](benchmarks.md#how-mutants-are-counted)).
+errors are not mutants, so they have columns of their own ([how mutants are counted](benchmarks.md#how-mutants-are-counted), the rule up to preview8).
 
 | Project | Mutants | Killed | Survived | No coverage | Score | Timeouts | Hit limits | Compile errors | Runtime errors | Ran on |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |

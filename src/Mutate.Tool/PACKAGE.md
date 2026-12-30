@@ -98,8 +98,8 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
 - **Endless loops stop at once:** a hit limit ends a test as soon as a mutant runs far more often than in the
   coverage pass, in every language, instead of waiting out the timeout (`--hit-limit-factor`). The timeout stays for deadlocks and
   awaits that never complete. `--loop-detection both|hit-limit|timeout` picks what to use.
-- **Counts kept apart:** timeouts, hit limits and compile errors do not count as mutants or in the score; every report
-  shows them on their own.
+- **No guessed kills:** a mutant that a limit stopped is tested again with higher limits. Stopped again, it counts as killed; when the tests pass, it survived;
+  without a clear answer it is unconfirmed and outside the score.
 - **Incremental runs:** results are cached and reused while nothing they depend on has changed, helpers, packages and settings included; `--since main`
   limits a run to what a branch changed; `--incremental` keeps the verdicts in a portable
   `mutate-incremental.json` that CI and fresh clones reuse (`--force` retests everything).

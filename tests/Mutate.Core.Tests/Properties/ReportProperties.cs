@@ -94,11 +94,11 @@ public sealed class ReportProperties
                 Assert.Equal(written, Record(verdicts.Reverse()).Write(mutants.Reverse()));
                 foreach ((Mutant mutant, TestCoverage[] covering) in verdicts)
                 {
-                    bool kept = mutant.Status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.HitLimit;
+                    bool kept = mutant.Status is MutantStatus.Killed or MutantStatus.Survived or MutantStatus.HitLimit or MutantStatus.Timeout;
                     Assert.Equal(kept, read.TryReuse(mutant, [.. covering.Reverse()], out MutantStatus status, out string? killer, out string? reason));
                     if (kept)
                     {
-                        Assert.Equal((mutant.Status, mutant.KillingTest, mutant.Status == MutantStatus.HitLimit ? mutant.StatusReason : null), (status, killer, reason));
+                        Assert.Equal((mutant.Status, mutant.KillingTest, mutant.Status is MutantStatus.HitLimit or MutantStatus.Timeout ? mutant.StatusReason : null), (status, killer, reason));
                     }
                 }
             },

@@ -41,8 +41,8 @@ Timings:
   analyze           209 ms   cpu       33 ms   alloc      0.2 MB
   typecheck        1202 ms
 ...
-Mutants   37: Killed 62.2% (23) · Survived 16.2% (6) · No coverage 21.6% (8)
-Not counted as mutants: Timeout 0 · Hit limit 2 · Compile error 7
+Mutants   39: Killed 59.0% (23) · Hit limit 5.1% (2) · Survived 15.4% (6) · No coverage 20.5% (8)
+Not counted as mutants: Compile error 7
 ```
 
 Each rejected mutant's reason in the reports is the first new error, such as

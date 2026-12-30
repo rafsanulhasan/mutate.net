@@ -209,12 +209,13 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => Alone.ShouldBeEmpty(),
             // Every test goes without a list, and a test takes along those it needs.
             () => _php.Inputs[1].ShouldBe("""{"mutant":5,"tests":null,"hitLimit":0,"memory":0,"timeout":60,"strict":true,"id":2}"""),
-            () => _php.Inputs[2].ShouldContain("\"hitLimit\":40,\"memory\":33554432,", Case.Sensitive),
+            () => _php.Inputs[2].ShouldContain("\"hitLimit\":40,\"memory\":20971520,", Case.Sensitive),
             () => _php.Inputs[4].ShouldBe("""{"mutant":1,"tests":[0,1],"hitLimit":0,"memory":0,"timeout":0.001,"strict":true,"id":5}"""));
     }
 
     [Theory]
-    [InlineData(10, 32)]
+    [InlineData(4, 16)]
+    [InlineData(10, 20)]
     [InlineData(50, 100)]
     public async Task A_mutant_may_take_twice_the_memory_of_the_tests(int tests, int most)
     {
@@ -227,6 +228,20 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => _php.Inputs[1].ShouldContain($"\"memory\":{(long)most << 20},", Case.Sensitive),
             () => (result.Status, result.KillingTestId).ShouldBe((MutantStatus.HitLimit, null)),
             () => result.Reason.ShouldBe($"The tests took more than {most} MB of memory; without the mutant they take at most half."));
+    }
+
+    [Fact]
+    public async Task The_second_look_gives_a_mutant_half_as_much_memory_again()
+    {
+        _php.Answer(Covers(Coverage(memory: 10 << 20)), CanFork(true), Serves(Says("memory-limit")));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult result = await runner.LookAgainAsync(5, [Adds], TimeSpan.FromSeconds(60), freshHost: false, hitLimit: 400, TestContext.Current.CancellationToken);
+
+        Assert.Multiple(
+            () => _php.Inputs[1].ShouldContain($"\"hitLimit\":400,\"memory\":{30 << 20},", Case.Sensitive),
+            () => result.Status.ShouldBe(MutantStatus.HitLimit),
+            () => result.Reason.ShouldBe("The tests took more than 30 MB of memory; without the mutant they take at most half."));
     }
 
     [Fact]

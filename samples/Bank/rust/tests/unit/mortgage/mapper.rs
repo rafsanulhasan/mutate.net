@@ -10,7 +10,7 @@ use crate::TODAY;
 
 fn contract(term_months: i32, starts_on: NaiveDate, amount: Decimal) -> ProductContract {
     ProductContract {
-        id: uuid!("01234567-89ab-cdef-0123-456789abcdef"),
+        id: uuid!("ab234567-89ab-cdef-0123-456789abcdef"),
         customer_id: Uuid::new_v4(),
         account_id: Uuid::new_v4(),
         product: "MOR8".to_string(),
@@ -33,7 +33,7 @@ fn term_is_written_out() {
 #[test]
 fn view_shows_reference_amount_and_status() {
     let view = to_view(&contract(12, add_months(TODAY, -13), dec!(1234.5)), TODAY);
-    assert_eq!("MOR8-01234567", view.reference);
+    assert_eq!("MOR8-AB234567", view.reference);
     assert_eq!("1,234.50", view.amount);
     assert_eq!("silver", view.tier);
     assert_eq!("ended", view.status);

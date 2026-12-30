@@ -100,8 +100,8 @@ public sealed class ProjectsRunTests : IDisposable
         Assert.Equal((0, ""), (exit, error));
         Assert.Contains("""
             Projects  2
-              Bills         2 mutants      1 killed      1 survived  score  50.0%
-              Shop          2 mutants      2 killed      0 survived  score 100.0%
+              Bills         2 mutants      1 killed      0 stopped      1 survived  score  50.0%
+              Shop          2 mutants      2 killed      0 stopped      0 survived  score 100.0%
             """.ReplaceLineEndings("\n"), output, StringComparison.Ordinal);
         MtpTestRunnerOptions options = Assert.Single(_cli.RunnerOptions);
         Assert.Equal(["Bills.dll", "Shop.dll"], options.MutatedAssemblyPaths.Select(p => Path.GetFileName(p)));
@@ -443,15 +443,15 @@ public sealed class ProjectsRunTests : IDisposable
             () => string.Join('\n', lines[(end - 1)..]).ShouldBe("""
 
                 All projects  3
-                  Shop          2 mutants      2 killed      0 survived  score 100.0%
-                  Bills         2 mutants      0 killed      0 survived  score   0.0%
-                  shop          2 mutants      2 killed      0 survived  score 100.0%
+                  Shop          2 mutants      2 killed      0 stopped      0 survived  score 100.0%
+                  Bills         2 mutants      0 killed      0 stopped      0 survived  score   0.0%
+                  shop          2 mutants      2 killed      0 stopped      0 survived  score 100.0%
                 Tests     2, 4 mutants tested, 0 reused from earlier runs
                   total               0 ms
                 Report            ~/.mutate/mutate-report.json
 
                 Mutants   6: Killed 66.7% (4) · Survived 0% · No coverage 33.3% (2)
-                Not counted as mutants: Timeout 0 · Hit limit 0 · Compile error 0
+                Not counted as mutants: Compile error 0
                 Score     66.7% ⚠ warning: between low 60% and high 80% (covered code: 100.0%)
                 Threshold high 80% · low 60% · break off: passed
 

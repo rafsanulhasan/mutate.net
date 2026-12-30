@@ -18,10 +18,10 @@ an unknown option, and a full disk end the run without it. The default, `text`, 
 ```json
 {"tool":"mutate.net","version":"1.0.0-preview8","exitCode":5,"result":"survivors","complete":true,
  "incompleteReasons":[],"kind":"project","target":"/repo/samples/Calculator/csharp/Calculator/Calculator.csproj",
- "score":59.46,"coveredScore":78.57,
+ "score":61.54,"scoringRule":2,"coveredScore":80,
  "thresholds":{"high":80,"low":60,"break":0,"level":"danger","passed":true},
- "counts":{"total":37,"killed":22,"survived":6,"noCoverage":9,"pending":0},
- "notCounted":{"timeout":0,"hitLimit":2,"compileError":2,"runtimeError":0,"ignored":0},
+ "counts":{"total":39,"killed":22,"timeout":0,"hitLimit":2,"survived":6,"noCoverage":9,"pending":0},
+ "notCounted":{"unconfirmed":0,"compileError":2,"runtimeError":0,"ignored":0},
  "tests":7,"tested":30,"reused":0,"durationMs":12838,
  "reports":["/repo/.mutate/mutate-report.json"],
  "survivors":[{"id":4,"project":"Calculator","file":"Calculator.cs","line":9,"column":13,
@@ -37,16 +37,17 @@ an unknown option, and a full disk end the run without it. The default, `text`, 
 | `kind`, `target` | `project` or `solution`, and its file. A run over a list of projects has the kind `projects` and no `target`. |
 | `targets` | The project files of a run over several projects; for a solution run, only those named next to it. |
 | `score`, `coveredScore` | Percentages rounded to two decimals; null when no mutant was tested (`--no-test`). |
+| `scoringRule` | 2: confirmed timeouts and hit limits count as killed. 1: they are outside the score, as up to preview8. See [loop-detection.md](loop-detection.md#the-second-look-killed-survived-or-unconfirmed). |
 | `thresholds` | High, low and break, the score's level (`good`, `warning`, `danger`) and whether it passed break. |
-| `counts` | Mutants per outcome. `total` is their sum. |
-| `notCounted` | What does not count as a mutant, in the total or in the score: timeouts, hit limits, compile errors, runtime errors and ignored mutants. Up to preview6 these were in `counts`, and `total` included them. |
+| `counts` | Mutants per outcome. `total` is their sum. `timeout` and `hitLimit` are the confirmed ones, which count as killed. |
+| `notCounted` | What does not count as a mutant, in the total or in the score: `unconfirmed` (stopped by a limit, without a clear answer), compile errors, runtime errors and ignored mutants. |
 | `tests`, `tested`, `reused` | Tests found, mutants tested, verdicts reused from the cache or incremental file (when tests ran). |
 | `codeCoverage` | The `lines`, `branches` and `methods` the tests run, in percent; null when there are none. Missing when not measured. See [code-coverage.md](code-coverage.md). |
 | `durationMs` | Wall time of the run. |
 | `reports` | Every file the reporters wrote. |
 | `survivors` | Up to 20 surviving mutants, by project, file and line. `report survivors` lists them all. |
 
-Apart from that move to `notCounted` in preview7, the fields are only added to, never renamed or removed, within a major
+`timeout` and `hitLimit` were in `notCounted` in preview7 and preview8. Apart from that, the fields are only added to, never renamed or removed, within a major
 version.
 
 ## Exit codes

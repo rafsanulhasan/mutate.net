@@ -21,18 +21,18 @@ public sealed class ReportStoreTests : IDisposable
     }
 
     [Fact]
-    public async Task Timeouts_hit_limits_and_compile_errors_are_kept_apart_from_the_total()
+    public async Task Every_count_is_kept_with_the_rule_for_the_score()
     {
         var store = new SqliteReportStore(_path);
         await store.InitializeAsync(Token);
-        var score = new MutationScore(Killed: 6, Survived: 1, Timeout: 2, HitLimit: 3, NoCoverage: 1, CompileError: 4, RuntimeError: 0, Ignored: 5, Pending: 0);
+        var score = new MutationScore(Killed: 6, Survived: 1, Timeout: 2, HitLimit: 3, NoCoverage: 1, CompileError: 4, RuntimeError: 0, Ignored: 5, Pending: 0, Unconfirmed: 7, ScoringRule: MutationScore.StopsCount);
         await store.SaveAsync(new ReportUpload("p", "main", "", DateTimeOffset.UnixEpoch, score, "1.0.0", "{}"), Token);
 
         ScorePoint point = Assert.Single(await store.GetHistoryAsync("p", "main", null, 10, Token));
 
-        Assert.Equal((8, 6, 1, 1), (point.Total, point.Killed, point.Survived, point.NoCoverage));
-        Assert.Equal((2, 3, 4), (point.Timeout, point.HitLimit, point.CompileError));
-        Assert.Equal(75, point.Score);
+        Assert.Equal((13, 6, 1, 1), (point.Total, point.Killed, point.Survived, point.NoCoverage));
+        Assert.Equal((2, 3, 4, 7, MutationScore.StopsCount), (point.Timeout, point.HitLimit, point.CompileError, point.Unconfirmed, point.ScoringRule));
+        Assert.Equal(100.0 * 11 / 13, point.Score);
         Assert.Equal(score, (await store.GetLatestAsync("p", "main", "", Token))!.Score);
     }
 
@@ -43,7 +43,7 @@ public sealed class ReportStoreTests : IDisposable
         await store.InitializeAsync(Token);
         foreach ((string module, int killed) in new[] { ("", 1), ("core", 2), ("", 3), ("core", 4), ("web", 5) })
         {
-            await store.SaveAsync(new ReportUpload("p", "main", module, DateTimeOffset.UnixEpoch.AddDays(killed), new MutationScore(killed, 0, 0, 0, 0, 0, 0, 0, 0), $"1.0.{killed}", "{}"), Token);
+            await store.SaveAsync(new ReportUpload("p", "main", module, DateTimeOffset.UnixEpoch.AddDays(killed), new MutationScore(killed, 0, 0, 0, 0, 0, 0, 0, 0, 0, MutationScore.StopsCount), $"1.0.{killed}", "{}"), Token);
         }
 
         async Task<(string, int, DateTimeOffset, string)[]> History(string? module, int limit) =>
@@ -75,7 +75,7 @@ public sealed class ReportStoreTests : IDisposable
         Assert.Equal("upload", (await Assert.ThrowsAsync<ArgumentNullException>(() => new SqliteReportStore(_path).SaveAsync(null!, Token))).ParamName);
 
     [Fact]
-    public async Task A_database_from_before_hit_limits_opens_and_its_totals_follow_the_new_rule()
+    public async Task A_database_from_an_older_version_opens_and_its_reports_keep_their_rule()
     {
         await using (var connection = new SqliteConnection($"Data Source={_path}"))
         {
@@ -103,5 +103,11 @@ public sealed class ReportStoreTests : IDisposable
         Assert.Equal("0.9.0", report.ToolVersion);
         Assert.Equal((4, 2, 0, 6), (report.Score.Total, report.Score.Timeout, report.Score.HitLimit, report.Score.CompileError));
         Assert.Equal(75, report.Score.Score);
+
+        // The same counts, uploaded now, score by the rule of now.
+        MutationScore now = report.Score with { ScoringRule = MutationScore.StopsCount };
+        await store.SaveAsync(new ReportUpload("p", "main", "", DateTimeOffset.UnixEpoch.AddDays(1), now, "1.0.0", "{}"), Token);
+        IReadOnlyList<ScorePoint> history = await store.GetHistoryAsync("p", "main", null, 10, Token);
+        Assert.Equal([(MutationScore.StopsLeftOut, 75.0), (MutationScore.StopsCount, 500.0 / 6)], history.Select(h => (h.ScoringRule, h.Score!.Value)));
     }
 }
