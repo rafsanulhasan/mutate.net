@@ -113,13 +113,14 @@ public sealed class Mutant
 
     /// <summary>
     /// What stopped a mutant that did not end: <c>time limit</c>, <c>hit limit</c> (its own code ran too often), <c>loop watch</c> (other code
-    /// did) or <c>recursion</c>. Null for every other outcome.
+    /// did), <c>loop guard</c> (a loop or a method that calls itself did) or <c>recursion</c>. Null for every other outcome.
     /// </summary>
     public string? StoppedBy => Status switch
     {
         MutantStatus.Timeout => "time limit",
         MutantStatus.HitLimit when StatusReason?.Contains(MutantRunResult.EndlessRecursionReason, StringComparison.Ordinal) == true => "recursion",
         MutantStatus.HitLimit when StatusReason?.Contains(MutantRunResult.EndlessLoopReason, StringComparison.Ordinal) == true => "loop watch",
+        MutantStatus.HitLimit when StatusReason?.Contains(MutantRunResult.LoopGuardReason, StringComparison.Ordinal) == true => "loop guard",
         MutantStatus.HitLimit => "hit limit",
         _ => null,
     };

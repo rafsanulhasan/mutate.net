@@ -1783,7 +1783,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     {
         TestCoverage Test(string id, int[] mutants, int[]? counts) => new(id, id, true, TimeSpan.Zero, mutants, HitCounts: counts);
 
-        MtpTestRunner.LoopLimits([Test("a", [1, 2], [100, int.MaxValue]), Test("b", [1, 3], null), Test("c", [1], [1])], 3).ShouldBe([10_000, 10_100, int.MaxValue, 10_000]);
+        MtpTestRunner.LoopLimits([Test("a", [1, 2], [100, int.MaxValue]), Test("b", [1, 3], null), Test("c", [1], [1])], 3, 50, 200).ShouldBe([10_000, 10_100, int.MaxValue, 10_000, 10_000, 20_000]);
     }
 
     [Fact]

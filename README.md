@@ -494,6 +494,7 @@ which file wins and which files are read. Most settings at once:
   "timeoutMs": 5000,
   "hitLimitFactor": 100,
   "loopDetection": "both",
+  "guards": true,
   "testStages": 3,
   "timings": false,
   "maxMutants": 500,
