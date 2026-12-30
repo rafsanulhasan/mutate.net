@@ -1,9 +1,9 @@
 // The process worker-runner.mjs keeps warm: it runs in the instrumented copy of the project, loads the project's
 // tests with its own Mocha, Jasmine, Cucumber or Karma, and answers over IPC:
 //
-//   { cmd: 'load', runner, config, mutant, hitLimit }  -> { loaded } | { nodeArgs } | { loadError, hitLimit }
+//   { cmd: 'load', runner, config, mutant, hitLimit, watch }  -> { loaded } | { nodeArgs } | { loadError, hitLimit }
 //   { cmd: 'coverage' }                                -> { tests, staticHits, staticHitCounts, errors }
-//   { cmd: 'run', mutant, tests, hitLimit }            -> { killedBy, ran, hitLimit }
+//   { cmd: 'run', mutant, tests, hitLimit, watch }     -> { killedBy, ran, hitLimit }
 //
 // An adapter's load({ config, runtime }) returns { nodeArgs } to be started again with those Node.js options, or
 // { run({ ids, bail, recorder, ... }), stop() }: run runs the tests with these ids (all when null).
@@ -34,8 +34,8 @@ function killer(failure, ids) {
   return ids.find(inGroup) ?? ids[0] ?? failure.message;
 }
 
-async function load({ runner, config, mutant, hitLimit }) {
-  runtime.activate(mutant, hitLimit);
+async function load({ runner, config, mutant, hitLimit, watch }) {
+  runtime.activate(mutant, hitLimit, watch);
   runtime.capture = mutant === 0;
   try {
     const loaded = await adapters[runner].load({ config, runtime });
@@ -43,7 +43,7 @@ async function load({ runner, config, mutant, hitLimit }) {
     adapter = loaded;
   } catch (error) {
     if (mutant === 0) throw error;
-    return { loadError: String(error?.message ?? error), hitLimit: runtime.limitReached };
+    return { loadError: String(error?.message ?? error), hitLimit: runtime.limitReached, loopStopped: runtime.loopStopped };
   }
 
   staticHits = runtime.hits;
@@ -71,13 +71,14 @@ async function coverage() {
   };
 }
 
-async function run({ mutant, tests, hitLimit }) {
+async function run({ mutant, tests, hitLimit, watch }) {
   // A worker started for this mutant already counted hits while it loaded; the limit covers the tests alone.
-  runtime.activate(mutant, hitLimit);
+  runtime.activate(mutant, hitLimit, watch);
   runtime.capture = false;
   const recorder = new Recorder(runtime);
   const page = await adapter.run({ ids: new Set(tests), bail: true, capture: false, mutant, hitLimit, recorder });
   const limitReached = runtime.limitReached || page?.limitReached === true;
+  const { loopStopped } = runtime;
   runtime.activate(0);
   remember(recorder);
   const failure = recorder.failures[0];
@@ -85,6 +86,7 @@ async function run({ mutant, tests, hitLimit }) {
     killedBy: failure ? killer(failure, tests) : null,
     ran: tests.filter((id) => recorder.tests.has(id)).length || (failure ? 1 : 0),
     hitLimit: limitReached,
+    ...(loopStopped && { loopStopped }),
   };
 }
 

@@ -427,7 +427,10 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         var baseline = TimeSpan.FromTicks(testIds.Sum(id => _baselines.GetValueOrDefault(id).Ticks));
-        return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), secondLook ? [.. _loopLimits.Select(SchedulerOptions.RaisedHitLimit)] : _loopLimits);
+        return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), secondLook ? [.. _loopLimits.Select(SchedulerOptions.RaisedHitLimit)] : _loopLimits)
+        {
+            Patience = secondLook ? SchedulerOptions.LoopPatience(baseline) : TimeSpan.Zero,
+        };
     }
 
     /// <summary>The tests with a fingerprint of all that they can reach, now that it is known which mutants they did reach.</summary>

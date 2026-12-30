@@ -61,8 +61,8 @@ export async function startJestRunner({ root, mutate = [], excludeMutators = [],
     reporters: [],
   };
 
-  async function run({ active, capture, stopOnFailure, files: testFiles, names, hitLimit = 0 }) {
-    runtime.activate(active, hitLimit);
+  async function run({ active, capture, stopOnFailure, files: testFiles, names, hitLimit = 0, watch }) {
+    runtime.activate(active, hitLimit, watch);
     runtime.capture = capture;
     runtime.hits = new Map();
     state.staticHits = new Map();
@@ -82,7 +82,7 @@ export async function startJestRunner({ root, mutate = [], excludeMutators = [],
       const errors = results.testResults
         .filter((file) => file.testExecError)
         .map((file) => ({ file: file.testFilePath, message: file.testExecError.message }));
-      return { tests, errors, limitReached: runtime.limitReached };
+      return { tests, errors, limitReached: runtime.limitReached, loopStopped: runtime.loopStopped };
     } finally {
       runtime.activate(0);
       runtime.capture = false;
@@ -106,7 +106,7 @@ export async function startJestRunner({ root, mutate = [], excludeMutators = [],
   }
 
   // Tests are ids from the coverage pass, or { id, file } when this process did not run the coverage pass itself.
-  async function runMutant(mutant, requested, hitLimit = 0) {
+  async function runMutant(mutant, requested, hitLimit = 0, watch = {}) {
     const wanted = new Map();
     for (const test of requested) {
       const id = typeof test === 'string' ? test : test.id;
@@ -115,13 +115,13 @@ export async function startJestRunner({ root, mutate = [], excludeMutators = [],
     }
 
     const names = [...new Set([...wanted.keys()].map(nameOf))];
-    const { tests, errors, limitReached } = await run({ active: mutant, capture: false, stopOnFailure: true, files: [...new Set(wanted.values())], names, hitLimit });
+    const { tests, errors, limitReached, loopStopped } = await run({ active: mutant, capture: false, stopOnFailure: true, files: [...new Set(wanted.values())], names, hitLimit, watch });
     const failed = tests.filter((t) => t.state === 'failed');
     let killedBy = (failed.find((t) => wanted.has(t.id)) ?? failed[0])?.id ?? null;
     // A mutant in code that runs on import can stop a test file from loading: that is a kill too.
     if (killedBy === null && errors.length > 0) killedBy = `${errors[0].file}: ${errors[0].message}`;
     // Past its hit limit the mutant threw to break out of a loop: the runner reports it as a timeout, not a kill.
-    return { killedBy, ran: tests.filter((t) => wanted.has(t.id)).length, hitLimit: limitReached };
+    return { killedBy, ran: tests.filter((t) => wanted.has(t.id)).length, hitLimit: limitReached, ...(loopStopped && { loopStopped }) };
   }
 
   return {
@@ -132,7 +132,7 @@ export async function startJestRunner({ root, mutate = [], excludeMutators = [],
         case 'coverage':
           return coverage();
         case 'run':
-          return runMutant(request.mutant, request.tests, request.hitLimit ?? 0);
+          return runMutant(request.mutant, request.tests, request.hitLimit ?? 0, request.watch);
         case 'exit':
           return { closed: true };
         default:

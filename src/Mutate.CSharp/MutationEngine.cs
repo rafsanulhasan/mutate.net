@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
@@ -375,18 +376,23 @@ public static class MutationEngine
                 continue;
             }
 
-            foreach (Diagnostic diagnostic in emit.Diagnostics)
-            {
-                if (diagnostic.Severity != DiagnosticSeverity.Error)
-                {
-                    continue;
-                }
-
-                int[] culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
-                    ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken), ids => Failing(result, treeIndex, ids, cancellationToken))
-                    : Interceptors.CallOf(diagnostic, result.Compilation, cancellationToken) is { } intercepted
+            // Finding the mutants to blame compiles a member again and again, so the errors are looked at side by side. Several errors
+            // in one member have the same mutants to look through: those are looked through once.
+            Diagnostic[] errors = [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)];
+            var isolated = new ConcurrentDictionary<(int Tree, string Ids), Lazy<int[]>>();
+            int[] Isolate(int tree, int[] ids) => isolated.GetOrAdd(
+                (tree, string.Join(',', ids)),
+                _ => new Lazy<int[]>(() => Failing(ids, some => MemberFails(result, tree, some, cancellationToken)))).Value;
+            var blamed = new int[errors.Length][];
+            Parallel.For(0, errors.Length, new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
+                blamed[i] = errors[i].Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
+                    ? Attribute(errors[i], errorTree.GetRoot(cancellationToken), ids => Isolate(treeIndex, ids))
+                    : Interceptors.CallOf(errors[i], result.Compilation, cancellationToken) is { } intercepted
                         ? MutantsAround(intercepted.Call)
-                        : [];
+                        : []);
+
+            foreach ((Diagnostic diagnostic, int[] culprits) in errors.Zip(blamed))
+            {
                 if (culprits.Length == 0)
                 {
                     unresolved.Add(diagnostic);
@@ -400,7 +406,7 @@ public static class MutationEngine
 
             if (unresolved.Count > 0 || toDrop.Count == 0 || result.RollbackRounds >= state.MaxRounds)
             {
-                result.UnresolvedErrors = unresolved.Count > 0 ? unresolved : [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)];
+                result.UnresolvedErrors = unresolved.Count > 0 ? unresolved : errors;
                 return new CSharpEmitOutcome(false, result.UnresolvedErrors);
             }
 
@@ -650,28 +656,47 @@ public static class MutationEngine
     /// one that makes the member fail is taken out again: two mutants that are never active at once can still break the
     /// compiler's flow analysis together ("if (true)" and an emptied "{ return; }" leave a variable unassigned).
     /// </summary>
-    private static int[] Failing(CSharpMutationResult result, int treeIndex, int[] ids, CancellationToken cancellationToken)
+    /// <remarks>
+    /// <paramref name="fails"/> compiles the member with some of the mutants, which takes up to a second in a large file. More
+    /// mutants never repair an error, so the next one to take out is found by halving, not by trying each.
+    /// </remarks>
+    internal static int[] Failing(int[] ids, Func<IReadOnlyCollection<int>, bool> fails)
     {
         var failing = new List<int>();
         var kept = new List<int>();
-        foreach (int id in ids.Order())
+        int[] left = [.. ids.Distinct().Order()];
+        while (left.Length > 0 && fails([.. kept, .. left]))
         {
-            kept.Add(id);
-            if (MemberFails(result, treeIndex, kept, cancellationToken))
+            // The first that fails is after the mutants known to pass, and not after the end of those known to fail.
+            int pass = 0;
+            int fail = left.Length;
+            while (fail - pass > 1)
             {
-                kept.RemoveAt(kept.Count - 1);
-                failing.Add(id);
+                int middle = (pass + fail) / 2;
+                if (fails([.. kept, .. left[..middle]]))
+                {
+                    fail = middle;
+                }
+                else
+                {
+                    pass = middle;
+                }
             }
+
+            kept.AddRange(left[..pass]);
+            failing.Add(left[pass]);
+            left = left[fail..];
         }
 
         return [.. failing];
     }
 
     /// <summary>Whether the member that holds <paramref name="ids"/> has compile errors when only they are placed.</summary>
-    private static bool MemberFails(CSharpMutationResult result, int treeIndex, List<int> ids, CancellationToken cancellationToken)
+    private static bool MemberFails(CSharpMutationResult result, int treeIndex, IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
     {
         RollbackState state = result.State;
-        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], state.CoveredByReads, cancellationToken);
+        HashSet<int> wanted = [.. ids];
+        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => wanted.Contains(p.Id))], [], state.CoveredByReads, cancellationToken);
         SemanticModel model = result.Compilation.ReplaceSyntaxTree(state.PlacedTrees[treeIndex], single).GetSemanticModel(single);
         SyntaxNode[] sites = [.. single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)];
         MemberDeclarationSyntax member = MemberOf(sites[0])!;

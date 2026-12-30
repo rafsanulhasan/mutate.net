@@ -628,4 +628,35 @@ public sealed class MutationEngineTests
 
         MutationEngine.Attribute(error, root, ids => [.. ids.Intersect(failing)]).ShouldBe(blamed);
     }
+
+    [Theory]
+    [InlineData(100, new int[0], 1)]
+    [InlineData(100, new[] { 1 }, 9)]
+    [InlineData(100, new[] { 100 }, 9)]
+    [InlineData(100, new[] { 17, 18, 60 }, 28)]
+    [InlineData(1, new[] { 1 }, 1)]
+    [InlineData(3, new[] { 1, 2, 3 }, 6)]
+    [InlineData(0, new int[0], 0)]
+    public void The_mutants_that_do_not_compile_are_found_in_few_tries(int mutants, int[] broken, int most)
+    {
+        int tries = 0;
+
+        int[] found = MutationEngine.Failing([.. Enumerable.Range(1, mutants).Reverse()], ids =>
+        {
+            tries++;
+            return ids.Intersect(broken).Any();
+        });
+
+        Assert.Multiple(() => found.ShouldBe(broken), () => tries.ShouldBeLessThanOrEqualTo(most));
+    }
+
+    [Fact]
+    public void Of_two_mutants_that_only_fail_together_the_later_one_is_taken_out()
+    {
+        // 4 fails with 2, 9 fails with 4 (which is gone by then) and 7 fails on its own.
+        int[] found = MutationEngine.Failing([1, 2, 3, 4, 5, 6, 7, 8, 9], ids =>
+            (ids.Contains(2) && ids.Contains(4)) || (ids.Contains(4) && ids.Contains(9)) || ids.Contains(7));
+
+        found.ShouldBe([4, 7]);
+    }
 }

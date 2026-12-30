@@ -9,7 +9,7 @@ if (typeof globalThis.__mutate$?.activate !== 'function') globalThis.__mutate$ =
 const state = globalThis.__mutate$;
 
 // Before the test file is imported, so module-level code already sees the mutant.
-state.activate(inject('mutateActive') ?? 0, inject('mutateHitLimit') ?? 0);
+state.activate(inject('mutateActive') ?? 0, inject('mutateHitLimit') ?? 0, inject('mutateWatch') ?? {});
 state.capture = inject('mutateCapture') ?? false;
 state.hits = new Map();
 
@@ -25,7 +25,7 @@ beforeAll(({}, suite) => {
     }
   }
 
-  if (state.limitReached && file?.meta) file.meta.mutateHitLimit = true;
+  if (state.limitReached && file?.meta) file.meta.mutateHitLimit = state.loopStopped ? 'loop' : 'hits';
 });
 
 afterEach(({ task }) => {
@@ -35,5 +35,5 @@ afterEach(({ task }) => {
     task.meta.mutateHitCounts = counts;
   }
 
-  if (state.limitReached) task.meta.mutateHitLimit = true;
+  if (state.limitReached) task.meta.mutateHitLimit = state.loopStopped ? 'loop' : 'hits';
 });

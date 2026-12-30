@@ -124,6 +124,12 @@ public sealed class ControlPage : IDisposable
         }
     }
 
+    /// <summary>The hit limit of the active mutant; 0 for none.</summary>
+    internal int HitLimit => _view.ReadInt32(HitLimitOffset);
+
+    /// <summary>Lowers the hit limit to what the active mutant is past already, so that its next hit stops it.</summary>
+    internal void EndLoop() => Write(HitLimitOffset, 1);
+
     /// <summary>True when the active mutant went past its hit limit since <see cref="Activate"/>.</summary>
     public bool HitLimitReached => StopReason != HitLimitCause.None;
 

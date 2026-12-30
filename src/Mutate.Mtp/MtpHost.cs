@@ -243,6 +243,9 @@ public sealed class MtpHost : TestHost
         options.EnvironmentVariables["MUTATE_ACTIVE_MUTANT"] = null;
         options.EnvironmentVariables["MUTATE_CAPTURE_COVERAGE"] = null;
         options.EnvironmentVariables["DOTNET_TieredPGO"] = "0";
+        HostGarbage.Limit(
+            name => options.EnvironmentVariables.TryGetValue(name, out string? value) ? value : Environment.GetEnvironmentVariable(name),
+            (name, value) => options.EnvironmentVariables[name] = value);
         foreach (string report in s_disabledReports)
         {
             options.EnvironmentVariables[report] = "true";

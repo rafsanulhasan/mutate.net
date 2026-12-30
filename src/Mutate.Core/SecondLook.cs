@@ -90,7 +90,9 @@ internal sealed class SecondLook(ITestRunner runner, IReadOnlyDictionary<string,
                     continue;
                 }
 
-                if (BaselineFactor * baseline > limit)
+                // A loop has had its chance when it ran for a good while longer than its tests take now. Tests that wait get more room.
+                bool tooShort = first.Status == MutantStatus.HitLimit ? limit - baseline < LoopTime / 2 : BaselineFactor * baseline > limit;
+                if (tooShort)
                 {
                     again = await RunAsync(testIds, (BaselineFactor * baseline) + Margin(first.Status));
                 }

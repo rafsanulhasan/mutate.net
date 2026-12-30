@@ -104,6 +104,7 @@ public abstract class TestHost : IAsyncDisposable
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task limit = Task.Delay(timeout, timer.Token);
             Task finished;
+            Task lostPatience = loopWatch is { Patience: { Ticks: > 0 } patience } ? EndLoopAsync(patience, Task.WhenAny(run, failed, limit)) : Task.CompletedTask;
             if (loopWatch is { } loops)
             {
                 Task late = Task.Delay(loops.After, timer.Token);
@@ -121,6 +122,7 @@ public abstract class TestHost : IAsyncDisposable
             }
 
             await timer.CancelAsync();
+            await lostPatience;
             if (finished == limit)
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -172,7 +174,43 @@ public abstract class TestHost : IAsyncDisposable
     /// <summary>When to look for an endless loop that does not hold the active mutant, and how many hits make one.</summary>
     /// <param name="After">How long the run may take before.</param>
     /// <param name="HitLimits">How often each mutant's code may run after that, by mutant id.</param>
-    internal readonly record struct LoopWatch(TimeSpan After, IReadOnlyList<int> HitLimits);
+    internal readonly record struct LoopWatch(TimeSpan After, IReadOnlyList<int> HitLimits)
+    {
+        /// <summary>
+        /// For a second look: how long the active mutant's code may still run once it has run a tenth of its raised hit limit, which is
+        /// more than stopped it the first time. Zero: until the limit.
+        /// </summary>
+        public TimeSpan Patience { get; init; }
+    }
+
+    private static readonly TimeSpan s_betweenLooks = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>
+    /// Has the mutant's code stop itself when it goes on for longer than <paramref name="patience"/>. The host then stays warm; at the time
+    /// limit it would have to go.
+    /// </summary>
+    private async Task EndLoopAsync(TimeSpan patience, Task ended)
+    {
+        int enough = Page.HitLimit / 10;
+        while (enough > 0 && !await EndsWithinAsync(s_betweenLooks))
+        {
+            if (Page.ActiveHits > enough)
+            {
+                if (!await EndsWithinAsync(patience))
+                {
+                    Page.EndLoop();
+                }
+
+                return;
+            }
+        }
+
+        async Task<bool> EndsWithinAsync(TimeSpan time)
+        {
+            await ended.WaitAsync(time).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            return ended.IsCompleted;
+        }
+    }
 
     /// <summary>
     /// How much longer a run at its time limit may go on; zero or less when it is over. A run whose tests still finish is slow
