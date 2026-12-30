@@ -62,5 +62,16 @@ Check your `--break-at` once after the update. Older reports keep their score, a
 | Assembly | Experimental | the programs that CTest runs |
 | Compiled code: `--wasm`, `--native`, `--llvm`, `--bytecode` | Experimental | see [wasm.md](wasm.md), [native.md](native.md), [llvm.md](llvm.md) and [java.md](java.md) |
 
-All of them are tested on Linux. On Windows, C#, F# and the command line are tested; the others only where the table in
-[the milestones](milestones/README.md) says so. Nothing has been run on a Mac.
+All of them are tested on Linux. Nothing has been run on a Mac.
+
+On Windows 11 (x64):
+
+| Language | What ran there |
+| --- | --- |
+| C#, F# | the samples, every test framework, the tests of mutate.net itself, and [real projects](real-projects.md) |
+| JavaScript, TypeScript | the samples, with every runner |
+| Rust, Go, Python | the samples |
+| C, C++ | the Calculator samples, with Visual C++ |
+| `--wasm`, `--native` | the samples in [wasm.md](wasm.md) and [native.md](native.md) |
+| Java, `--bytecode`, PHP, assembly | nothing yet |
+| `--llvm` | not supported on Windows: the run stops and says so |

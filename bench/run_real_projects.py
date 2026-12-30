@@ -156,7 +156,9 @@ def main():
             first = None
             for run in range(1, args.runs + 1):
                 report = f"{WORK}/reports/{project['name']}-{tool}-{run}"
-                os.makedirs(report, exist_ok=True)
+                # An old report would pass for the one of a run that crashed.
+                shutil.rmtree(report, ignore_errors=True)
+                os.makedirs(report)
                 directory, line = command(tool, project, folder, report, args.concurrency)
                 result = measure(directory, line, f"{report}/output.txt")
                 output = open(f"{report}/output.txt", encoding="utf-8", errors="replace").read()

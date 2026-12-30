@@ -81,6 +81,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   fresh one, since an earlier test can have filled the settings that it changes. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C# and F#: after a mutant that filled the memory, the run went on with one or two test hosts until its end, and one that did so again and again ended the run. Now the number of hosts
   recovers, and such a mutant is a runtime error (Scriban).
+- C# and F#: a mutant counted as killed when an earlier mutant had left a dirty object in a pool and the next test met it (about 10 of YamlDotNet's 10,912 mutants). In a project that
+  keeps such state, a kill in a warm process now counts only when the same test fails again. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
+- C# and F#: a mutant whose test process fails without a result gets one more process before it counts as a runtime error. About one in 10,000 failed for no reason of the
+  mutant's (YamlDotNet, Scriban).
 - C# and F#: when a warm test process crashed, the mutant in it was a runtime error even if a thread of an earlier mutant was the reason (about 5 to 10 of YamlDotNet's 10,912 mutants
   per run, other ones each time). Such a mutant now gets a test process of its own first.
 - C#: a mutant in the condition of a `Debug.Assert` or `Trace.Assert` could survive wrongly once a test had cleared `Trace.Listeners`, since no assertion fails after that in the

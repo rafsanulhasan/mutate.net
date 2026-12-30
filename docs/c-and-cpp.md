@@ -75,7 +75,8 @@ others are single runs.
   although a `static_assert` would notice the change.
 - CTest fixtures (`FIXTURES_SETUP`), `DEPENDS`, `RUN_SERIAL`, `RESOURCE_LOCK`, `TIMEOUT` and `SKIP_REGULAR_EXPRESSION` are ignored: every test has to
   work on its own, and next to others.
-- The errors of MSVC are read, but that was never tried. Not tried on Windows or macOS.
+- On Windows it ran on both Calculator samples with Visual C++ and Ninja, from a developer prompt: the same 457 and 385 mutants as on Linux, and the compile errors of
+  Visual C++ are read. Code coverage is not measured with Visual C++. Not tried on macOS.
 - The [code coverage](code-coverage.md) in the report needs GCC or Clang, and a second build of the project the first time.
 - Assembly files in the project are mutated too: see [assembly.md](assembly.md).
 - To test compiled C or C++ for the web, see [wasm.md](wasm.md).

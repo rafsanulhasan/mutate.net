@@ -816,6 +816,28 @@ public sealed class MtpTestRunner : ITestRunner
     }
 
     /// <summary>
+    /// Whether a test that failed in a host fails there again with the same mutant; null when the host did not survive that. An earlier mutant
+    /// can leave something behind that only the next test meets, such as a dirty object in a pool: that test fails once, and by the time
+    /// the host is checked the trace is gone. Only projects with code that runs less often the second time have such a place to leave it in;
+    /// in all others this would only cost time.
+    /// </summary>
+    private static async Task<bool?> FailsAgainAsync(TestHost host, int mutantId, string testId, TimeSpan timeout, int hitLimit, CancellationToken cancellationToken)
+    {
+        host.Page.Activate(mutantId, hitLimit);
+        try
+        {
+            HostRunResult run = await host.RunAsync([testId], stopAtFirstFailure: true, timeout, cancellationToken);
+            host.Page.ActiveMutant = 0;
+            return run.Tests.Any(t => t.Outcome == TestOutcome.Failed);
+        }
+        catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
+        {
+            // Its page can be gone with it, so there is nothing to switch off.
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Whether tests that failed with a mutant active pass in the same host once the mutant is off. When they do not,
     /// the host is broken (an earlier mutant left bad state in the process), and the failures prove nothing.
     /// </summary>
@@ -928,18 +950,29 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>
     /// <see cref="TryRunMutantOnceAsync"/>, again when the system ended the host because memory ran out: that says nothing about the
-    /// mutant. Fewer hosts run by then, for a while.
+    /// mutant. Fewer hosts run by then, for a while. A host that failed for another reason gets one more try, in a fresh process: now and
+    /// then one fails for no reason of the mutant's, but not twice.
     /// </summary>
     private async Task<StagedRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
+        bool failedBefore = false;
         for (int lost = 0; lost < MaxLost; lost++)
         {
-            StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost, hitLimit, secondLook, cancellationToken);
-            if (result is { Result.Status: not MutantStatus.RuntimeError } || !_memory.LostOne())
+            StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost || failedBefore, hitLimit, secondLook, cancellationToken);
+            bool failed = result is { Result.Status: MutantStatus.RuntimeError };
+            if (failed && _memory.LostOne())
+            {
+                continue;
+            }
+
+            if (!failed || failedBefore)
             {
                 Volatile.Write(ref _lostInARow, 0);
                 return result;
             }
+
+            failedBefore = true;
+            lost--;
         }
 
         // One mutant can fill any memory. When the next ones cannot run either, it is the machine.
@@ -1019,6 +1052,12 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 if (!freshHost && keep)
                 {
+                    if (_keepsState && usedBefore && await FailsAgainAsync(host, mutantId, failure.Id, timeout, hitLimit, cancellationToken) is var again and not true)
+                    {
+                        keep = again == false && host.IsReusable;
+                        return null;
+                    }
+
                     if (_doubtful.ContainsKey(mutantId))
                     {
                         if (!await PassWithoutMutantAsync(host, [failure.Id], cancellationToken))
