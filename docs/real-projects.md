@@ -7,11 +7,11 @@ project, finds its tests, reaches the end, and gives every mutant the same verdi
 
 Linux, 4 virtual processors, 4 test hosts, .NET 10 target, the code of Preview 9:
 
-<!-- linux -->
+The table comes with the last runs.
 
 Windows 11, 8 of 16 logical processors, 8 test hosts, below-normal priority, on a PC that was in use, so take its times as approximate:
 
-<!-- windows -->
+The table comes with the last runs.
 
 - **Mutants** counts everything that was found, also what cannot be compiled or was left out by the project's own comments.
 - **Same verdicts twice** treats killed, hit limit and confirmed timeout as one verdict, because [all three count as killed](loop-detection.md).
