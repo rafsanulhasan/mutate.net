@@ -100,7 +100,11 @@ Two applications, the same in every language: a small [Calculator](../samples/Ca
 [Bank](../samples/Bank), described in [samples/README.md](../samples/README.md). Measured on 2026-12-27 with a Release build of
 the preview8 code, every language and every tool on one cloud container (4 vCPUs, 15 GB, Ubuntu 24.04, .NET SDK 11.0.101, Node.js 22.24, rustc 1.100.1, Go 1.27.5,
 Python 3.13 with pytest 9.1, OpenJDK 21 with Maven 3.9, GCC 13.3, PHP 8.3 with PHPUnit 11.5), one run at a time and without cached results. The Runs column says how
-many runs a time is the median of; where it is 3, a warm-up run came first.
+many runs a time is the median of; where it is 3 or more, a warm-up run came first.
+
+**The PHP rows, of both tools, are newer.** They were measured on 2026-12-30 on a container of the same kind, with the code of preview9 so far. PHP has more kinds of mutants
+since then, and its runs work in another way ([php.md](php.md#speed)). The figures follow the same rule as the other rows; with [the score rule of
+preview9](loop-detection.md#the-second-look-killed-survived-or-unconfirmed) mutate.net has 613 mutants and 94.6% on the Calculator, and 4,760 and 78.2% on the Bank.
 
 **Do not compare these times with older copies of this page,** which come from other containers: this one took 0.7 to 1.3 times as long as those of 2026-12-24 for the
 same tools. The older runs are in the files named below.
@@ -138,8 +142,8 @@ report an endless loop as a timeout.
 | C | Mull 0.40.0 | 1 | 210 | 192 | 18 | n/a | 91.4% | 4 | n/a | n/a | n/a | 1.4 s | 2 s | 0.60 GB |  |
 | C++ | **mutate.net** | 3 | 372 | 346 | 26 | 0 | 93.0% | 2 | 11 | 2 | 0 | **30.4 s** | 98 s | 1.81 GB | **0.5×** |
 | C++ | Mull 0.40.0 | 1 | 157 | 138 | 19 | n/a | 87.9% | 8 | n/a | n/a | n/a | 16.7 s | 52 s | 1.45 GB |  |
-| PHP | **mutate.net** | 3 | 388 | 372 | 16 | 0 | 95.9% | 1 | 11 | 0 | 0 | **9.5 s** | 19 s | 0.32 GB | **1.8×** |
-| PHP | Infection 0.35.16 | 1 | 504 | 479 | 25 | n/a | 95.0% | 5 | n/a | 0 | n/a | 17.4 s | 64 s | 0.23 GB |  |
+| PHP | **mutate.net** | 5 | 596 | 563 | 33 | 0 | 94.5% | 0 | 17 | 0 | 0 | **14.2 s** | 31 s | 0.19 GB | **1.8×** |
+| PHP | Infection 0.35.16 | 5 | 503 | 478 | 25 | n/a | 95.0% | 6 | n/a | 0 | n/a | 25.1 s | 91 s | 0.23 GB |  |
 
 ### Bank, with unit and integration tests
 
@@ -168,8 +172,8 @@ Bank are three runs.
 | C | Mull 0.40.0 | 1 | 1,731 | 1,385 | 346 | n/a | 80.0% | 8 | n/a | n/a | n/a | 13 min 39 s | 143 s | 0.66 GB |  |
 | C++ | **mutate.net** | 1 | 2,491 | 1,988 | 380 | 123 | 79.8% | 0 | 20 | 28 | 0 | **4 min 53 s** | 781 s | 2.86 GB | **1.8×** |
 | C++ | Mull 0.40.0 | 1 | 673 | 551 | 122 | n/a | 81.9% | 16 | n/a | n/a | n/a | 8 min 38 s | 583 s | 1.48 GB |  |
-| PHP | **mutate.net** | 1 | 3,292 | 2,575 | 598 | 119 | 78.2% | 0 | 19 | 0 | 0 | **2 min 3 s** | 373 s | 0.67 GB | **2.2×** |
-| PHP | Infection 0.35.16 | 1 | 3,833 | 3,102 | 731 | n/a | 80.9% | 3 | n/a | 0 | n/a | 4 min 36 s | 450 s | 0.37 GB |  |
+| PHP | **mutate.net** | 5 | 4,749 | 3,710 | 851 | 188 | 78.1% | 0 | 11 | 0 | 0 | **107.5 s** | 157 s | 0.40 GB | **2.6×** |
+| PHP | Infection 0.35.16 | 3 | 3,834 | 3,107 | 727 | n/a | 81.0% | 2 | n/a | 0 | n/a | 4 min 36 s | 512 s | 0.47 GB |  |
 | React module, Vitest | **mutate.net** | 1 | 448 | 386 | 57 | 5 | 86.2% | 0 | 0 | 0 | 0 | **3 min 27 s** | 592 s | 1.43 GB | **0.8×** |
 | React module, Vitest | StrykerJS 10.2.0 | 1 | 368 | 326 | 38 | 4 | 88.6% | 0 | n/a | n/a | 2 | 2 min 42 s | 447 s | 1.26 GB |  |
 | Angular module, Karma | **mutate.net** | 1 | 268 | 263 | 3 | 2 | 98.1% | 0 | 2 | 0 | 0 | **37.0 s** | 126 s | 6.18 GB |  |
@@ -200,10 +204,13 @@ Bank are three runs.
 - **Mull leaves out mutants on lines that no test reaches,** and its report does not say how many. So its score is about tested code only, and
   cannot be compared with the scores here. Without uncovered mutants mutate.net has 82.7% on the Bank in C and 84.0% in C++, next to Mull's 80.0% and 81.9%,
   with other mutants.
-- PIT and Mull make fewer mutants, each with its default mutators; Infection makes more than mutate.net on both samples. The PHP errors that Infection
-  reports are counted as kills here.
+- PIT, Mull and Infection make fewer mutants, each with its default mutators. mutate.net has every kind of mutant that Infection makes by default
+  ([php.md](php.md#mutators)). The PHP errors that Infection reports are counted as kills here.
+- **Peak memory counts shared memory more than once.** It adds up what each process has in memory. In PHP mutate.net's processes are copies of one process and share most of
+  theirs. With shared memory counted once (`peakPssMb` in the results file) the PHP runs peak at 119 MB on the Calculator and 201 MB on the Bank, and Infection's at
+  131 MB and 281 MB.
 - **Infection makes no mutants in code that no test covers,** unless it gets `--with-uncovered`, which it did not here. So its "No coverage" is n/a,
-  and its score is one of covered code only. On the Bank mutate.net's score without its 119 uncovered mutants is 81.2%, next to Infection's 80.9%.
+  and its score is one of covered code only. On the Bank mutate.net's score without its 188 uncovered mutants is 81.3%, next to Infection's 81.0%.
 - The C# Calculator was tested by Stryker.NET at its default mutation level, which makes fewer mutants.
 
 **Processes are added when tests wait.** Outside .NET, mutate.net starts with half as many processes as there are cores, 2 here. It then
@@ -304,7 +311,7 @@ runs. The rows with FsCheck start from unit and integration tests and add the pr
 | Calculator, Java | 257 | 11 | 30 | 86.2% | 294 | 9 | 0 | **97.0%** | 3 of 11 | 29 of 30 |
 | Calculator, C | 353 | 26 | 64 | 79.7% | 408 | 31 | 5 | **91.9%** | 1 of 26 | 52 of 64 |
 | Calculator, C++ | 310 | 26 | 35 | 83.6% | 346 | 26 | 0 | **93.0%** | 1 of 26 | 34 of 35 |
-| Calculator, PHP | 334 | 16 | 37 | 86.3% | 372 | 16 | 0 | **95.9%** | 2 of 16 | 35 of 37 |
+| Calculator, PHP | 506 | 37 | 53 | 84.9% | 563 | 33 | 0 | **94.5%** | 6 of 37 | 51 of 53 |
 | Calculator, F#, integration then FsCheck | 468 | 18 | 0 | 96.3% | 471 | 14 | 0 | **97.1%** | 4 of 18 | 0 of 0 |
 | Bank, C# `Bank.Application` | 1,147 | 341 | 1,965 | 33.2% | 2,793 | 607 | 57 | **80.8%** | 153 of 341 | 1,486 of 1,965 |
 | Bank, C# `Bank.Domain` | 478 | 127 | 78 | 70.0% | 512 | 141 | 30 | **75.0%** | 10 of 127 | 24 of 78 |
@@ -316,7 +323,7 @@ runs. The rows with FsCheck start from unit and integration tests and add the pr
 | Bank, Java | 1,004 | 208 | 1,126 | 42.9% | 1,937 | 289 | 112 | **82.8%** | 54 of 208 | 879 of 1,126 |
 | Bank, C | 1,468 | 327 | 1,660 | 42.5% | 2,679 | 561 | 193 | **78.0%** | 93 of 327 | 1,118 of 1,660 |
 | Bank, C++ | 1,158 | 265 | 1,068 | 46.5% | 1,988 | 380 | 123 | **79.8%** | 68 of 265 | 762 of 1,068 |
-| Bank, PHP | 1,455 | 399 | 1,438 | 44.2% | 2,575 | 598 | 119 | **78.2%** | 83 of 399 | 1,037 of 1,438 |
+| Bank, PHP | 2,122 | 588 | 2,039 | 44.7% | 3,710 | 851 | 188 | **78.1%** | 128 of 588 | 1,460 of 2,039 |
 | Bank, React module | 179 | 13 | 256 | 40.0% | 386 | 57 | 5 | **86.2%** | 0 of 13 | 205 of 256 |
 | Bank, Angular module | 203 | 0 | 65 | 75.7% | 263 | 3 | 2 | **98.1%** | 0 of 0 | 60 of 65 |
 | Bank, F# `Bank.Application`, integration then FsCheck | 2,404 | 485 | 50 | 81.8% | 2,475 | 426 | 38 | **84.2%** | 61 of 485 | 10 of 50 |
@@ -339,15 +346,15 @@ The ports have the same modules, rules and tests, so the difference is what each
 | Java | 303 | 54% | 2,338 | 56% |
 | C | 444 | 79% | 3,433 | 82% |
 | C++ | 372 | 67% | 2,491 | 59% |
-| PHP | 388 | 69% | 3,292 | 78% |
+| PHP | 596 | 107% | 4,749 | 113% |
 
 - **The changes that every language has come out alike.** Mutants of the Bank by kind, with the same rules in each port:
 
   | Kind | C# | F# | Rust | Go | Python | Java | C | C++ | PHP |
   | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
   | Comparisons (`rel`, `eq`, and `identity` in PHP) | 733 | 687 | 874 | 926 | 739 | 771 | 1,245 | 921 | 864 |
-  | Arithmetic (`arith`) | 208 | 302 | 366 | 212 | 194 | 85 | 396 | 237 | 233 |
-  | Logic (`logic`) | 147 | 105 | 114 | 137 | 108 | 131 | 146 | 138 | 123 |
+  | Arithmetic (`arith`) | 208 | 302 | 366 | 212 | 194 | 85 | 396 | 237 | 237 |
+  | Logic (`logic`) | 147 | 105 | 114 | 137 | 108 | 131 | 146 | 138 | 338 |
 
   77 of Go's comparisons are `nil` checks on errors. C has the most comparisons because it checks status codes and null pointers by hand.
   Java's Bank calculates with `BigDecimal` methods, so it has little arithmetic to change.
@@ -378,7 +385,8 @@ The ports have the same modules, rules and tests, so the difference is what each
 
 Reproduce with `python3 bench/run_sample_benchmarks.py --results results.jsonl --runs 3`, then
 `python3 bench/summarize_results.py results.jsonl --markdown`. Every run is in
-[2026-12-27-samples.jsonl](../bench/results/2026-12-27-samples.jsonl). Those of preview7 are in
+[2026-12-27-samples.jsonl](../bench/results/2026-12-27-samples.jsonl), the newer ones of PHP in
+[2026-12-30-php.jsonl](../bench/results/2026-12-30-php.jsonl). Those of preview7 are in
 [2026-12-24-samples.jsonl](../bench/results/2026-12-24-samples.jsonl) and
 [2026-12-24-java-c-cpp-php.jsonl](../bench/results/2026-12-24-java-c-cpp-php.jsonl), Go of two days later in
 [2026-12-26-go.jsonl](../bench/results/2026-12-26-go.jsonl). Those of 2026-12-23 are in

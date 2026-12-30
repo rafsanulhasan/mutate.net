@@ -75,6 +75,7 @@ Also in Preview 9, outside the six milestones:
 | --- | --- | --- |
 | [Code coverage without hidden gaps](../code-coverage.md#two-gaps-that-other-tools-hide) | A lambda that never ran is shown as not covered, in every language whose tool can tell. An `if` without `else` whose condition was only ever true is shown as half covered. | done, merged ([PR 144](https://github.com/rafsanulhasan/mutate.net/pull/144)) |
 | [Faster code coverage in PHP](../performance.md#the-coverage-fixes-of-preview-9) | The fixes above made measuring PHP with Xdebug slower. It is now about 5 times faster than in Preview 8 on the Bank and 12 times on the Calculator. The other languages did not get slower. | done, merged ([PR 148](https://github.com/rafsanulhasan/mutate.net/pull/148)) |
+| [Every PHP mutant that Infection makes](../php.md#mutators) | 45 new kinds of mutants, so that none of Infection's default set is missing, and runs that take less time, processor time and memory than Infection's: 107.5 s against 4 min 36 s on the Bank, 14.2 s against 25.1 s on the Calculator. | done, merged ([PR NNN](https://github.com/rafsanulhasan/mutate.net/pull/NNN)) |
 
 The items:
 
@@ -182,14 +183,16 @@ The score rule is done:
 | Calculator, Go | 232 | 214 | 9 | 9 | 0 | 96.1% |
 | Calculator, Rust | 396 | 368 | 16 | 11 | 1 | 97.0% |
 | Calculator, Python | 806 | 753 to 754 | 12 to 13 | 30 | 10 | 95.0% |
+| Calculator, PHP | 613 | 563 | 17 | 33 | 0 | 94.6% |
 | Bank, C# `Bank.Application` | 3,723 | 2,871 | 2 | 793 | 57 | 77.2% |
+| Bank, PHP | 4,760 | 3,710 | 11 | 851 | 188 | 78.2% |
 
 Every single mutant counted the same in all five runs. One that never ends is found by a failing test in one run and by a limit in another, so those two columns move and the score stays the
 same. The runs found two faults, both fixed: with little memory left, the last mutants of a C# run could wait forever for a free test process, and one of the Bank's
 tests used an id without letters, so an upper-case mutant depended on chance.
 
 The guards for C# and F# came with it: a counter in every loop, and a check of the stack in methods that call themselves, so that a loop without a mutant in it no
-longer waits for the time limit. The other languages have no guards.
+longer waits for the time limit. PHP stops such a loop too, by how often the code of the other mutants in it runs. The other languages have no guards.
 
 ### 9.4 Mutants and settings
 
