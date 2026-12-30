@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MutateNet.Core;
 using MutateNet.CSharp;
 using MutateNet.Mtp;
@@ -199,25 +200,27 @@ public static class StrykerConfig
             notes.Add($"solution: Stryker mutates every project of {Path.GetFileName(solution)} from here; set \"project\" in mutate.json to mutate one of them, or \"solution\" to mutate every C# and F# project.");
         }
 
-        // Globs: the same syntax and the same base (the project's folder). Stryker's {from..to} line spans are not supported.
+        // Globs: the same syntax and the same base (the project's folder). Stryker's {from..to} character spans become lines.
+        string? mutatedProject = config.Project is null ? null : FullPath(target, config.Project);
         foreach (string glob in Strings(settings, "mutate"))
         {
-            int span = glob.IndexOf('{', StringComparison.Ordinal);
-            if (span > 0 && glob.EndsWith('}') && glob.Contains("..", StringComparison.Ordinal))
+            if (s_spans.Match(glob) is { Success: true } spans)
             {
-                config.Mutate.Add(glob[..span]);
-                notes.Add($"mutate: line spans are not supported; {glob} became {glob[..span]} (the whole file).");
+                config.Mutate.AddRange(LinesOf(spans, mutatedProject, notes));
             }
             else
             {
-                config.Mutate.Add(ProjectRelativeGlob(glob, config.Project is null ? null : FullPath(target, config.Project)));
+                config.Mutate.Add(ProjectRelativeGlob(glob, mutatedProject));
             }
         }
+
+        // The same patterns.
+        config.IgnoreMethods = Strings(settings, "ignore-methods");
 
         // Mutators.
         foreach (string ignored in Strings(settings, "ignore-mutations"))
         {
-            IReadOnlyList<string> patterns = MapMutator(ignored);
+            IReadOnlyList<string> patterns = StrykerMutators.Map(ignored);
             if (patterns.Count == 0)
             {
                 notes.Add($"ignore-mutations: {ignored} has no mutate.net counterpart and was dropped.");
@@ -366,7 +369,6 @@ public static class StrykerConfig
     [
         ("solution", "not needed to mutate one project; to mutate every project of a solution, set \"solution\" in mutate.json or pass --solution. Dropped."),
         ("coverage-analysis", "mutate.net always records per-test coverage. Dropped."),
-        ("ignore-methods", "not supported yet; use \"excludeMutators\" or // mutate-disable-next-line comments. Dropped."),
         ("disable-bail", "mutate.net stops at the first failing test. Dropped."),
         ("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped."),
         ("dashboard-url", "the Stryker dashboard is not supported; mutate.net has its own (dashboard.baseUrl, see docs/dashboard.md). Dropped."),
@@ -377,90 +379,6 @@ public static class StrykerConfig
         ("log-to-file", "Dropped."),
         ("break-on-initial-test-failure", "mutate.net always stops when the tests fail before mutation. Dropped."),
     ];
-
-    // Stryker.NET mutator names (enum names or display names, any case) and the mutate.net ids or groups they cover.
-    private static readonly Dictionary<string, string[]> s_mutators = new(StringComparer.Ordinal)
-    {
-        ["statement"] = ["statement.*"],
-        ["arithmetic"] = ["arith.*"],
-        ["block"] = ["block.*"],
-        ["equality"] =
-        [
-            "eq.*", "rel.*", "pattern.negate", "pattern.remove-not", "pattern.lt-to-le", "pattern.lt-to-ge", "pattern.le-to-lt",
-            "pattern.le-to-gt", "pattern.gt-to-ge", "pattern.gt-to-le", "pattern.ge-to-gt", "pattern.ge-to-lt",
-        ],
-        ["boolean"] = ["bool.*"],
-        ["logical"] = ["logic.*", "pattern.or-to-and", "pattern.and-to-or"],
-        ["assignment"] = ["assign.*"],
-        ["unary"] = ["unary.remove-negate", "unary.plus-to-minus", "unary.remove-bitwise-not"],
-        ["update"] = ["unary.postdec-to-postinc", "unary.postinc-to-postdec", "unary.predec-to-preinc", "unary.preinc-to-predec"],
-        ["checked"] = ["checked.*"],
-        ["linq"] = ["linq.*"],
-        ["string"] =
-        [
-            "string.to-empty", "string.empty-to-filled", "string.empty-field-to-filled", "string.interpolated-to-empty",
-            "string.isnullor-to-null-check", "string.isnullorempty-to-empty-check", "string.isnullorwhitespace-to-isnullorempty",
-            "string.isnullorwhitespace-to-blank-check",
-        ],
-        ["stringmethod"] = ["@stringmethods"],
-        ["bitwise"] = ["bit.*"],
-        ["initializer"] = ["initializer.*"],
-        ["arraycreation"] = ["initializer.array-to-empty"],
-        ["collectionexpression"] = ["initializer.collection-expression-to-empty", "initializer.empty-collection-expression-to-default"],
-        ["regex"] = ["regex.*"],
-        ["nullcoalescing"] = ["null.*", "assign.coalesce-to-plain"],
-        ["math"] = ["math.*"],
-        ["conditional"] = ["conditional.*"],
-        ["negateconditional"] = ["conditional.negate"],
-    };
-
-    // What a display name may add to the enum name.
-    private static readonly string[] s_suffixes =
-        ["operators", "operator", "mutators", "mutator", "mutations", "mutation", "expressions", "expression", "literals", "literal", "statements", "methods", "method"];
-
-    /// <summary>Maps one ignore-mutations entry to mutate.net exclude patterns; empty when there is no counterpart.</summary>
-    public static IReadOnlyList<string> MapMutator(string strykerName)
-    {
-        // "linq.FirstOrDefault": one LINQ method.
-        if (strykerName.Split('.', 2) is [string group, string name] && Normalize(group) == "linq")
-        {
-            string method = name.Trim().ToLowerInvariant();
-            return [.. MutationEngine.Mutators
-                .Select(m => m.Id)
-                .Where(id => id.StartsWith($"linq.{method}-to-", StringComparison.Ordinal) || id == $"linq.remove-{method}")];
-        }
-
-        // Display names that do not reduce to the enum name.
-        string key = Normalize(strykerName) switch
-        {
-            "removestatement" or "removestatements" => "statement",
-            "negate" => "unary",
-            "increment" or "decrement" => "update",
-            "stringmethods" => "stringmethod",
-            "collectionexpressions" => "collectionexpression",
-            string other => other,
-        };
-        while (!s_mutators.ContainsKey(key) && s_suffixes.Where(s => key.EndsWith(s, StringComparison.Ordinal)).ToArray() is [string suffix])
-        {
-            key = key[..^suffix.Length];
-        }
-
-        if (!s_mutators.TryGetValue(key, out string[]? patterns))
-        {
-            return [];
-        }
-
-        if (patterns is ["@stringmethods"])
-        {
-            string[] literals = s_mutators["string"];
-            return [.. MutationEngine.Mutators.Select(m => m.Id).Where(id => id.StartsWith("string.", StringComparison.Ordinal) && !literals.Contains(id))];
-        }
-
-        return patterns;
-    }
-
-    private static string Normalize(string name) =>
-        new([.. name.Where(char.IsLetterOrDigit).Select(char.ToLowerInvariant)]);
 
     private static bool TryGet(JsonElement element, string name, out JsonElement value)
     {
@@ -620,6 +538,30 @@ public static class StrykerConfig
         string relative = Path.GetRelativePath(Path.GetDirectoryName(project)!, pattern).Replace('\\', '/');
         return relative.StartsWith("../", StringComparison.Ordinal) ? glob : (exclude ? "!" : "") + relative;
     }
+
+    private static readonly Regex s_spans = new(@"^(?<glob>.+?)(\{(?<from>\d+)\.\.(?<to>\d+)\})+$", RegexOptions.CultureInvariant);
+
+    /// <summary><c>Money.cs{120..480}</c>, which counts characters, as <c>Money.cs:5-19</c>.</summary>
+    private static string[] LinesOf(Match spans, string? project, List<string> notes)
+    {
+        string glob = ProjectRelativeGlob(spans.Groups["glob"].Value, project);
+        string file = Path.Combine(project is null ? "" : Path.GetDirectoryName(project)!, glob.TrimStart('!').Replace('\\', '/'));
+        if (project is null || !File.Exists(file))
+        {
+            // Leaving out the whole file instead of some of it would lose mutants without a word.
+            bool excludes = glob.StartsWith('!');
+            notes.Add($"mutate: {spans.Value} counts characters, which only become lines when the pattern is the path of one file from the project. {(excludes ? "Dropped" : $"It became {glob} (the whole file)")}; write the lines yourself, such as {glob}:10-40.");
+            return excludes ? [] : [glob];
+        }
+
+        string text = File.ReadAllText(file);
+        string[] lines = [.. spans.Groups["from"].Captures.Zip(spans.Groups["to"].Captures, (from, to) => $"{glob}:{LineAt(text, from.Value)}-{LineAt(text, to.Value)}")];
+        notes.Add($"mutate: {spans.Value} counts characters; it became the lines {string.Join(", ", lines)}.");
+        return lines;
+    }
+
+    private static int LineAt(string text, string position) =>
+        text.AsSpan(0, int.TryParse(position, NumberStyles.None, CultureInfo.InvariantCulture, out int at) ? Math.Min(at, text.Length) : text.Length).Count('\n') + 1;
 
     private static bool PathEndsWith(string path, string name)
     {

@@ -22,6 +22,22 @@ public sealed record MutatorDescriptor(string Id, string Group, string Descripti
     public bool NeedsTestLibrary { get; init; }
 }
 
+/// <summary>How much a surviving mutant weighs.</summary>
+public enum SurvivorSeverity
+{
+    /// <summary>It is only in the report files.</summary>
+    Silent,
+
+    /// <summary>It is a note.</summary>
+    Suggestion,
+
+    /// <summary>It is a warning, the default.</summary>
+    Warning,
+
+    /// <summary>It is an error, and the run fails.</summary>
+    Error,
+}
+
 /// <summary>A single mutant in a source file, independent of the language it came from.</summary>
 public sealed class Mutant
 {
@@ -124,6 +140,20 @@ public sealed class Mutant
         MutantStatus.HitLimit => "hit limit",
         _ => null,
     };
+
+    /// <summary>
+    /// True when the code or a setting leaves the mutant out (<see cref="MutantSuppressor"/>): it is <see cref="MutantStatus.Ignored"/>, and no
+    /// verdict of an earlier run is kept for it, so that it is tested again once nothing leaves it out.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool Suppressed { get; private set; }
+
+    /// <summary>Leaves the mutant out, with what the report says about it.</summary>
+    public void Suppress(string reason) => (Status, StatusReason, Suppressed) = (MutantStatus.Ignored, reason, true);
+
+    /// <summary>How much it weighs when it survives, where <c>.editorconfig</c> says so; null for <see cref="SurvivorSeverity.Warning"/>, the default.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SurvivorSeverity? Severity { get; set; }
 
     /// <summary>True when the verdict came from the result cache instead of a test run.</summary>
     public bool Reused { get; set; }

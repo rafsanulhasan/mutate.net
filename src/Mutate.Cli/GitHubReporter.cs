@@ -26,7 +26,7 @@ internal static class GitHubReporter
     /// <summary>The job summary in Markdown, built on <see cref="ReportFormats.Markdown"/>.</summary>
     public static string Summary(MutationReport report, MutationThresholds thresholds)
     {
-        var text = new StringBuilder(ReportFormats.Markdown(report, MaxSummarySurvivors, thresholds));
+        var text = new StringBuilder(ReportFormats.Markdown(report, MaxSummarySurvivors, thresholds, silent: false));
         if (report.Projects.Count > 1)
         {
             text.AppendLine();
@@ -90,16 +90,22 @@ internal static class GitHubReporter
         return written;
     }
 
-    /// <summary>One <c>::warning</c> line for a survivor.</summary>
+    /// <summary>One line for a survivor: <c>::warning</c>, or what <c>.editorconfig</c> makes of it.</summary>
     internal static string Annotation(RunRecord.SurvivorRow row, string root)
     {
         string projectDirectory = Path.GetDirectoryName(row.Project.Path)!;
         string full = Path.GetFullPath(Path.Combine(projectDirectory, row.File.Path));
         string file = Path.GetRelativePath(root, full).Replace('\\', '/');
         Mutant mutant = row.Mutant;
+        string command = mutant.Severity switch
+        {
+            SurvivorSeverity.Error => "error",
+            SurvivorSeverity.Suggestion => "notice",
+            _ => "warning",
+        };
         string message = $"Mutant {mutant.Id} survived: {Short(mutant.OriginalText)} -> {Short(mutant.ReplacementText)} ({mutant.MutatorId}). No test failed with this change.";
         return string.Create(CultureInfo.InvariantCulture,
-            $"::warning file={Property(file)},line={mutant.Location.StartLine},col={mutant.Location.StartColumn},endLine={mutant.Location.EndLine},title={Property("Survived mutant: " + mutant.MutatorId)}::{Data(message)}");
+            $"::{command} file={Property(file)},line={mutant.Location.StartLine},col={mutant.Location.StartColumn},endLine={mutant.Location.EndLine},title={Property("Survived mutant: " + mutant.MutatorId)}::{Data(message)}");
     }
 
     private static string Short(string text)

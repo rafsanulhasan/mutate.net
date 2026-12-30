@@ -140,13 +140,13 @@ public sealed class StrykerConfigTests : IDisposable
     [InlineData("Math methods", "math.*")]
     public void Maps_stryker_mutator_names(string stryker, string expected)
     {
-        Assert.Contains(expected, StrykerConfig.MapMutator(stryker));
+        Assert.Contains(expected, StrykerMutators.Map(stryker));
     }
 
     [Fact]
     public void String_method_mutations_are_separate_from_string_literals()
     {
-        IReadOnlyList<string> methods = StrykerConfig.MapMutator("StringMethod");
+        IReadOnlyList<string> methods = StrykerMutators.Map("StringMethod");
 
         Assert.Contains("string.startswith-to-endswith", methods);
         Assert.DoesNotContain("string.to-empty", methods);

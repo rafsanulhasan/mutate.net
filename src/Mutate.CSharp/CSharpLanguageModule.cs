@@ -99,6 +99,7 @@ public sealed class CSharpLanguageModule : ILanguageModule
                         request.ArchitectureTestApplications,
                         new FileFilter(Path.GetDirectoryName(project.ProjectPath), request.Filter),
                         MutateNet.CSharp.Mutators.MutatorSelection.For(request.Filter),
+                        mutation.LeftOut,
                         mutants.Count == 0 ? request.FirstMutantId : mutants.Max(m => m.Id) + 1,
                         cancellationToken);
                     mutants.AddRange(found);
@@ -122,6 +123,8 @@ public sealed class CSharpLanguageModule : ILanguageModule
             Errors = errors,
             Warnings = warnings,
             SourceTexts = mutation.SourceTexts,
+            Exclusions = mutation.Exclusions,
+            ExclusionProblems = mutation.ExclusionProblems,
             Timings = timings,
             LoadedFromCache = project.FromCache,
             TargetFramework = project.TargetFramework,

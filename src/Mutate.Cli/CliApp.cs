@@ -197,7 +197,10 @@ public static class CliApp
                                         the solution or by name; prefix with ! to exclude. Repeatable.
           -o, --output <dir>            Where the mutated assembly and mutate-report.json go (default: .mutate).
           -m, --mutate <glob>           Files to mutate, relative to the project; prefix with ! to exclude. Repeatable.
+                                        Lines at the end limit it to these: Domain/Money.cs:10-40 or Money.cs:12.
               --exclude-mutator <id>    Skip a mutator id or group (arith.*). Repeatable.
+              --ignore-method <name>    C#, F#: no mutants in calls of these methods, nor in their arguments: *Log*,
+                                        Console.Write*, ArgumentException.ctor ("ignoreMethods"). Repeatable.
               --mutator-profile <name>  C#, F#: default, strong (adds opt-in mutators: full relational matrix, switch arm,
                                         with, date/time, string comparison, culture, optional argument, return value,
                                         exception and 0/1 constant mutants) or all (also n+1 and -n constants).
@@ -357,7 +360,9 @@ public static class CliApp
               --format <text|json>      json: progress goes to stderr, and stdout carries one JSON summary of the
                                         run at the end (score, thresholds, counts, reports, survivors, exit code),
                                         for agents and CI (default: text; "format" in {MutateConfig.FileName}).
-              --fail-on-survivors       Exit with code 5 when any mutant survived ("failOnSurvivors": true).
+              --fail-on-survivors       Exit with code 5 when any mutant survived ("failOnSurvivors": true), except those
+                                        that .editorconfig makes a suggestion or silent. Survivors that it makes an error
+                                        always give code 5.
               --threshold-high <score>  Mutation scores (0-100) at or above this are good (default: 80).
               --threshold-low <score>   Scores at or above this are a warning, below it bad (default: 60).
           -b, --break-at <score>        Exit with code 3 when the mutation score is below this (default: 0, never).
@@ -392,7 +397,7 @@ public static class CliApp
           3  the mutation score is below --break-at
           4  the run is incomplete (cancelled, or a budget such as --max-mutants or --time-budget left mutants
              untested); the score is not judged
-          5  --fail-on-survivors is set and a mutant survived
+          5  a mutant survived that .editorconfig makes an error, or any with --fail-on-survivors
 
         C# test projects run on Microsoft.Testing.Platform (xUnit v3, MSTest, NUnit, TUnit) or on VSTest (xUnit v2,
         NUnit, MSTest; Microsoft.NET.Test.Sdk 17 or later), whichever the project uses.
@@ -1289,6 +1294,9 @@ public static class CliApp
             built.SetResult();
         }
 
+        var leftOut = new LeftOutMutants(host.CurrentDirectory);
+        result = leftOut.Apply(result, filter);
+
         FrameworkRun.Tell(result, steps);
         foreach (PhaseSample phase in result.Timings.Samples)
         {
@@ -1307,6 +1315,11 @@ public static class CliApp
             {
                 return UsageError;
             }
+        }
+
+        if (!leftOut.Check(error))
+        {
+            return UsageError;
         }
 
         foreach (string line in EquivalentDetails(result.EquivalentMutants))
@@ -1400,7 +1413,7 @@ public static class CliApp
             {
                 IReadOnlyList<ITestRunner> runners = module switch
                 {
-                    JavaScriptLanguageModule node => [host.JavaScriptRunner(JavaScriptOptions(node, result.ArtifactPath!, result.Mutants.Count, filter, testRunner, testCommand, commandLine, config, schedulerOptions, host))],
+                    JavaScriptLanguageModule node => [host.JavaScriptRunner(JavaScriptOptions(node, result.ArtifactPath!, result.LastMutantId, filter, testRunner, testCommand, commandLine, config, schedulerOptions, host))],
                     RustLanguageModule rs => [host.RustRunner(new RustTestRunnerOptions
                     {
                         Binaries = rs.TestBinaries,
@@ -1823,10 +1836,14 @@ public static class CliApp
             : Path.GetFullPath(Path.Combine(baseDirectory, config.Output ?? ".mutate"));
 
         IEnumerable<string> globs = commandLine.Values("--mutate").Count > 0 ? commandLine.Values("--mutate") : config.Mutate;
-        var filter = new MutationFilter
+        if (MutatePattern.Parse(globs, out error) is not { } files)
         {
-            IncludeFiles = [.. globs.Where(g => !g.StartsWith('!'))],
-            ExcludeFiles = [.. globs.Where(g => g.StartsWith('!')).Select(g => g[1..])],
+            return null;
+        }
+
+        MutationFilter filter = files with
+        {
+            IgnoreMethods = [.. config.IgnoreMethods, .. commandLine.Values("--ignore-method")],
             ExcludeMutators = [.. config.ExcludeMutators, .. commandLine.Values("--exclude-mutator")],
             IncludeMutators = [.. config.IncludeMutators, .. commandLine.Values("--include-mutator")],
             KeepEquivalent = commandLine.Has("--keep-equivalent") || config.KeepEquivalent == true,
@@ -2517,7 +2534,7 @@ public static class CliApp
         memory.Limited = LittleMemoryPrinter(steps);
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
-        int mutantCount = result.Mutants.Max(m => m.Id);
+        int mutantCount = result.LastMutantId;
         LoopGuards? guards = addGuards ? new LoopGuards(mutantCount) : null;
         IReadOnlyDictionary<int, string> mutantFiles = VerdictInputs.FilesOf([result]);
         var runners = new List<ITestRunner>();
@@ -2815,13 +2832,13 @@ public static class CliApp
             text.Append(AuditLines(testing));
 
             text.AppendLine();
-            IEnumerable<Mutant> survivors = result.Mutants.Where(m => m.Status == MutantStatus.Survived).OrderBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
+            IEnumerable<Mutant> survivors = result.Mutants.Where(RunRecord.IsShown).OrderByDescending(m => m.Severity == SurvivorSeverity.Error).ThenBy(m => m.FilePath, StringComparer.Ordinal).ThenBy(m => m.Location.StartLine);
             if (survivors.Any())
             {
                 text.AppendLine("Survived:");
                 foreach (Mutant mutant in survivors.Take(20))
                 {
-                    text.AppendLine(CultureInfo.InvariantCulture, $"  {mutant.FilePath}:{mutant.Location.StartLine}  {mutant.OriginalText} -> {mutant.ReplacementText}  ({mutant.MutatorId})");
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  {mutant.FilePath}:{mutant.Location.StartLine}  {mutant.OriginalText} -> {mutant.ReplacementText}  ({mutant.MutatorId}){ReportFormats.SeverityNote(mutant)}");
                 }
 
                 if (survivors.Skip(20).Any())

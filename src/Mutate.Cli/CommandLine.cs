@@ -28,6 +28,7 @@ internal sealed class CommandLine
         ["--output"] = "--output", ["-o"] = "--output",
         ["--mutate"] = "--mutate", ["-m"] = "--mutate",
         ["--exclude-mutator"] = "--exclude-mutator",
+        ["--ignore-method"] = "--ignore-method",
         ["--include-mutator"] = "--include-mutator",
         ["--disable-equivalent-filter"] = "--disable-equivalent-filter",
         ["--mutator-profile"] = "--mutator-profile",

@@ -183,7 +183,7 @@ public sealed class MutationEngineTests
     [InlineData("// mutate-disable-next-line rel.*", new string[0])]
     [InlineData("// mutate-disable-next-lines", new string[0])]
     [InlineData("// see mutate-disable-next-line", new string[0])]
-    [InlineData("/* mutate-disable-next-line */", new string[0])]
+    [InlineData("/* mutate-disable-next-line */", new[] { "+", "*" })]
     public void A_comment_turns_mutators_off_on_the_next_line_only(string comment, string[] ignored)
     {
         CSharpMutationResult result = TestCompiler.Mutate($$"""
@@ -201,7 +201,7 @@ public sealed class MutationEngineTests
             result.Mutants.Where(m => m.Status == MutantStatus.Ignored).Select(m =>
             {
                 Assert.Equal(4, m.Location.StartLine);
-                Assert.Equal("Disabled by a mutate-disable-next-line comment.", m.StatusReason);
+                Assert.StartsWith("Left out by mutate-disable-next-line (src/Sample.cs:3)", m.StatusReason);
                 return m.Description[..1];
             }));
         using MutatedAssembly assembly = TestCompiler.Load(result);
@@ -319,7 +319,7 @@ public sealed class MutationEngineTests
         CSharpMutationResult result = MutationEngine.Mutate(compilation, options, timings, TestContext.Current.CancellationToken);
         Assert.True(MutationEngine.Emit(result, new MemoryStream(), null, TestContext.Current.CancellationToken).Success);
 
-        Assert.Equal(["bind-refs", "generate", "static-reads", "place", "il"], timings.Phases.Select(p => p.Key));
+        Assert.Equal(["bind-refs", "generate", "exclusions", "static-reads", "place", "il"], timings.Phases.Select(p => p.Key));
         Assert.ThrowsAny<OperationCanceledException>(() => MutationEngine.Mutate(compilation, new CSharpMutationOptions(), cancellationToken: new CancellationToken(canceled: true)));
         Assert.Throws<ArgumentNullException>("compilation", () => MutationEngine.Mutate(null!, options, cancellationToken: TestContext.Current.CancellationToken));
         Assert.Throws<ArgumentNullException>("options", () => MutationEngine.Mutate(compilation, null!, cancellationToken: TestContext.Current.CancellationToken));

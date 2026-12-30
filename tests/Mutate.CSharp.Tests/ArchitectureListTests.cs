@@ -34,6 +34,7 @@ public sealed class ArchitectureListTests : IDisposable
             [.. tests.Select(t => Path.Combine(_directory, t + ".dll"))],
             new FileFilter(null, filter),
             MutatorSelection.For(filter),
+            TestCompiler.Comments(compilation),
             1,
             TestContext.Current.CancellationToken);
 
@@ -326,7 +327,7 @@ public sealed class ArchitectureListTests : IDisposable
         {
             var filter = new MutationFilter { Profile = MutatorProfile.Strong, ExcludeMutators = exclude };
             (List<Mutant> mutants, IAssemblyVariants? variants) = ArchitectureEngine.Generate(
-                compilation, Path.Combine(_directory, compilation.AssemblyName + ".dll"), [], new FileFilter(null, filter), MutatorSelection.For(filter), 1, TestContext.Current.CancellationToken);
+                compilation, Path.Combine(_directory, compilation.AssemblyName + ".dll"), [], new FileFilter(null, filter), MutatorSelection.For(filter), TestCompiler.Comments(compilation), 1, TestContext.Current.CancellationToken);
             return (mutants.Count, variants is null);
         }
 

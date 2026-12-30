@@ -6,7 +6,7 @@
     <AssemblyName>MutateNet.Testing</AssemblyName>
     <IsPackable>true</IsPackable>
     <PackageId>MutateNet.Testing</PackageId>
-    <Description>Helpers for tests that kill mutants. CountingContext shows whether an await goes back to its caller's SynchronizationContext, so a test can check ConfigureAwait. Works with xUnit, NUnit, MSTest and TUnit.</Description>
+    <Description>Helpers for tests that kill mutants. CountingContext shows whether an await goes back to its caller's SynchronizationContext, so a test can check ConfigureAwait, and [ExcludeFromMutationCoverage] leaves mutants out of a run. Works with xUnit, NUnit, MSTest and TUnit.</Description>
     <PackageTags>testing;mutation-testing;configureawait;synchronizationcontext;async;xunit;nunit;mstest;tunit</PackageTags>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageReleaseNotes>https://github.com/rafsanulhasan/mutate.net/blob/main/CHANGELOG.md</PackageReleaseNotes>

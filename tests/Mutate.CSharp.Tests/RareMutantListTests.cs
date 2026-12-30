@@ -629,6 +629,7 @@ public sealed class RareMutantListTests
         pattern.gt-to-le: i is not (> 5 and < 9) => i is not (<= 5 and < 9)
         pattern.lt-to-le: i is not (> 5 and < 9) => i is not (> 5 and <= 9)
         pattern.lt-to-ge: i is not (> 5 and < 9) => i is not (> 5 and >= 9)
+        string.to-empty: "a" => ""
         pattern.negate: t is (1, null) or (_, "a") => t is not ((1, null) or (_, "a"))
         pattern.or-to-and: t is (1, null) or (_, "a") => t is (1, null) and (_, "a") [CS8518]
         rel.gt-to-ge: s.Length > 1 => s.Length >= 1

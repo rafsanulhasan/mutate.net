@@ -63,7 +63,7 @@
       "type": "string"
     },
     "mutate": {
-      "description": "File globs to mutate; a leading ! excludes.",
+      "description": "File globs to mutate; a leading ! excludes, and lines at the end limit it to those: Domain/Money.cs:10-40.",
       "type": "array",
       "items": {
         "type": "string"
@@ -71,6 +71,13 @@
     },
     "excludeMutators": {
       "description": "Mutator ids or group.* patterns to skip.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ignoreMethods": {
+      "description": "For C# and F#: methods whose calls get no mutants, nor their arguments: *Log*, Console.Write*, ArgumentException.ctor.",
       "type": "array",
       "items": {
         "type": "string"
@@ -482,6 +489,9 @@
         "excludeMutators": {
           "$ref": "#/properties/excludeMutators"
         },
+        "ignoreMethods": {
+          "$ref": "#/properties/ignoreMethods"
+        },
         "includeMutators": {
           "$ref": "#/properties/includeMutators"
         },
@@ -620,6 +630,9 @@
         },
         "excludeMutators": {
           "$ref": "#/properties/excludeMutators"
+        },
+        "ignoreMethods": {
+          "$ref": "#/properties/ignoreMethods"
         },
         "includeMutators": {
           "$ref": "#/properties/includeMutators"

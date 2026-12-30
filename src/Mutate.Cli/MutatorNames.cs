@@ -34,6 +34,13 @@ internal static class MutatorNames
             : null;
     }
 
+    /// <summary>What is wrong with a name in the code or in .editorconfig; null when a mutator or a group of any language has it.</summary>
+    public static string? Unknown(string name)
+    {
+        string[] ids = [.. All.Values.SelectMany(i => i)];
+        return IsKnown(name, ids) ? null : $"there is no mutator '{name}'.{(Nearest(name, ids) is { } nearest ? $" Did you mean '{nearest}'?" : "")} Run 'list-mutators' to see them all.";
+    }
+
     /// <summary>The names that no mutator of <paramref name="components"/> has.</summary>
     public static IReadOnlyList<string> OfOtherLanguages(IEnumerable<string> names, IEnumerable<string> components)
     {

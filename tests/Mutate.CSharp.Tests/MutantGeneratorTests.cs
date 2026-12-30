@@ -108,12 +108,4 @@ public sealed class MutantGeneratorTests
 
         mutator.ReceivedWithAnyArgs(on ? 1 : 0).Mutate(null!, null!, null!, TestContext.Current.CancellationToken);
     }
-
-    [Fact]
-    public void A_comment_in_code_that_is_not_compiled_turns_nothing_off()
-    {
-        SyntaxTree tree = CSharpSyntaxTree.ParseText("// mutate-disable-next-line\nclass A;\n#if NEVER\n// mutate-disable-next-line\n#endif\n", cancellationToken: TestContext.Current.CancellationToken);
-
-        MutantGenerator.ReadSuppressions(tree.GetRoot(TestContext.Current.CancellationToken), tree).Keys.ShouldBe([1]);
-    }
 }

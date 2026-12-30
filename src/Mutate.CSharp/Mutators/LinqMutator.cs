@@ -67,14 +67,14 @@ internal sealed class LinqMutator : IMutator
     }
 
     /// <summary>
-    /// True for methods of System.Linq.Enumerable or Queryable, including those declared in C# 14
+    /// True for methods of System.Linq.Enumerable, Queryable or ImmutableArrayExtensions (what a call on an ImmutableArray binds to), including those declared in C# 14
     /// extension blocks (nested inside the static class).
     /// </summary>
     private static bool IsLinqOperator(IMethodSymbol method)
     {
         for (INamedTypeSymbol? type = method.ContainingType; type is not null; type = type.ContainingType)
         {
-            if (type.Name is "Enumerable" or "Queryable" && type.ContainingNamespace?.ToDisplayString() == "System.Linq")
+            if (type.Name is "Enumerable" or "Queryable" or "ImmutableArrayExtensions" && type.ContainingNamespace?.ToDisplayString() == "System.Linq")
             {
                 return true;
             }
