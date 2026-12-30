@@ -502,7 +502,7 @@ public sealed class PhpTestRunnerTests : IDisposable
         MutantRunResult result = await running;
 
         Assert.Multiple(
-            () => request.ShouldBe(JsonSerializer.Serialize(new { mutant = 5, tests = new[] { Adds }, hitLimit = 0, memory = 0, timeout = 3.0, strict = true })),
+            () => request.ShouldBe(JsonSerializer.Serialize(new { mutant = 5, tests = new[] { Adds }, hitLimit = 0, limitOfOthers = 0, memory = 0, timeout = 3.0, strict = true })),
             () => (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromSeconds(3))));
     }
 
