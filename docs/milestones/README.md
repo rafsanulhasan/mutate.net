@@ -52,7 +52,7 @@ Done when no serious bug is open, and people outside the project have run it on 
 
 ## Preview 9
 
-Status: in progress. 9.1 and 9.2 are done, 9.3 is done, 9.4 to 9.6 are not started.
+Status: in progress. 9.1 to 9.3 are done, 9.4 to 9.6 are not started.
 
 Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
