@@ -340,8 +340,9 @@ public static class CliApp
                                         else in the current folder). Turns --incremental on.
               --force                   Test every mutant, reusing nothing, and still write a fresh result cache
                                         and incremental file.
-              --keep-work               Keep the test sandboxes under <output>/work after the run (by default they
-                                        are deleted when the run ends, and a crashed run's are deleted by the next).
+              --keep-work               Keep the copies of the test output after the run; <output>/work says where
+                                        they are (by default they are deleted when the run ends, and a crashed run's
+                                        by the next).
           -v, --verbose                 Stamp each line with the time since start and show each step's details:
                                         tool start-up, config, projects, the dotnet build command and its output,
                                         and load phases. Without it, steps over 2 s still print their time.

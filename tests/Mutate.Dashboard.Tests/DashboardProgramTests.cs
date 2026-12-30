@@ -44,9 +44,34 @@ public sealed class DashboardProgramTests : IDisposable
     [Fact]
     public async Task Service_commands_go_to_the_service_manager()
     {
-        // Not installed on a machine that runs these tests, whether or not it has a service manager.
-        Assert.Equal(ServiceCommand.StatusNotInstalled, await Program().RunAsync(["service", "status"], null));
+        // One without an installed dashboard, never the machine's own: whoever runs these tests can have one there.
+        foreach ((string[] args, bool user, bool mayChange, int expected) in new[]
+        {
+            (new[] { "service", "status" }, false, false, ServiceCommand.StatusNotInstalled),
+            (["service", "start"], false, false, 1),
+            (["service", "start"], false, true, ServiceCommand.StatusNotInstalled),
+            (["service", "start", "--user"], true, true, ServiceCommand.StatusNotInstalled),
+        })
+        {
+            var asked = new List<bool>();
+            var manager = new FakeManager(_root);
+            var program = new DashboardProgram(_output, _error, windowsService: false, (_, _) => { })
+            {
+                Services = forUser => { asked.Add(forUser); return (manager.Mock, mayChange); },
+            };
+
+            int exitCode = await program.RunAsync(args, null);
+
+            Assert.Multiple(
+                () => exitCode.ShouldBe(expected, string.Join(' ', args)),
+                () => asked.ShouldBe([user]),
+                () => manager.Calls.ShouldBeEmpty());
+        }
     }
+
+    [Fact]
+    public void A_users_commands_need_no_administrator() =>
+        Program().Services(true).MayChange.ShouldBeTrue();
 
     [Theory]
     [InlineData(null, "http://127.0.0.1:8080/health")]
@@ -109,15 +134,6 @@ public sealed class DashboardProgramTests : IDisposable
         {
             Assert.Empty(_events);
         }
-    }
-
-    [Fact]
-    public async Task A_users_commands_need_no_administrator()
-    {
-        // Not installed for the user who runs these tests either; without --user the answer to "start" would differ.
-        int expected = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() || Directory.Exists("/run/systemd/system") ? ServiceCommand.StatusNotInstalled : ServiceCommand.NoServiceManager;
-
-        Assert.Equal(expected, await Program().RunAsync(["service", "start", "--user"], null));
     }
 
     [Fact]

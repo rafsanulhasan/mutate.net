@@ -11,7 +11,7 @@ public sealed class CompiledEngineTests : IDisposable
 
     private static string CoreName => OperatingSystem.IsWindows() ? "mutate-wasm-core.exe" : "mutate-wasm-core";
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Touch(params string[] parts)
     {

@@ -18,7 +18,7 @@ public sealed class RustTestRunnerTests : IDisposable
     {
         _first.Dispose();
         _second.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private RustTestRunner Create(TimeSpan? coverageTimeout = null, IReadOnlyList<TestBinary>? binaries = null) => new(new RustTestRunnerOptions

@@ -8,6 +8,10 @@ namespace MutateNet.Dashboard;
 /// <param name="writeEvent">Writes an error to the Windows event log: the source and the message.</param>
 internal sealed class DashboardProgram(TextWriter output, TextWriter error, bool windowsService, Action<string, string> writeEvent)
 {
+    /// <summary>The service manager for one user or the whole machine, and whether it may be changed. Tests put one of their own here.</summary>
+    internal Func<bool, (IServiceManager? Manager, bool MayChange)> Services { get; init; } =
+        user => ServiceCommand.For(user, Environment.IsPrivilegedProcess, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserFolders.Current);
+
     /// <summary>Names a file to write to instead of the console.</summary>
     public const string LogFileOption = "--log-file";
 
@@ -30,7 +34,7 @@ internal sealed class DashboardProgram(TextWriter output, TextWriter error, bool
 
             // 'mutate-dashboard service install' and friends: run it in the background, started with the machine.
             case ["service", .. var serviceArgs]:
-                (IServiceManager? manager, bool mayChange) = ServiceCommand.For(serviceArgs.Contains(ServiceCommand.UserOption), Environment.IsPrivilegedProcess, OperatingSystem.IsWindows(), OperatingSystem.IsMacOS(), UserFolders.Current);
+                (IServiceManager? manager, bool mayChange) = Services(serviceArgs.Contains(ServiceCommand.UserOption));
                 return ServiceCommand.Run([.. serviceArgs.Where(a => a != ServiceCommand.UserOption)], manager, mayChange, ServiceCommand.ProgramPath(Environment.ProcessPath), output, error);
         }
 

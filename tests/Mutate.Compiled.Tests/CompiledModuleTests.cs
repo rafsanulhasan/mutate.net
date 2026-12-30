@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using MutateNet.Core;
+using MutateNet.Testing;
 
 namespace MutateNet.Compiled.Tests;
 
@@ -11,7 +12,7 @@ public sealed class CompiledModuleTests : IDisposable
 {
     private readonly string _output = Directory.CreateTempSubdirectory("mutate-wasm-").FullName;
 
-    public void Dispose() => Directory.Delete(_output, recursive: true);
+    public void Dispose() => TestFolder.Delete(_output);
 
     private static string Program(CompiledKind kind) =>
         kind == CompiledKind.Wasm ? "calculator.wasm" : OperatingSystem.IsWindows() ? "calculator.exe" : "calculator";

@@ -666,7 +666,8 @@ There are also blocks of lines, the attribute `[ExcludeFromMutationCoverage]` fo
    It reads the active mutant from a small memory-mapped control file (`MUTATE_CONTROL_FILE`) and can record
    which mutants a test reaches.
 5. **Cover.** The test project is built and its output put in a sandbox with the mutated assembly in its place
-   (assemblies are hard-linked, not copied, so the sandbox costs next to no disk; it is deleted after the run), and
+   (assemblies are hard-linked, not copied, so the sandbox costs next to no disk; it lies beside the original, as `bin/mutate-<id>/<framework>`, so that paths
+   such as `../../../TestFiles` still work, and is deleted after the run), and
    started in MTP server mode, or in VSTest's `testhost` kept open between runs. The tests (those `--test-filter` selects) run once with no mutant active, and the
    control file records which mutants each reached: each test on its own in a suite of up to 256 tests, in batches
    of neighbouring tests in a larger one, spread over the hosts. A failing test here stops the run.

@@ -19,7 +19,7 @@ public sealed class AssemblyRunTests : IDisposable
 
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-assembly-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private static void Need(params string[] programs)
     {

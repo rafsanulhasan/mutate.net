@@ -32,6 +32,8 @@ def clone(project, tool):
             subprocess.run(["git", *arguments], cwd=folder, check=True)
     subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", project["revision"]], cwd=folder, check=True)
     subprocess.run(["git", "checkout", "-q", "--force", project["revision"]], cwd=folder, check=True)
+    for path in project.get("submodules", []):
+        subprocess.run(["git", "submodule", "update", "-q", "--init", "--depth", "1", path], cwd=folder, check=True)
     return folder
 
 
@@ -79,11 +81,12 @@ def main():
             for run in range(1, args.runs + 1):
                 report = f"{WORK}/reports/{project['name']}-{tool}-{run}"
                 directory, line = command(tool, project, folder, report, args.concurrency)
-                measured = subprocess.run([sys.executable, f"{REPO}/bench/measure_run.py", "--keep-output", "--cwd", directory, "--", *line], capture_output=True, text=True, check=True)
-                result = json.loads(measured.stdout.strip().splitlines()[-1])
-                output = result.pop("output")
                 os.makedirs(report, exist_ok=True)
-                open(f"{report}/output.txt", "w", encoding="utf-8").write(output)
+                # Straight into a file, so that a long run can be followed.
+                with open(f"{report}/output.txt", "w", encoding="utf-8") as file:
+                    measured = subprocess.run([sys.executable, f"{REPO}/bench/measure_run.py", "--cwd", directory, "--", *line], stdout=subprocess.PIPE, stderr=file, text=True, check=True)
+                result = json.loads(measured.stdout.strip().splitlines()[-1])
+                output = open(f"{report}/output.txt", encoding="utf-8", errors="replace").read()
                 entry = {"project": project["name"], "revision": project["revision"], "tool": tool, "run": run, "concurrency": args.concurrency, **result}
                 try:
                     found = verdicts(tool, report)

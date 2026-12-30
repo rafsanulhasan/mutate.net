@@ -15,7 +15,7 @@ public sealed class CppTestRunnerTests : IDisposable
     public void Dispose()
     {
         _program.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private CTest Plain(string name, params string[] arguments) => new() { Name = name, Command = [_program.FilePath, .. arguments], Directory = _root };

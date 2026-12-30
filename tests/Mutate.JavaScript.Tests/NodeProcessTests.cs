@@ -12,7 +12,7 @@ public sealed class NodeProcessTests : IDisposable
 
     private static string CoreName => OperatingSystem.IsWindows() ? "mutate-js-core.exe" : "mutate-js-core";
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Touch(params string[] parts)
     {

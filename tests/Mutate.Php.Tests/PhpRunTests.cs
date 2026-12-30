@@ -9,7 +9,7 @@ public sealed class PhpRunTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-php-run-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private static PhpEngine Engine()
     {

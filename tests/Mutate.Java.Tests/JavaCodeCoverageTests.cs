@@ -42,7 +42,7 @@ public sealed class JavaCodeCoverageTests : IDisposable
     {
         _core.Dispose();
         _java.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static FakeAnswer Lists(int exitCode = 0) => new()

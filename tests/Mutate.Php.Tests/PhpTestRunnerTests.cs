@@ -29,7 +29,7 @@ public sealed class PhpTestRunnerTests : IDisposable
     public void Dispose()
     {
         _php.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static object Test(string file, string type, double duration, object hits, bool passed = true, string[]? needs = null, string[]? groups = null) =>

@@ -321,6 +321,7 @@ public sealed class TestHostTests : IDisposable
     {
         await using FakeHost host = NewHost(new FakeTest("a", Runs: _ => TestOutcome.Failed));
         host.StopsAfter = _ => Task.Delay(20, Token);
+        host.StopsSoon = s_long;
 
         (await host.RunAsync(["a"], stopAtFirstFailure: true, s_long, new TestHost.LoopWatch(s_long, [1, 1, 1, 1]), Token)).StoppedEarly.ShouldBeTrue();
 

@@ -12,7 +12,7 @@ public sealed class CompiledTestRunnerTests : IDisposable
     public void Dispose()
     {
         _core.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static FakeReply List(params string[] tests) => new() { WhenInput = "\"list\"", Output = $$"""{"id":$id,"tests":["{{string.Join("\",\"", tests)}}"]}""" + "\n" };

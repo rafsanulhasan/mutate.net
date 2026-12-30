@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.Testing;
 
 namespace MutateNet.Go.Tests;
 
@@ -14,7 +15,7 @@ public sealed class GoRunnerTests : IDisposable
     {
         try
         {
-            Directory.Delete(_output, recursive: true);
+            TestFolder.Delete(_output);
         }
         catch (IOException)
         {

@@ -31,7 +31,7 @@ public sealed class CppCodeCoverageTests : IDisposable
     {
         _core.Dispose();
         _tools.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     /// <summary>A copy of the fake program next to it.</summary>

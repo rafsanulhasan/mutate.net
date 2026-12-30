@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.Testing;
 using MutateNet.Tree;
 
 namespace MutateNet.Java.Tests;
@@ -8,7 +9,7 @@ public sealed class JavaEngineTests : IDisposable
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-java-engine-").FullName;
     private readonly Dictionary<string, string?> _variables = new(StringComparer.Ordinal);
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Touch(params string[] path)
     {

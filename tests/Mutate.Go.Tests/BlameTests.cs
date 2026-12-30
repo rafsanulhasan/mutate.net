@@ -1,3 +1,5 @@
+using MutateNet.Testing;
+
 namespace MutateNet.Go.Tests;
 
 /// <summary>Which mutant a compiler error is about.</summary>
@@ -13,7 +15,7 @@ public sealed class BlameTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "b.go"), Text);
     }
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private Dictionary<int, string> Blame(CompilerError error, params (int Id, int Start, int End)[] ranges) => Blame([error], ("a.go", ranges));
 

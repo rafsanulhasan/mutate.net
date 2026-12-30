@@ -33,7 +33,7 @@ public sealed class PhpCodeCoverageTests : IDisposable
     {
         _core.Dispose();
         _php.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private Task<CodeCoverage> MeasureAsync(string? filter = null) => PhpCodeCoverage.MeasureAsync(

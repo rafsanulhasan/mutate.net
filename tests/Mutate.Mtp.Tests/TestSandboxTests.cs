@@ -251,4 +251,94 @@ public sealed class TestSandboxTests : IDisposable
     {
         Assert.True(TestSandbox.TryDeleteDirectory(_work));
     }
+
+    [Theory]
+    [InlineData("bin/Release/net10.0", "bin/*/net10.0")]
+    [InlineData("bin/x64/Release/net10.0/linux-x64", "bin/x64/Release/*/linux-x64")]
+    [InlineData("artifacts/bin/Shop.Tests/release_net10.0", "artifacts/bin/*/release_net10.0")]
+    [InlineData("bin/Release", "bin/*")]
+    public void The_copy_of_an_output_under_bin_is_equally_deep_so_that_paths_from_it_still_lead_to_the_project(string output, string expected)
+    {
+        string application = OutputAt(output);
+        string files = Directory.CreateDirectory(Path.Combine(_root, "project", "TestFiles")).FullName;
+        string upwards = Path.Combine([.. Enumerable.Repeat("..", output.Split('/').Length), "TestFiles"]);
+
+        string copy = Path.GetDirectoryName(TestSandbox.Create(application, _mutated, _work))!;
+
+        string id = Path.GetFileName(File.ReadAllText(Path.Combine(_work, TestSandbox.PointerName)));
+        Assert.Multiple(
+            () => id.ShouldStartWith("mutate-"),
+            () => copy.ShouldBe(Path.GetFullPath(Path.Combine(_root, "project", expected.Replace("*", id, StringComparison.Ordinal)))),
+            () => Path.GetFullPath(Path.Combine(copy, upwards)).ShouldBe(files),
+            () => File.ReadAllText(Path.Combine(copy, "Calc.dll")).ShouldBe("mutated"),
+            () => Directory.Exists(Path.Combine(_work, TestSandbox.DirectoryName)).ShouldBeFalse());
+
+        TestSandbox.TryDeleteDirectory(_work).ShouldBeTrue();
+
+        Assert.Multiple(
+            () => Directory.Exists(copy).ShouldBeFalse(),
+            () => Directory.GetDirectories(Path.Combine(_root, "project"), "mutate-*", SearchOption.AllDirectories).ShouldBeEmpty(),
+            () => File.ReadAllText(Path.Combine(Path.GetDirectoryName(application)!, "Calc.dll")).ShouldBe("original"));
+    }
+
+    [Theory]
+    [InlineData("out/net10.0")]
+    [InlineData("bin/a/b/c/out/net10.0")]
+    public void The_copy_of_an_output_elsewhere_goes_into_the_working_directory(string output)
+    {
+        string application = OutputAt(output);
+
+        TestSandbox.Create(application, _mutated, _work).ShouldBe(Path.Combine(_work, TestSandbox.DirectoryName, "Tests.dll"));
+
+        File.Exists(Path.Combine(_work, TestSandbox.PointerName)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public void Runs_side_by_side_have_a_copy_each_and_the_next_run_replaces_what_a_killed_one_left()
+    {
+        string application = OutputAt("bin/Release/net10.0");
+        string first = TestSandbox.Create(application, _mutated, _work);
+        string second = TestSandbox.Create(application, _mutated, Path.Combine(_root, "other"));
+        string leftOver = Path.Combine(Path.GetDirectoryName(first)!, "left-over.txt");
+        File.WriteAllText(leftOver, "x");
+
+        string again = TestSandbox.Create(application, _mutated, _work);
+
+        Assert.Multiple(
+            () => second.ShouldNotBe(first),
+            () => again.ShouldBe(first),
+            () => File.Exists(leftOver).ShouldBeFalse(),
+            () => File.Exists(second).ShouldBeTrue());
+    }
+
+    [Fact]
+    public void A_file_that_names_another_folder_deletes_nothing_there()
+    {
+        string other = Directory.CreateDirectory(Path.Combine(_root, "mutate-0123456789ab")).FullName;
+        Directory.CreateDirectory(_work);
+        File.WriteAllText(Path.Combine(_work, TestSandbox.PointerName), other);
+
+        TestSandbox.TryDeleteDirectory(_work).ShouldBeTrue();
+
+        Directory.Exists(other).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void Where_no_folder_can_be_made_beside_the_output_the_copy_goes_into_the_working_directory()
+    {
+        string application = OutputAt("bin/Release/net10.0");
+        (string folder, _) = TestSandbox.Beside(Path.GetDirectoryName(application)!, _work)!.Value;
+        // A file in the way stands for a folder that may not be written.
+        File.WriteAllText(folder, "");
+
+        TestSandbox.Create(application, _mutated, _work).ShouldBe(Path.Combine(_work, TestSandbox.DirectoryName, "Tests.dll"));
+    }
+
+    private string OutputAt(string folder)
+    {
+        string output = Directory.CreateDirectory(Path.Combine(_root, "project", folder)).FullName;
+        File.WriteAllText(Path.Combine(output, "Tests.dll"), "tests");
+        File.WriteAllText(Path.Combine(output, "Calc.dll"), "original");
+        return Path.Combine(output, "Tests.dll");
+    }
 }

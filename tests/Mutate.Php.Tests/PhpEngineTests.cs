@@ -1,3 +1,4 @@
+using MutateNet.Testing;
 using MutateNet.Tree;
 
 namespace MutateNet.Php.Tests;
@@ -6,7 +7,7 @@ public sealed class PhpEngineTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-php-engine-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     [Fact]
     public void The_variable_names_php()

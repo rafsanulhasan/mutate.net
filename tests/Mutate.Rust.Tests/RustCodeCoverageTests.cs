@@ -15,7 +15,7 @@ public sealed class RustCodeCoverageTests : IDisposable
         data = new[] { new { files = Array.Empty<string>(), functions = functions.Select(f => new { count = 1, filenames = new[] { f.File }, regions = new[] { new[] { f.Line, 1, f.Line + 1, 2, 1, 0, 0, 0 } } }) } },
     });
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     [Fact]
     public async Task Lines_and_functions_are_those_the_tests_run()

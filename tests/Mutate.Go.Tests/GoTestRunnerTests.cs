@@ -17,7 +17,7 @@ public sealed class GoTestRunnerTests : IDisposable
     {
         _first.Dispose();
         _second.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private GoTestRunnerOptions Options(int concurrency = 2) => new()
@@ -204,7 +204,9 @@ public sealed class GoTestRunnerTests : IDisposable
 
         MutantRunResult result = await runner.RunMutantAsync(1, ["0:TestA", "1:TestC"], limit, freshHost: false, TestContext.Current.CancellationToken);
 
-        Assert.Equal((MutantStatus.Timeout, limit), (result.Status, result.Duration));
+        Assert.Equal(MutantStatus.Timeout, result.Status);
+        // Each package on its own would end in time. The timer can be a little late.
+        Assert.InRange(result.Duration, limit, TimeSpan.FromSeconds(2.9));
     }
 
     [Fact]

@@ -8,7 +8,7 @@ public sealed class JavaScriptCodeCoverageTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-js-coverage-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     [Fact]
     public async Task Lines_branches_and_functions_are_those_the_tests_run()

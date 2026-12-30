@@ -13,7 +13,7 @@ public sealed class CompiledBuildTests : IDisposable
     public void Dispose()
     {
         _core.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static string Answer(int mutants, params string[] warnings) => JsonSerializer.Serialize(new
