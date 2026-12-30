@@ -83,6 +83,14 @@ public sealed class SchedulerOptions
     public static int RaisedHitLimit(int hitLimit) =>
         (int)Math.Min(int.MaxValue, Math.Min(hitLimit * 100L, Math.Max(10_000_000, hitLimit * 10L)));
 
+    /// <summary>
+    /// For a runner that can end a loop without ending its process: how long a mutant that the hit limit stopped may still run in its second
+    /// look, once it has run a tenth of its raised hit limit. That is ten times what stopped it at first, or more. The rest of its tests has
+    /// room in it too: they may reach the mutant again after a loop that did end.
+    /// </summary>
+    /// <param name="baseline">How long the tests take without the mutant.</param>
+    public static TimeSpan LoopPatience(TimeSpan baseline) => TimeSpan.FromMilliseconds(500) + (1.5 * baseline);
+
     /// <summary>Earlier verdicts to reuse, and to update with this run's; null runs every mutant.</summary>
     public ResultCache? Cache { get; init; }
 

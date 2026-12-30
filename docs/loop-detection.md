@@ -17,7 +17,9 @@ A limit that stops a mutant proves nothing yet. The machine may have been busy, 
 past the hit limit too. So when every mutant has been tested, the stopped ones are tested once more, with higher limits:
 
 - **Stopped by the hit limit:** the limit is 100 times higher (10 times where it was above 100,000 already). A loop that has not reached it 2 seconds after
-  its tests should have ended is stopped by the clock, which then confirms it.
+  its tests should have ended is stopped by the clock, which then confirms it. In C#, F#, JavaScript and TypeScript the clock seldom has to: past a tenth of
+  the raised limit, the loop has 1.5 times its tests' normal time plus half a second to end, and then stops itself. The test process stays, and the next
+  mutant need not wait for a new one. The runners Karma, Tap and `command` still use the clock.
 - **Stopped by the clock:** the tests run in a new process with twice the time. If the clock stops them again, the same tests run without the mutant,
   beside the other second looks. When they are slow right now too, the mutant gets another try with three times what they took.
 
@@ -75,6 +77,12 @@ for 2 minutes, so prefer `both` with a higher `--timeout-ms` for code with locks
 - **C# and F#:** a run whose tests keep finishing is slow, not stuck, and gets up to three times the time limit.
 - **Saved results:** confirmed hit limits and timeouts are kept for the next run, `Unconfirmed` is not. A `HitLimit` is reused only while the hit limit is on;
   with `timeout` the mutant is tested again. After a change to `--timeout-factor` or `--timeout-ms` every mutant is tested again.
+
+## JavaScript and TypeScript
+
+With Vitest, Jest, Mocha, Jasmine and Cucumber, a loop whose own mutant is not in it ends as in C#: when a run takes longer than expected (0.25 s plus three
+times its tests' normal time), every mutant's place in the code starts to count, and the run stops when one is passed 100 times as often as in the whole
+coverage pass, at least 10,000 times. A loop without any mutant in it, and every such loop with Karma, Tap or `command`, takes the time limit.
 
 ## C# and F#
 

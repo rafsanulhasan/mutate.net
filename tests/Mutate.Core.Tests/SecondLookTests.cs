@@ -137,6 +137,26 @@ public sealed class SecondLookTests : IDisposable
             () => Looks.Select(c => c.Timeout).ShouldBe([Ms(2200)]));
     }
 
+    /// <summary>The clock gave the loop 2.2 s. It gets another look only when its tests alone take most of that by now.</summary>
+    [Theory]
+    [InlineData(1200, 1)]
+    [InlineData(1201, 2)]
+    public async Task A_loop_that_had_a_second_more_than_its_tests_take_now_gets_no_third_look(int baseline, int looks)
+    {
+        Mutant mutant = M(1);
+
+        await RunAsync([mutant], Runner([T("a", 100, 1)], c => c.Mutant != 1 ? s_survived with { Duration = Ms(baseline) } : c.Look ? s_timeout : s_loop), new SchedulerOptions { Concurrency = 1, TimeoutFactor = 2, TimeoutBase = Ms(30_000) });
+
+        Assert.Multiple(
+            () => mutant.Status.ShouldBe(MutantStatus.HitLimit),
+            () => Looks.Length.ShouldBe(looks));
+    }
+
+    [Theory]
+    [InlineData(0, 500)]
+    [InlineData(400, 1100)]
+    public void Slow_tests_have_more_patience(int baseline, int patience) => SchedulerOptions.LoopPatience(Ms(baseline)).ShouldBe(Ms(patience));
+
     [Fact]
     public async Task On_a_machine_that_has_become_slow_a_mutant_gets_three_times_what_its_tests_take_now()
     {

@@ -80,6 +80,9 @@ public sealed class JavaScriptTestRunner : ITestRunner
     private readonly ConcurrentBag<TestServerProcess> _idle = [];
     private readonly ConcurrentBag<TestServerProcess> _all = [];
     private readonly Dictionary<string, string> _testFiles = new(StringComparer.Ordinal);
+    // From the coverage pass: how long each test takes, and how often each mutant's place may be passed, by id.
+    private Dictionary<string, TimeSpan> _baselines = [];
+    private int[]? _loopLimits;
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public JavaScriptTestRunner(JavaScriptTestRunnerOptions options)
@@ -144,7 +147,10 @@ public sealed class JavaScriptTestRunner : ITestRunner
 
             int[] staticHits = [.. root.GetProperty("staticHits").EnumerateArray().Select(h => h.GetInt32())];
             keep = true;
-            return new CoverageResult(tests, staticHits, Ints(root, "staticHitCounts"));
+            var coverage = new CoverageResult(tests, staticHits, Ints(root, "staticHitCounts"));
+            _baselines = tests.DistinctBy(t => t.TestId).ToDictionary(t => t.TestId, t => t.Duration, StringComparer.Ordinal);
+            _loopLimits = LoopLimits(coverage, root.TryGetProperty("mutants", out JsonElement mutants) ? mutants.GetInt32() : process.Mutants);
+            return coverage;
         }
         finally
         {
@@ -167,7 +173,15 @@ public sealed class JavaScriptTestRunner : ITestRunner
     /// sees the mutant in a warm process. Past <paramref name="hitLimit"/> the runtime switch throws out of the loop
     /// and the process stays warm, unless a test command does not end soon after: then the process is replaced.
     /// </remarks>
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, secondLook: false, cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>The loop gets <see cref="SchedulerOptions.LoopPatience"/> to end, and the process then stays warm.</remarks>
+    public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, secondLook: true, cancellationToken);
+
+    private async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await OffContext.Leave();
@@ -185,6 +199,22 @@ public sealed class JavaScriptTestRunner : ITestRunner
         long start = Stopwatch.GetTimestamp();
         try
         {
+            if (hitLimit > 0 && _loopLimits is { } loopLimits && !process.KnowsLoopLimits)
+            {
+                await process.SendAsync(
+                    w =>
+                    {
+                        w.WriteString("cmd", "limits");
+                        w.WriteStartArray("loopLimits");
+                        Array.ForEach(loopLimits, w.WriteNumberValue);
+                        w.WriteEndArray();
+                    },
+                    _options.StartTimeout,
+                    cancellationToken);
+                process.KnowsLoopLimits = true;
+                start = Stopwatch.GetTimestamp();
+            }
+
             JsonElement root = await process.SendAsync(
                 w =>
                 {
@@ -193,6 +223,11 @@ public sealed class JavaScriptTestRunner : ITestRunner
                     if (hitLimit > 0)
                     {
                         w.WriteNumber("hitLimit", hitLimit);
+                        w.WriteStartObject("watch");
+                        // From the start in a second look: what stopped the first time will be past its limit again.
+                        w.WriteNumber("after", secondLook ? 0 : CountAfter(testIds).TotalMilliseconds);
+                        w.WriteNumber("patience", secondLook ? SchedulerOptions.LoopPatience(Baseline(testIds)).TotalMilliseconds : 0);
+                        w.WriteEndObject();
                     }
 
                     if (freshHost)
@@ -227,7 +262,7 @@ public sealed class JavaScriptTestRunner : ITestRunner
                     keep = false;
                 }
 
-                return new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit));
+                return new MutantRunResult(MutantStatus.HitLimit, null, elapsed, root.TryGetProperty("loopStopped", out _) ? MutantRunResult.EndlessLoopReason : MutantRunResult.HitLimitReason(hitLimit));
             }
 
             if (root.TryGetProperty("killedBy", out JsonElement killer) && killer.ValueKind == JsonValueKind.String)
@@ -254,6 +289,31 @@ public sealed class JavaScriptTestRunner : ITestRunner
             await ReturnAsync(process, keep);
         }
     }
+
+    /// <summary>
+    /// How often each mutant's place may be passed while another mutant is active before the run is taken for an endless loop: 100 times
+    /// what all the tests together need, at least 10,000 times. By mutant id.
+    /// </summary>
+    internal static int[] LoopLimits(CoverageResult coverage, int mutants)
+    {
+        var totals = new long[mutants + 1];
+        foreach ((IReadOnlyList<int> ids, IReadOnlyList<int>? counts) in coverage.Tests.Select(t => (t.CoveredMutantIds, t.HitCounts)).Append((coverage.StaticMutantIds, coverage.StaticHitCounts)))
+        {
+            foreach ((int id, int count) in ids.Zip(counts ?? []))
+            {
+                totals[id] += count;
+            }
+        }
+
+        return [.. totals.Select(t => (int)Math.Clamp(t * 100, 10_000, int.MaxValue))];
+    }
+
+    /// <summary>When the tests should have ended, with room to spare: only then are the passes of every place counted.</summary>
+    private TimeSpan CountAfter(IReadOnlyList<string> testIds) =>
+        TimeSpan.FromMilliseconds(250) + (3 * Baseline(testIds));
+
+    /// <summary>How long the tests take without a mutant.</summary>
+    private TimeSpan Baseline(IReadOnlyList<string> testIds) => TimeSpan.FromTicks(testIds.Sum(id => _baselines.GetValueOrDefault(id).Ticks));
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

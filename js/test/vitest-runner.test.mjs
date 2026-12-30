@@ -54,6 +54,19 @@ test('nothing runs after a failure, not even a test of the same file that would 
   assert.equal((await run('fails', 'never ends', 'first')).killedBy, named('fails')[0].id);
 });
 
+test('a loop without the mutant in it stops at its loop limit, and the process stays usable', { timeout: 30_000 }, async () => {
+  // "a - b" never gives 3: the first test is left out, so the endless loop runs. Every place but the active one counts.
+  const mutant = runner.project.mutants.find((m) => m.originalText === 'a + b' && m.replacementText === 'a - b').id;
+  const loopLimits = runner.project.mutants.map(() => 10_000).concat(10_000);
+  const request = { cmd: 'run', mutant, tests: named('never ends'), hitLimit: 2 ** 31 - 1 };
+  const stopped = await runner.handle({ ...request, watch: { after: 100, loopLimits } });
+  assert.deepEqual([stopped.hitLimit, stopped.loopStopped], [true, true]);
+  // The mutant's own limit is not that.
+  const limited = await runner.handle({ ...request, hitLimit: 1_000 });
+  assert.deepEqual([limited.hitLimit, limited.loopStopped], [true, undefined]);
+  assert.equal((await run('first')).hitLimit, false);
+});
+
 test('a run after a kill starts from nothing', async () => {
   await run('first');
   assert.deepEqual(await run('weak'), { killedBy: null, ran: 1, hitLimit: false });

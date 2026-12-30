@@ -79,11 +79,12 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
 
   const specifications = await vitest.globTestSpecifications();
 
-  function provide(active, capture, hitLimit = 0) {
+  function provide(active, capture, hitLimit = 0, watch = {}) {
     for (const p of vitest.projects) {
       p.provide('mutateActive', active);
       p.provide('mutateCapture', capture);
       p.provide('mutateHitLimit', hitLimit);
+      p.provide('mutateWatch', watch);
     }
   }
 
@@ -123,8 +124,8 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
   }
 
   // Tests are ids from the coverage pass, or { id, file } when this process did not run the coverage pass itself.
-  async function runMutant(mutant, tests, hitLimit = 0) {
-    provide(mutant, false, hitLimit);
+  async function runMutant(mutant, tests, hitLimit = 0, watch = {}) {
+    provide(mutant, false, hitLimit, watch);
     stopAtFailure(true);
     results.clear();
     const byFile = new Map();
@@ -145,7 +146,13 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
     const specs = [...files].map(([file, ids]) => byFile.get(file).project.createSpecification(file, { testIds: ids }));
     let killedBy = null;
     let limitReached = false;
-    const hitLimitIn = (test) => test.meta()?.mutateHitLimit === true || (test.result().errors ?? []).some(isHitLimitError);
+    let loopStopped = false;
+    /** Whether a limit stopped the test or the file with this meta, and which. */
+    const stopIn = (meta) => {
+      loopStopped ||= meta?.mutateHitLimit === 'loop';
+      return meta?.mutateHitLimit !== undefined;
+    };
+    const hitLimitIn = (test) => stopIn(test.meta()) || (test.result().errors ?? []).some(isHitLimitError);
     onResult = (test) => {
       if (hitLimit && hitLimitIn(test)) limitReached = true;
       if (wanted.has(test.id) && test.result().state === 'failed' && killedBy === null) {
@@ -179,10 +186,10 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
     // Past its hit limit the mutant threw to break out of a loop: the runner reports it as a timeout, not a kill.
     if (hitLimit && !limitReached) {
       limitReached = [...results.values()].some(hitLimitIn)
-        || (run?.testModules ?? []).some((module) => module.meta()?.mutateHitLimit === true || module.errors().some(isHitLimitError));
+        || (run?.testModules ?? []).some((module) => stopIn(module.meta()) || module.errors().some(isHitLimitError));
     }
 
-    return { killedBy, ran: [...results.keys()].filter((id) => wanted.has(id)).length, hitLimit: limitReached };
+    return { killedBy, ran: [...results.keys()].filter((id) => wanted.has(id)).length, hitLimit: limitReached, ...(loopStopped && { loopStopped }) };
   }
 
   const testFiles = new Map();
@@ -197,7 +204,7 @@ export async function startVitestRunner({ root, mutate = [], excludeMutators = [
           return result;
         }
         case 'run':
-          return runMutant(request.mutant, request.tests, request.hitLimit ?? 0);
+          return runMutant(request.mutant, request.tests, request.hitLimit ?? 0, request.watch);
         case 'exit':
           await vitest.close();
           return { closed: true };
