@@ -30,6 +30,9 @@ public abstract class TestHost : IAsyncDisposable
     /// <summary>The host's process id, also after it has ended.</summary>
     public abstract int ProcessId { get; }
 
+    /// <summary>Whether a mutant ran in this process before. Something of it, such as a thread, can still be there.</summary>
+    public bool RanMutant { get; set; }
+
     /// <summary>
     /// Mutants judged in this host since its killing tests last passed without a mutant, with the test that killed each
     /// one (null for a survivor).

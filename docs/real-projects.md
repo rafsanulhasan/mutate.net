@@ -39,6 +39,8 @@ A sample of 100 verdicts, 40 killed and 60 survived, was then checked against th
 
 - **MoreLINQ** asks in `global.json` for an SDK that few machines have. The script lets it use a newer one, and turns off a style rule that only the newer SDK has.
 - **YamlDotNet** needs its git submodule `YamlDotNet.Test/yaml-test-suite`.
+- **Scriban** runs without its test class `TestAot`, in all three tools. Its one test publishes another project with `dotnet publish` for several seconds and never runs the
+  mutated code, but every mutant that all tests cover would wait for it.
 - The others run as they are.
 
 ## What they found
@@ -50,6 +52,8 @@ These were fixed in Preview 9 because one of these projects showed them:
 - The second look gave tests with threads 60 seconds each, and a run seemed to stand still (Polly).
 - After many timeouts a long run went on with a single test host (Polly).
 - The two `Debug.Assert` mutants above (Polly), and the tests that depend on their order (Mapster).
+- A thread that one mutant left behind could end the test process during a later mutant, which then counted as a runtime error (YamlDotNet).
+- After a mutant that filled the memory, the run went on with one or two test hosts until its end (Scriban: 76 minutes before the fix, 45 after it).
 
 ## Repeat it
 

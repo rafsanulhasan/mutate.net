@@ -122,7 +122,7 @@ public sealed class HostMemoryTests
         machine.Sizes[1] = 200;
         (await pool.MayStartAsync(first: false, Token)).ShouldBeFalse();
 
-        // Two of them are gone; the largest one stays the measure.
+        // Two of them are gone; what the large one took stays the measure.
         machine.End(pool, 1);
         machine.End(pool, 2);
         (await pool.MayStartAsync(first: false, Token)).ShouldBeTrue();
@@ -134,6 +134,60 @@ public sealed class HostMemoryTests
         pool.Failed();
         pool.Starting();
         (await pool.MayStartAsync(first: false, Token)).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task A_process_that_fills_the_memory_is_no_measure_for_the_others()
+    {
+        var machine = new Machine(1000, 100);
+        HostMemory.Pool pool = machine.Memory.Join(Nothing);
+        for (int pid = 1; pid <= 4; pid++)
+        {
+            (await pool.MayStartAsync(first: pid == 1, Token)).ShouldBeTrue();
+            machine.Run(pool, pid);
+        }
+
+        // A mutant in the fourth one takes all there is, and then that process is gone.
+        machine.Sizes[4] = 550;
+        (await pool.MayStartAsync(first: false, Token)).ShouldBeFalse();
+        machine.End(pool, 4);
+
+        (await pool.MayStartAsync(first: false, Token)).ShouldBeTrue();
+        pool.Failed();
+
+        // Many processes later the first ones are forgotten.
+        machine.Size = 200;
+        for (int pid = 100; pid < 140; pid++)
+        {
+            (await pool.MayStartAsync(first: false, Token)).ShouldBeTrue();
+            machine.Run(pool, pid);
+            (await pool.MayStartAsync(first: false, Token)).ShouldBeFalse();
+            machine.End(pool, pid);
+        }
+
+        pool.NotEnough().Message.ShouldContain("a test process takes about 200 MB");
+    }
+
+    [Fact]
+    public async Task One_more_process_may_run_again_after_a_minute_without_a_loss()
+    {
+        var machine = new Machine(1000, 300);
+        HostMemory.Pool pool = machine.Memory.Join(Nothing);
+        await FillAsync(machine, pool);
+        machine.Kills = 9;
+        pool.LostOne().ShouldBeTrue();
+        pool.LostOne().ShouldBeTrue();
+        machine.End(pool, 1);
+        machine.End(pool, 2);
+
+        machine.Now += TimeSpan.FromSeconds(59);
+        (await pool.MayStartAsync(first: false, Token)).ShouldBeFalse();
+        machine.Now += TimeSpan.FromSeconds(1);
+        (await pool.MayStartAsync(first: false, Token)).ShouldBeTrue();
+        machine.Run(pool, 7);
+        (await pool.MayStartAsync(first: false, Token)).ShouldBeFalse("one more each minute");
+        machine.Now += TimeSpan.FromMinutes(1);
+        (await pool.MayStartAsync(first: false, Token)).ShouldBeTrue();
     }
 
     [Fact]

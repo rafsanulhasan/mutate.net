@@ -54,9 +54,12 @@ def clone(project, tool):
 
 def command(tool, project, folder, report, concurrency):
     framework = project["framework"]
+    # A class of tests that never run the project's own code, but take longer than all others.
+    without = project.get("withoutTestClass")
     if tool == "mutate":
         return folder, [TOOL, "run", "--project", project["project"], "-t", project["tests"], "--framework", framework, "--concurrency", str(concurrency),
-                        "--output", report, "--no-cache", "--no-result-cache", "--no-code-coverage", "--reporter", "json", "--timings"]
+                        "--output", report, "--no-cache", "--no-result-cache", "--no-code-coverage", "--reporter", "json", "--timings",
+                        *(["--test-filter", f"FullyQualifiedName!~{without}"] if without else [])]
     if tool == "mutato":
         # What its last run left; verdicts must not come from there.
         for directory, folders, _ in os.walk(folder):
@@ -64,9 +67,15 @@ def command(tool, project, folder, report, concurrency):
                 folders.remove(name)
                 shutil.rmtree(f"{directory}/{name}")
         return folder, ["mutato", "--project", project["project"], "--test-project", project["tests"], "--target-framework", framework,
-                        "--workers", str(concurrency), "--plain", "--no-history", "--no-html", "--json", f"{report}/report.json"]
+                        "--workers", str(concurrency), "--plain", "--no-history", "--no-html", "--json", f"{report}/report.json",
+                        *(["--exclude-test-class", without] if without else [])]
+    settings = []
+    if without:
+        with open(f"{report}/stryker-config.json", "w", encoding="utf-8") as file:
+            json.dump({"stryker-config": {"test-case-filter": f"FullyQualifiedName!~{without}"}}, file)
+        settings = ["-f", f"{report}/stryker-config.json"]
     return os.path.dirname(f"{folder}/{project['tests']}"), ["dotnet-stryker", "--skip-version-check", "-p", os.path.basename(project["project"]),
-                                                            "--target-framework", framework, "--concurrency", str(concurrency), "-r", "json", "-O", report]
+                                                            "--target-framework", framework, "--concurrency", str(concurrency), "-r", "json", "-O", report, *settings]
 
 
 def measure(directory, line, output):
@@ -147,8 +156,8 @@ def main():
             first = None
             for run in range(1, args.runs + 1):
                 report = f"{WORK}/reports/{project['name']}-{tool}-{run}"
-                directory, line = command(tool, project, folder, report, args.concurrency)
                 os.makedirs(report, exist_ok=True)
+                directory, line = command(tool, project, folder, report, args.concurrency)
                 result = measure(directory, line, f"{report}/output.txt")
                 output = open(f"{report}/output.txt", encoding="utf-8", errors="replace").read()
                 entry = {"project": project["name"], "revision": project["revision"], "tool": tool, "run": run, "concurrency": args.concurrency, **result}

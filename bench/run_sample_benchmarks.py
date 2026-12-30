@@ -7,7 +7,7 @@ and appends one JSON line per measured run to the results file: time, CPU and me
 
 Scenario names are <language>-<sample>-<suite>-<tool>. The suites are `unit`, `all` (unit and integration tests) and,
 for F#, `property` (all plus the FsCheck tests); `kind-*` are the C# Bank's other test projects. mutate.net runs the Calculator once to warm up and then
---runs times. The Bank and the other tools take minutes to hours and run once.
+--runs times. The Bank and the other tools take minutes to hours and run once, or MUTATE_BENCH_BANK_RUNS times.
 Every project is copied first; a unit suite is a copy without the integration tests.
 
 Needs a Release build of src/Mutate.Tool (or MUTATE_TOOL, the path of an installed dotnet-mutate) after npm ci in js, npm ci in the TypeScript samples, and on PATH: dotnet with
@@ -41,6 +41,12 @@ GOOGLETEST = f"{WORK}/googletest"
 # Keeps the assemblies that mutate.net and Mutato compiled ahead of time in the run before, as a user's second run finds them.
 WARM = bool(os.environ.get("MUTATE_BENCH_WARM"))
 BANK_RUNS = int(os.environ.get("MUTATE_BENCH_BANK_RUNS", "1"))
+
+
+def is_quick(name):
+    """These runs take seconds, so they get a run to warm up first, and more runs."""
+    return "-calculator-" in name and name.endswith(("-mutate", "-mutato"))
+
 
 Scenario = collections.namedtuple("Scenario", "name directory command counts runs")
 
@@ -218,7 +224,7 @@ def scenarios(runs):
     found = []
 
     def add(name, directory, command, counts):
-        found.append(Scenario(name, directory, command, counts, runs if "-calculator-" in name and name.endswith(("-mutate", "-mutato")) else BANK_RUNS))
+        found.append(Scenario(name, directory, command, counts, runs if is_quick(name) else BANK_RUNS))
 
     def mutate(name, directory, project, *options):
         report = f"{WORK}/reports/{name}"
@@ -370,6 +376,7 @@ def main():
     os.makedirs(WORK, exist_ok=True)
     for props in glob.glob(f"{SAMPLES}/Directory.*"):
         shutil.copy(props, WORK)
+    failed = []
     for scenario in scenarios(args.runs):
         if not any(fnmatch.fnmatch(scenario.name, pattern) for pattern in args.only):
             continue
@@ -377,7 +384,7 @@ def main():
             print(scenario.name)
             continue
         directory = scenario.directory()
-        for run in range(0 if scenario.runs > 1 else 1, scenario.runs + 1):
+        for run in range(0 if scenario.runs > 1 and is_quick(scenario.name) else 1, scenario.runs + 1):
             if re.match(r"c(pp)?-.*-mutate$", scenario.name):  # Mull builds from nothing each time, so mutate.net does too.
                 shutil.rmtree(f"{WORK}/reports/{scenario.name}", ignore_errors=True)
             result = measure(scenario, directory)
@@ -385,12 +392,17 @@ def main():
             try:
                 result["counts"] = scenario.counts(output, directory)
             except (OSError, ValueError, IndexError, KeyError) as error:
-                sys.exit(f"{scenario.name} wrote no report ({error!r}):\n{output[-1500:]}")
+                # The others still run: all of them together take many hours.
+                print(f"{scenario.name} run {run} wrote no report ({error!r}):\n{output[-1500:]}", flush=True)
+                failed.append(scenario.name)
+                break
             print(f"{scenario.name} run {run}: {result['wallMs'] / 1000:.1f} s wall, {result['cpuMs'] / 1000:.0f} s CPU, "
                   f"{result['peakRssMb']:.0f} MB, exit {result['exitCode']}, {result['counts']}", flush=True)
             if run > 0 and args.results:
                 with open(args.results, "a", encoding="utf-8") as f:
                     f.write(json.dumps({"name": scenario.name, "run": run, **result}) + "\n")
+    if failed:
+        sys.exit("No report from: " + ", ".join(failed))
 
 
 if __name__ == "__main__":
