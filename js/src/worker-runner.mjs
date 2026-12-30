@@ -7,6 +7,8 @@ import { analyzeProject, findFiles } from './project.mjs';
 import { createSandbox } from './sandbox.mjs';
 
 const OUTPUT_TAIL = 4000;
+/** How long a process that has ended may still have output on its way. */
+const LAST_WORDS_MS = 500;
 
 class WorkerExit extends Error {}
 
@@ -23,9 +25,15 @@ class Worker {
     this.child.stderr.setEncoding('utf8').on('data', keep);
     this.child.on('message', (message) => this.settle(message));
     this.child.on('error', (error) => this.fail(error));
-    this.child.on('close', (code, signal) => {
+    const ended = (code, signal) => {
+      clearTimeout(this.lastWords);
       this.closed = true;
-      this.fail(new WorkerExit(`The test process ended with ${signal ? `signal ${signal}` : `exit code ${code}`}. ${this.output.trim()}`.trim()));
+      if (!this.failure) this.fail(new WorkerExit(`The test process ended with ${signal ? `signal ${signal}` : `exit code ${code}`}. ${this.output.trim()}`.trim()));
+    };
+    this.child.on('close', ended);
+    // "close" also waits for whatever the process started and gave its output to (a browser, a server), which may live on.
+    this.child.on('exit', (code, signal) => {
+      if (!this.closed) this.lastWords = setTimeout(ended, LAST_WORDS_MS, code, signal);
     });
   }
 
@@ -56,7 +64,8 @@ class Worker {
 
   /** Ends the process. With `gently` it may close what it started (a browser) first. */
   kill(gently) {
-    this.child.removeAllListeners('close');
+    this.child.removeAllListeners('close').removeAllListeners('exit');
+    clearTimeout(this.lastWords);
     if (this.closed) return;
     if (gently && this.child.connected) this.child.disconnect();
     else this.child.kill('SIGKILL');

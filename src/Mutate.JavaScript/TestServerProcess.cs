@@ -7,7 +7,8 @@ using MutateNet.Core;
 namespace MutateNet.JavaScript;
 
 /// <summary>Thrown when a test server does not answer within its time limit. The process is killed.</summary>
-public sealed class TestServerTimeoutException(TimeSpan timeout) : Exception($"The test runner did not answer within {timeout.TotalMilliseconds:0} ms.");
+public sealed class TestServerTimeoutException(TimeSpan timeout, string output = "")
+    : Exception($"The test runner did not answer within {timeout.TotalMilliseconds:0} ms. {output}".Trim());
 
 /// <summary>Thrown when a test server fails to start or exits before answering.</summary>
 public sealed class TestServerFailedException(string message) : Exception(message);
@@ -117,7 +118,7 @@ internal sealed class TestServerProcess : IAsyncDisposable
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             Kill();
-            throw new TestServerTimeoutException(timeout);
+            throw new TestServerTimeoutException(timeout, _stderr.ToString());
         }
     }
 

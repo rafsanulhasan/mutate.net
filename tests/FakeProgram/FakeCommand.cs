@@ -92,9 +92,25 @@ public sealed class FakeCommand : IDisposable
     private List<FakeCall> Read(string pattern) =>
     [
         .. Directory.GetFiles(_folder, pattern)
-            .Select(f => JsonSerializer.Deserialize<FakeCall>(File.ReadAllText(f))!)
+            .Select(f => JsonSerializer.Deserialize<FakeCall>(ReadWhole(f))!)
             .OrderBy(c => c.Started),
     ];
+
+    /// <summary>Reads a file that its writer, or a virus scanner on Windows, may still have open.</summary>
+    private static string ReadWhole(string file)
+    {
+        for (int tries = 1; ; tries++)
+        {
+            try
+            {
+                return File.ReadAllText(file);
+            }
+            catch (IOException) when (tries < 100)
+            {
+                Thread.Sleep(20);
+            }
+        }
+    }
 
     public void Dispose()
     {

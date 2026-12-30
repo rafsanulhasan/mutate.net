@@ -386,11 +386,21 @@ public sealed class ReadAccessTests
         await using var dashboard = new ListeningDashboard();
         await dashboard.StartAsync();
         var feed = new HubLiveFeed(new Browser(dashboard.Address + "/", "live"));
+        bool stopped = false;
         var back = new TaskCompletionSource();
         var news = new TaskCompletionSource<LiveRunNews>();
-        await using IAsyncDisposable watch = await feed.WatchAsync(null, n => { news.TrySetResult(n); return Task.CompletedTask; }, () => { back.TrySetResult(); return Task.CompletedTask; });
+        await using IAsyncDisposable watch = await feed.WatchAsync(null, n => { news.TrySetResult(n); return Task.CompletedTask; }, () =>
+        {
+            // The page may come back to the old dashboard first, while that one is still stopping.
+            if (Volatile.Read(ref stopped))
+            {
+                back.TrySetResult();
+            }
 
-        await dashboard.RestartAsync();
+            return Task.CompletedTask;
+        });
+
+        await dashboard.RestartAsync(_ => Volatile.Write(ref stopped, true));
 
         // The page tries again after 0, 2, 4, 6, 8 and 10 seconds, and a busy machine needs seconds for each try.
         await back.Task.WaitAsync(TimeSpan.FromMinutes(2), Token);
