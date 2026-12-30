@@ -229,7 +229,7 @@ public sealed class VsTestHostTests
 
         VsTestHost.SetEnvironment(environment, "page.ctl");
 
-        Assert.Equal(new Dictionary<string, string?> { ["MUTATE_CONTROL_FILE"] = "page.ctl", ["PATH"] = "x", ["DOTNET_TieredPGO"] = "0", ["DOTNET_GCgen0size"] = "0x1000000" }, environment);
+        Assert.Equal(new Dictionary<string, string?> { ["MUTATE_CONTROL_FILE"] = "page.ctl", ["PATH"] = "x", ["DOTNET_TieredPGO"] = "0", ["DOTNET_GCgen0size"] = "0x1000000", ["DOTNET_Thread_DefaultStackSize"] = "0x800000" }, environment);
     }
 
     [Theory]
@@ -243,6 +243,19 @@ public sealed class VsTestHostTests
         Should.NotThrow(() => VsTestHost.SetEnvironment(environment, "page.ctl"));
 
         environment.GetValueOrDefault("DOTNET_GCgen0size").ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData("DOTNET_Thread_DefaultStackSize", "100000", "100000")]
+    [InlineData("COMPlus_Thread_DefaultStackSize", "100000", null)]
+    [InlineData("DOTNET_Thread_DefaultStackSize", "", "0x800000")]
+    public void A_stack_size_that_the_user_set_stays(string name, string value, string? expected)
+    {
+        var environment = new Dictionary<string, string?> { [name] = value };
+
+        Should.NotThrow(() => VsTestHost.SetEnvironment(environment, "page.ctl"));
+
+        environment.GetValueOrDefault("DOTNET_Thread_DefaultStackSize").ShouldBe(expected);
     }
 
     [Fact]

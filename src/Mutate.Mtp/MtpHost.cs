@@ -244,15 +244,17 @@ public sealed class MtpHost : TestHost
         options.EnvironmentVariables["MUTATE_ACTIVE_MUTANT"] = null;
         options.EnvironmentVariables["MUTATE_CAPTURE_COVERAGE"] = null;
         options.EnvironmentVariables["DOTNET_TieredPGO"] = "0";
-        HostGarbage.Limit(
-            name => options.EnvironmentVariables.TryGetValue(name, out string? value) ? value : Environment.GetEnvironmentVariable(name),
-            (name, value) => options.EnvironmentVariables[name] = value);
+        HostGarbage.Limit(Read, Set);
+        HostStack.Enlarge(Read, Set);
         foreach (string report in s_disabledReports)
         {
             options.EnvironmentVariables[report] = "true";
         }
 
         return options;
+
+        string? Read(string name) => options.EnvironmentVariables.TryGetValue(name, out string? value) ? value : Environment.GetEnvironmentVariable(name);
+        void Set(string name, string value) => options.EnvironmentVariables[name] = value;
     }
 
     /// <inheritdoc />
