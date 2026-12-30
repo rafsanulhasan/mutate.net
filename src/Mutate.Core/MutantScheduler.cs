@@ -536,7 +536,8 @@ public static class MutantScheduler
         // Every stopped mutant of the batch gets its second look. Until then it is unconfirmed, and stays so when the run ends before.
         async Task LookAgainAsync(IReadOnlyCollection<Job> batch)
         {
-            List<Job> stopped = [.. batch.Where(j => stops.ContainsKey(j.Mutant.Id))];
+            // The slowest first: a loop that has to wait for the clock would otherwise go on alone at the end.
+            List<Job> stopped = [.. batch.Where(j => stops.ContainsKey(j.Mutant.Id)).OrderByDescending(j => stops[j.Mutant.Id].Duration)];
             if (stopped.Count == 0 || cancellationToken.IsCancellationRequested || outOfMemory is not null)
             {
                 return;

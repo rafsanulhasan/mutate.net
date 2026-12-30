@@ -2737,7 +2737,7 @@ public static class CliApp
         };
     }
 
-    /// <summary>Lets a progress line through every 10% or every 15 seconds, and at the end, so a long phase never looks stuck.</summary>
+    /// <summary>Lets a progress line through every 10% or every 15 seconds, and once at the end, so a long phase never looks stuck.</summary>
     private sealed class ProgressThrottle(TimeProvider time)
     {
         private static readonly TimeSpan s_interval = TimeSpan.FromSeconds(15);
@@ -2747,7 +2747,8 @@ public static class CliApp
         public bool ShouldShow(int done, int total)
         {
             int percent = done * 100 / Math.Max(1, total);
-            if (done < total && percent < _lastPercent + 10 && time.GetElapsedTime(_lastTime) < s_interval)
+            bool ends = done == total && _lastPercent < 100;
+            if (!ends && percent < _lastPercent + 10 && time.GetElapsedTime(_lastTime) < s_interval)
             {
                 return false;
             }
