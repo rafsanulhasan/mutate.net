@@ -50,7 +50,4 @@ if (File.Exists(Path.Combine(AppContext.BaseDirectory, "starts-child")))
 ITestApplicationBuilder builder = await TestApplication.CreateBuilderAsync(args);
 builder.RegisterTestFramework(_ => new TestFrameworkCapabilities(), (_, _) => new ScriptedFramework());
 using ITestApplication application = await builder.BuildAsync();
-int exitCode = await application.RunAsync();
-// Only there when it was asked to end, not killed.
-await File.WriteAllTextAsync(Path.Combine(AppContext.BaseDirectory, "ended"), "");
-return exitCode;
+return await application.RunAsync();

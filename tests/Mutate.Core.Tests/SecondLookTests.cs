@@ -87,6 +87,14 @@ public sealed class SecondLookTests : IDisposable
     }
 
     [Fact]
+    public async Task The_mutant_that_took_longest_has_its_second_look_first()
+    {
+        await RunAsync([M(1), M(2), M(3)], Runner([T("a", 100, 1, 2, 3)], c => c.Mutant == 0 ? s_survived : s_loop with { Duration = Ms(c.Mutant == 2 ? 900 : c.Mutant) }));
+
+        Looks.Select(c => c.Mutant).ShouldBe([2, 3, 1]);
+    }
+
+    [Fact]
     public async Task A_loop_that_is_only_longer_survives_when_its_tests_pass()
     {
         Mutant mutant = M(1);
