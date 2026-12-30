@@ -78,7 +78,7 @@ for 2 minutes, so prefer `both` with a higher `--timeout-ms` for code with locks
 
 ## C# and F#
 
-Three more things end with the reason "Hit limit reached", in the modes `both` and `hit-limit`:
+More things end with the reason "Hit limit reached", in the modes `both` and `hit-limit`:
 
 - **A loop whose own mutant is not in it.** `while (i < n)` can become endless because of a mutant above the loop, which then runs once. When a run takes longer
   than expected (0.25 s plus three times its tests' normal time), every mutant's place in the code starts to count, and the run stops when one is passed 100 times as
@@ -87,8 +87,13 @@ Three more things end with the reason "Hit limit reached", in the modes `both` a
   process.
 - **A test beside the one that failed.** When one test has killed the mutant and another is still in an endless loop, that one is stopped the same way. The
   mutant stays killed.
+- **A loop, or a method that calls itself, without any mutant in it,** such as one in a file that `--mutate` leaves out. mutate.net adds guards to the mutated
+  assembly: every loop counts its passes, and every method that can call itself counts its calls and checks the stack. They too count only when a run takes longer
+  than expected, with a limit of 100 times the count of the whole coverage pass, at least 10,000, so a long loop that is correct has a limit that fits it.
 
-A loop without any mutant in it still takes the time limit.
+`mutate-report.json` says in `stoppedBy` what stopped a mutant: `hit limit`, `loop watch` (another mutant's place), `loop guard`, `recursion` or `time limit`.
+
+`--no-guards` (`"guards": false`) leaves the guards out. A loop without a mutant then takes the time limit, and endless recursion without one ends the test process.
 
 ## Moving from preview8
 

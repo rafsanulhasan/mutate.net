@@ -11,7 +11,7 @@ Status: **done**, **in progress**, **not started** (planned for the release that
 | --- | --- | --- |
 | [1.0](#10) | The stable release | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 and 9.2 done, 9.3 in progress, 9.4 to 9.6 not started |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 to 9.3 done, 9.4 to 9.6 not started |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
@@ -52,7 +52,7 @@ Done when no serious bug is open, and people outside the project have run it on 
 
 ## Preview 9
 
-Status: in progress. 9.1 and 9.2 are done, 9.3 is in progress (the score rule is done, the guards are not), 9.4 to 9.6 are not started.
+Status: in progress. 9.1 and 9.2 are done, 9.3 is done, 9.4 to 9.6 are not started.
 
 Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
@@ -64,7 +64,7 @@ no dates, because 9.5 depends on causes that are not known yet.
 | --- | --- | --- | --- |
 | [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac ([PR 140](https://github.com/rafsanulhasan/mutate.net/pull/140), [141](https://github.com/rafsanulhasan/mutate.net/pull/141)) |
 | [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done ([PR 145](https://github.com/rafsanulhasan/mutate.net/pull/145)) |
-| [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | in progress: the score rule is done, the guards are next |
+| [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | done ([PR 150](https://github.com/rafsanulhasan/mutate.net/pull/150), [151](https://github.com/rafsanulhasan/mutate.net/pull/151)) |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | not started; after 9.3 |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | not started; can go beside 9.3 and 9.4 |
 | [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | not started; last |
@@ -188,8 +188,8 @@ Every single mutant counted the same in all five runs. One that never ends is fo
 same. The runs found two faults, both fixed: with little memory left, the last mutants of a C# run could wait forever for a free test process, and one of the Bank's
 tests used an id without letters, so an upper-case mutant depended on chance.
 
-Next are the guards for C# and F#, in a pull request of their own: a counter in every loop, and a check of the stack in methods that call themselves, so that a loop
-without a mutant in it no longer waits for the time limit.
+The guards for C# and F# came with it: a counter in every loop, and a check of the stack in methods that call themselves, so that a loop without a mutant in it no
+longer waits for the time limit. The other languages have no guards.
 
 ### 9.4 Mutants and settings
 

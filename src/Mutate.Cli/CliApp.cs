@@ -310,6 +310,9 @@ public static class CliApp
                                         C#, F#: how long Playwright waits by default for an element or a page
                                         (default: 5000; 0: its own 30000), so that a killed mutant does not take
                                         half a minute. A time the tests set themselves still applies.
+              --no-guards               C#, F#: don't add guards to the mutated assembly. They find endless loops and
+                                        endless recursion that no mutant is in; without them such a mutant takes its
+                                        whole time limit or ends the test process.
               --no-precompile           C#, F#: don't compile the tests ahead of time. By default their copy is compiled
                                         to machine code once, so that each new test process starts faster; the first
                                         run fetches the compiler, a NuGet package of 26 MB, and goes on without it
@@ -1453,7 +1456,7 @@ public static class CliApp
                         ProjectDirectory = projectDirectory,
                         Concurrency = schedulerOptions.MaxConcurrency ?? schedulerOptions.Concurrency,
                     })],
-                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, runOptions.Memory, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, cache is null ? null : inputs, steps, host),
+                    _ => MtpRunners(result, testApplications, outputDirectory, schedulerOptions, commandLine.Has("--keep-work"), testFilter, runOptions.RunSettings, runOptions.PropertySeed, runOptions.PlaywrightTimeout, runOptions.Precompiler, runOptions.Guards, runOptions.Memory, TestLibraryMutators.HasThreadedTests(filter) || browserTests, architecture, cache is null ? null : inputs, steps, host),
                 };
                 testing = await TestMutantsAsync(result, runners, schedulerOptions, steps, host.Time, cancellationToken);
                 if (runners is [PythonTestRunner pythonRunner])
@@ -1760,6 +1763,9 @@ public static class CliApp
         /// <summary>Compiles .NET tests ahead of time; null with <c>--no-precompile</c>.</summary>
         internal Precompiler? Precompiler { get; init; }
 
+        /// <summary>Whether the mutated assemblies get guards for loops and recursion; never with <c>--no-guards</c> or without a hit limit.</summary>
+        internal bool Guards { get; init; }
+
         /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
         internal bool TimeoutGiven { get; init; }
 
@@ -2030,6 +2036,7 @@ public static class CliApp
             RunSettings = runSettings,
             PlaywrightTimeout = playwrightTimeout == 0 ? null : TimeSpan.FromMilliseconds(playwrightTimeout),
             CodeCoverage = !commandLine.Has("--no-code-coverage") && config.CodeCoverage != false,
+            Guards = !commandLine.Has("--no-guards") && config.Guards != false && loopDetection != LoopDetection.Timeout && schedulerOptions.HitLimitFactor > 0,
             Precompiler = commandLine.Has("--no-precompile") || config.Precompile == false ? null : new Precompiler(),
             TimeoutGiven = commandLine.Value("--timeout-ms") is not null || config.TimeoutMs is not null,
             Live = live,
@@ -2505,12 +2512,13 @@ public static class CliApp
         return found;
     }
 
-    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, HostMemory memory, bool hitCountsVary, ArchitectureTestSelection architecture, VerdictInputs? inputs, StepReporter steps, CliHost host)
+    private static List<ITestRunner> MtpRunners(MutationBuildResult result, List<string> testApplications, string outputDirectory, SchedulerOptions options, bool keepWork, TestFilter? commandLineFilter, RunSettingsSelection runSettings, long? propertySeed, TimeSpan? playwrightTimeout, Precompiler? precompiler, bool addGuards, HostMemory memory, bool hitCountsVary, ArchitectureTestSelection architecture, VerdictInputs? inputs, StepReporter steps, CliHost host)
     {
         memory.Limited = LittleMemoryPrinter(steps);
         // Sandboxes a crashed or killed run left behind: each is a copy of a test output.
         TestSandbox.TryDeleteDirectory(Path.Combine(outputDirectory, "work"));
         int mutantCount = result.Mutants.Max(m => m.Id);
+        LoopGuards? guards = addGuards ? new LoopGuards(mutantCount) : null;
         IReadOnlyDictionary<int, string> mutantFiles = VerdictInputs.FilesOf([result]);
         var runners = new List<ITestRunner>();
         for (int i = 0; i < testApplications.Count; i++)
@@ -2534,6 +2542,7 @@ public static class CliApp
                 PropertySeed = propertySeed,
                 HitCountsVary = hitCountsVary,
                 Precompiler = precompiler,
+                Guards = guards,
                 Memory = memory,
                 PlaywrightTimeout = playwrightTimeout,
                 PlaywrightTimeoutSet = PlaywrightTimeoutPrinter(steps, testApplications[i], playwrightTimeout),

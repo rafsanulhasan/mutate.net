@@ -235,6 +235,12 @@ public sealed class MutateConfig
     public int? PlaywrightTimeoutMs { get; set; }
 
     /// <summary>
+    /// C# and F#: add guards to the mutated assembly, which find endless loops and endless recursion that no mutant is in (default true;
+    /// false: <c>--no-guards</c>).
+    /// </summary>
+    public bool? Guards { get; set; }
+
+    /// <summary>
     /// C# and F#: compile the copy of the tests ahead of time, so that new test processes start faster (default true;
     /// false: <c>--no-precompile</c>).
     /// </summary>
