@@ -2264,8 +2264,50 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         };
         await using MtpTestRunner runner = NewRunner(Options(memory: memory.Shared), platforms);
 
+        if (!coverage)
+        {
+            // One or two mutants can be the reason themselves.
+            for (int i = 0; i < MtpTestRunner.MaxLostInARow - 1; i++)
+            {
+                MutantRunResult lost = await runner.RunMutantAsync(1, ["a"], s_long, Token);
+                (lost.Status, lost.Reason).ShouldBe((MutantStatus.RuntimeError, MtpTestRunner.OutOfMemoryReason));
+            }
+        }
+
         (await Should.ThrowAsync<NotEnoughMemoryException>(() => coverage ? runner.RunCoveragePassAsync(Token) : runner.RunMutantAsync(1, ["a"], s_long, Token)))
             .Message.ShouldStartWith("Not enough memory: the system ended test processes again and again, also with only 1 at a time.");
+    }
+
+    [Fact]
+    public async Task Mutants_that_fill_the_memory_do_not_end_the_run_while_others_run()
+    {
+        var memory = new Memory { Total = 1000 };
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1))
+        {
+            Configure = h => h.BeforeRun = host =>
+            {
+                if (host.ActiveMutant == 2)
+                {
+                    memory.Kills++;
+                    throw new HostFailedException("gone");
+                }
+
+                return Task.CompletedTask;
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(memory: memory.Shared), platforms);
+
+        var verdicts = new List<MutantStatus>();
+        await Should.NotThrowAsync(async () =>
+        {
+            for (int i = 0; i < MtpTestRunner.MaxLostInARow + 1; i++)
+            {
+                verdicts.Add((await runner.RunMutantAsync(2, ["a"], s_long, Token)).Status);
+                verdicts.Add((await runner.RunMutantAsync(1, ["a"], s_long, Token)).Status);
+            }
+        });
+
+        verdicts.Distinct().ShouldBe([MutantStatus.RuntimeError, MutantStatus.Killed]);
     }
 
     [Fact]

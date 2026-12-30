@@ -158,6 +158,7 @@ public sealed class MtpTestRunner : ITestRunner
     // The mutants that survived in a warm host, and whether the project keeps state in the process at all.
     private readonly ConcurrentDictionary<int, bool> _survivedWarm = new();
     private bool _keepsState;
+    private int _lostInARow;
     private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlySet<string>>>> _failuresTogether = new(StringComparer.Ordinal);
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
@@ -198,6 +199,12 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>How often a mutant, or a batch of the coverage pass, may lose its host to a lack of memory before the run gives up.</summary>
     internal const int MaxLost = 4;
+
+    /// <summary>How many mutants in a row may lose all their hosts that way before the run gives up.</summary>
+    internal const int MaxLostInARow = 3;
+
+    /// <summary>Why a mutant that lost all its hosts that way has no verdict.</summary>
+    internal const string OutOfMemoryReason = "The system ended every test process of this mutant because memory ran out.";
 
     /// <summary>How the sandbox was filled, once the first host has started.</summary>
     public SandboxStats? Sandbox { get; private set; }
@@ -921,20 +928,24 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>
     /// <see cref="TryRunMutantOnceAsync"/>, again when the system ended the host because memory ran out: that says nothing about the
-    /// mutant. Fewer hosts run by then.
+    /// mutant. Fewer hosts run by then, for a while.
     /// </summary>
     private async Task<StagedRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
         for (int lost = 0; lost < MaxLost; lost++)
         {
             StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost, hitLimit, secondLook, cancellationToken);
-            if (result?.Result.Status != MutantStatus.RuntimeError || !_memory.LostOne())
+            if (result is { Result.Status: not MutantStatus.RuntimeError } || !_memory.LostOne())
             {
+                Volatile.Write(ref _lostInARow, 0);
                 return result;
             }
         }
 
-        throw _memory.NotEnough();
+        // One mutant can fill any memory. When the next ones cannot run either, it is the machine.
+        return Interlocked.Increment(ref _lostInARow) < MaxLostInARow
+            ? new StagedRunResult(new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero, OutOfMemoryReason), stages.Count, stages[^1].Timeout)
+            : throw _memory.NotEnough();
     }
 
     /// <summary>One try at a mutant, all stages in the same host; null when a warm host cannot tell: it fails the killing test without the mutant too, or it crashed.</summary>

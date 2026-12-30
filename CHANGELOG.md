@@ -79,6 +79,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   changed static settings that another expects (206 of Mapster's 4,689 verdicts differed between two runs). Such a kill now counts only when the test passes without the mutant after
   the same tests; otherwise the mutant is tested in an order in which all tests pass. In such a project, a mutant that survives in a warm test process also runs once more in a
   fresh one, since an earlier test can have filled the settings that it changes. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
+- C# and F#: after a mutant that filled the memory, the run went on with one or two test hosts until its end, and one that did so again and again ended the run. Now the number of hosts
+  recovers, and such a mutant is a runtime error (Scriban).
 - C# and F#: when a warm test process crashed, the mutant in it was a runtime error even if a thread of an earlier mutant was the reason (about 5 to 10 of YamlDotNet's 10,912 mutants
   per run, other ones each time). Such a mutant now gets a test process of its own first.
 - C#: a mutant in the condition of a `Debug.Assert` or `Trace.Assert` could survive wrongly once a test had cleared `Trace.Listeners`, since no assertion fails after that in the

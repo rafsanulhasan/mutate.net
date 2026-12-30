@@ -20,6 +20,12 @@ public sealed class HostMemory
     /// <summary>A process with less has only just started.</summary>
     private const long JustStarted = 64 * Megabyte;
 
+    /// <summary>How many processes tell what the next one needs.</summary>
+    private const int Remembered = 32;
+
+    /// <summary>How long no process must be lost until one more may run at once again.</summary>
+    private static readonly TimeSpan s_untilOneMore = TimeSpan.FromMinutes(1);
+
     private static readonly TimeSpan s_betweenLooks = TimeSpan.FromMilliseconds(250);
 
     /// <summary>How long it takes at least until another process goes from one pool to another: each move costs a start.</summary>
@@ -32,13 +38,16 @@ public sealed class HostMemory
     private readonly TimeProvider _time;
     private readonly Lock _lock = new();
     private readonly List<Pool> _pools = [];
-    private long _largest;
+    // The most that each of the last processes took, by process id, and the ids in the order in which they came.
+    private readonly Dictionary<int, long> _sizes = [];
+    private readonly Queue<int> _seen = [];
     private long? _killsSeen;
     private int _starting;
     private int _most = int.MaxValue;
     private long _looked;
     private bool _short;
     private long _moved;
+    private long _limited;
 
     /// <summary>Watches the memory of this machine.</summary>
     public HostMemory()
@@ -106,8 +115,34 @@ public sealed class HostMemory
         ? string.Create(CultureInfo.InvariantCulture, $"note: only {memory.Total / Megabyte} MB of memory here. mutate.net needs about 1 GB for a small project, and more for a large one; the system may end it without a message.")
         : null;
 
-    /// <summary>What a test process needs: the most that one of them took so far.</summary>
-    private long Estimate => _largest < JustStarted ? FirstGuess : _largest;
+    /// <summary>
+    /// What a test process needs: as much as three quarters of the last ones took at most. Not the largest of all: a mutant that fills
+    /// the memory would keep the others from running for the rest of the run.
+    /// </summary>
+    private long Estimate
+    {
+        get
+        {
+            long[] sizes = [.. _sizes.Values.Where(s => s >= JustStarted).Order()];
+            return sizes.Length == 0 ? FirstGuess : sizes[(sizes.Length - 1) * 3 / 4];
+        }
+    }
+
+    private void Remember(int processId, long size)
+    {
+        if (_sizes.TryAdd(processId, size))
+        {
+            _seen.Enqueue(processId);
+            if (_seen.Count > Remembered)
+            {
+                _sizes.Remove(_seen.Dequeue());
+            }
+        }
+        else if (size > _sizes[processId])
+        {
+            _sizes[processId] = size;
+        }
+    }
 
     /// <summary>What stays free: the processes that run go on growing a little, and so does everything else.</summary>
     private static long Reserve(long total) => Math.Min(total / 10, 512 * Megabyte);
@@ -134,6 +169,12 @@ public sealed class HostMemory
         lock (_lock)
         {
             int[] running = [.. _pools.SelectMany(p => p.Processes)];
+            if (_most < int.MaxValue && _time.GetElapsedTime(_limited) >= s_untilOneMore)
+            {
+                _most++;
+                _limited = _time.GetTimestamp();
+            }
+
             if (running.Length + _starting >= _most)
             {
                 TellLimited(running.Length + _starting);
@@ -144,10 +185,15 @@ public sealed class HostMemory
             if (memory.Total > 0)
             {
                 long[] sizes = [.. running.Select(_workingSet)];
-                _largest = sizes.Append(_largest).Max();
+                for (int i = 0; i < running.Length; i++)
+                {
+                    Remember(running[i], sizes[i]);
+                }
+
                 // A process that has only just started will grow to the size of the others.
-                long toCome = sizes.Sum(s => Estimate - s) + (_starting * Estimate);
-                if (memory.Total - memory.Used - Reserve(memory.Total) - toCome < Estimate)
+                long each = Estimate;
+                long toCome = sizes.Sum(s => Math.Max(0, each - s)) + (_starting * each);
+                if (memory.Total - memory.Used - Reserve(memory.Total) - toCome < each)
                 {
                     TellLimited(running.Length + _starting);
                     return false;
@@ -246,6 +292,7 @@ public sealed class HostMemory
                 // One at a time: several can go at once, and each is asked about.
                 _killsSeen++;
                 _most = Math.Max(1, Math.Min(_most, _pools.Sum(p => p.Processes.Count) + _starting) - 1);
+                _limited = _time.GetTimestamp();
             }
 
             return lost;

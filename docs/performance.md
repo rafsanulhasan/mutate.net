@@ -441,7 +441,8 @@ The preview8 column is from another container of the same size. What changed for
 
 C# and F# runs start only as many test hosts as fit in the memory of the machine or the container, also with `--concurrency`. About a tenth stays free. When
 memory gets short, idle hosts end, and a test project that needs a host gets the place of an idle one of another project. If the system ends a
-host all the same, its mutant is tested again with fewer hosts. The run says "memory is short" with the number of hosts.
+host all the same, its mutant is tested again with fewer hosts, and one more may run after each minute without a loss. The run says "memory is short" with the
+number of hosts. A mutant that fills the memory by itself ends as a runtime error, and the run goes on.
 
 `Bank.Application` with all tests, on 4 cores:
 
