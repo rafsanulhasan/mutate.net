@@ -58,7 +58,7 @@ turns all of them off. `skip-callback`, `skip-state-has-changed` and `should-ren
 
 ## Leaving code out
 
-In `@code`, use the usual comment. In markup, use a Razor comment on the line above:
+In `@code`, use the [usual comments](leaving-mutants-out.md). In markup, use a Razor comment on the line above, on the same line, or around several lines:
 
 ```razor
 @* mutate-disable-next-line blazor.remove-output -- shown for debugging only *@

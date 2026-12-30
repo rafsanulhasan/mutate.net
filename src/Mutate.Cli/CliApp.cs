@@ -387,7 +387,7 @@ public static class CliApp
               --mutation-level <level>  Only the mutators a Stryker.NET level runs: Basic, Standard, Advanced or Complete.
 
         Other options:
-          -h, --help                    Show this help.
+          -h, -?, --help                Show this help.
               --version                 Show the version.
 
         Exit codes:

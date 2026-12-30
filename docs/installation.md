@@ -104,7 +104,7 @@ dotnet tool install --global dotnet-mutate --prerelease
 dotnet mutate
 ```
 
-Per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`. This package always has
+Per repository: `dotnet new tool-manifest`, then `dotnet tool install dotnet-mutate --prerelease`. `dotnet mutate --version` shows what you have. This package always has
 every language.
 
 ## Windows

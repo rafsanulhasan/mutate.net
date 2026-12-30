@@ -73,7 +73,6 @@ With Xdebug mutate.net measures branches too, and Infection only lines. All time
 
 - Pest, Codeception and PHPSpec are not supported.
 - No mutants are made in Blade templates (`*.blade.php`), in class constants, and in the default values of properties and parameters.
-- `mutate-disable-next-line` comments have no effect in PHP. Use `--mutate` or `--exclude-mutator`.
 - Tests are counted per method. The data sets of a data provider count as one test.
 - A mutant with a changed type under `strict_types` can end in a `TypeError`, which counts as a kill.
 - The [code coverage](code-coverage.md) in the report needs Xdebug or PCOV. Mutation testing itself needs neither.

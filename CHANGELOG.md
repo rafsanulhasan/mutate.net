@@ -19,8 +19,23 @@ its own notes in [docs/release-notes](docs/release-notes).
 - C# and F# runs start only as many test hosts as memory allows, and move them to the test project that needs them. The Bank finishes with 1 GB; the system
   ended it without a word before. See [docs/performance.md](docs/performance.md#little-memory).
 
+- **Leave mutants out in every language, and say why.** `mutate-disable-line`, `mutate-disable-next-line` and blocks from `#START MUTATE_DISABLE_LINES` to
+  `#END MUTATE_DISABLE_LINES` work in the comments of all languages; C# has `#region MUTATE_DISABLE_LINES` too. `MUTATE_ENABLE_LINES` switches mutants on again inside. Each takes several
+  names and a reason, and compiled code follows the comments of its source. See [docs/leaving-mutants-out.md](docs/leaving-mutants-out.md).
+- C# and F#: `[ExcludeFromMutationCoverage]`, in the package MutateNet.Testing or declared by yourself, leaves out a class, a member, a namespace or the project, in place or from
+  one file with `Scope` and `Target`.
+- `.editorconfig` says how much a survivor weighs, by mutator, group and path: `mutate_mutator.arith.severity = error`, `warning`, `suggestion`, `silent` or `none`. A survivor
+  that is an error ends the run with exit code 5.
+- C# and F#: `--ignore-method` (`"ignoreMethods"`) leaves out the calls of methods such as `*Log*`, with their arguments, as `ignore-methods` does in Stryker.NET.
+- `--mutate` takes lines: `Domain/Money.cs:40-52`.
+- C#: the comments of Stryker.NET (`// Stryker disable once Equality : reason`) are read. `migrate` keeps `ignore-methods`, and turns `{10..20}` spans in `mutate` into lines.
+- C#: mutants for the texts in patterns (`is "a" or "b"`), and the LINQ mutants for `ImmutableArray`.
+
 ### Changed
 
+- Mutants that a comment leaves out are ignored in the reports with the comment's place and reason.
+- A comment with a name that no mutator has stops the run with exit code 2, with the file, the line and the nearest name. It had no effect before.
+- `--fail-on-survivors` does not count survivors that `.editorconfig` makes a suggestion or silent.
 - **One score rule: a timeout or hit limit counts as killed once a second look confirms it.** Every mutant that a limit stopped is tested again with higher limits. Stopped
   again while its tests end without it, it counts as killed; when every test passes, it survived, such as a loop that is only longer than before; without a clear answer
   it is `Unconfirmed`, a new status outside the score. Up to preview8 timeouts and hit limits were left out of the score. **Scores and totals can change without a change to

@@ -76,7 +76,8 @@ dotnet mutate --project . --mutate "calculator/**" --mutate "!calculator/errors.
 dotnet mutate --project . --exclude-mutator "string.*"
 ```
 
-`# pragma: no mutate` at the end of a line keeps mutants off it, as with mutmut.
+`# pragma: no mutate` at the end of a line keeps mutants off it, as with mutmut. `# mutate-disable-line string.*` does it for some of them, and there are
+[blocks and more](leaving-mutants-out.md).
 
 These get no mutants by themselves: test files (`test_*.py`, `*_test.py`, `conftest.py` and the folders `test`, `tests` and `testing`), `setup.py`,
 `noxfile.py`, the folders `docs`, `build` and `dist`, docstrings, annotations, decorators,
@@ -108,6 +109,5 @@ The integration tests matter: with the unit tests alone the Calculator scores 83
 ## Known limits
 
 - `--test-filter` does not work for Python yet. The run says so and runs all tests; to run fewer, set `testpaths` or `addopts` in the pytest settings.
-- `// mutate-disable-next-line` is not read. Use `# pragma: no mutate`, `--exclude-mutator` or `--mutate`.
 - Only files that are valid UTF-8 are mutated.
 - A mutant that removes or changes a whole statement needs the statement on a line of its own, not after a `;` or on the line of an `if ...:`.

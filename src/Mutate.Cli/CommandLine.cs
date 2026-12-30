@@ -111,6 +111,9 @@ internal sealed class CommandLine
         ["--no-dashboard-live"] = "--no-dashboard-live",
     };
 
+    /// <summary>Every option, with its aliases.</summary>
+    internal static IEnumerable<string> Names => s_valueOptions.Keys.Concat(s_flagOptions.Keys);
+
     private static readonly HashSet<string> s_commands = new(StringComparer.Ordinal) { "run", "list-mutators", "init", "migrate", "report", "help" };
 
     public static CommandLine Parse(IReadOnlyList<string> args)

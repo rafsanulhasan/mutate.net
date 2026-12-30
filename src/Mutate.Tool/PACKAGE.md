@@ -66,15 +66,15 @@ lower score exits with code 3), or `"thresholds": { "high": 80, "low": 60, "brea
 }
 ```
 
-Silence a mutant you have decided to accept with a reviewable comment:
+Leave out a mutant that is not worth a test with a comment, in every language, and say why. This is from the [Bank](https://github.com/rafsanulhasan/mutate.net/blob/main/samples/Bank)'s `Money`:
 
 ```csharp
-// mutate-disable-next-line arith.* -- overflow is covered by the checked context tests
-int total = a + b;
+public Money Abs() => Amount < 0m ? Negate() : this; // mutate-disable-line rel.lt-to-le -- the negative of 0 is 0
 ```
 
-This works in C#, JavaScript and TypeScript. In Python, put `# pragma: no mutate` on the line itself, as for mutmut, and in Rust
-`#[mutants::skip]` on the item. The other languages read no such comment: use `--exclude-mutator` or `--mutate` there.
+There are also blocks of lines, the attribute `[ExcludeFromMutationCoverage]` for C# and F#, levels in `.editorconfig` and `--ignore-method`. In `.editorconfig`,
+`mutate_mutator.arith.severity = error` makes the run fail when such a mutant survives. Code marked `[ExcludeFromCodeCoverage]` is still mutated.
+[docs/leaving-mutants-out.md](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/leaving-mutants-out.md) has all of it, and says which one wins.
 
 `dotnet mutate --help` lists every option; `dotnet mutate list-mutators` lists the mutators.
 
@@ -153,7 +153,7 @@ pytest; Rust needs cargo; Java a JDK 11+ with Maven or Gradle; C and C++ need CM
 - **Reactive code:** mutators for Rx.NET, R3, RxJS, ReactiveUI and the reactive libraries of the other languages: how streams are
   combined, timed, shared and ended, and what happens to errors.
 - **Stryker.NET configs run as they are** (see below), and `migrate` converts them to `mutate.json`.
-- **Reviewable suppressions** with `// mutate-disable-next-line <mutators> -- reason`.
+- **Reviewable suppressions** in every language, with `// mutate-disable-line <mutators> -- reason`, blocks, an attribute for C# and F#, and levels in `.editorconfig`.
 
 ## Mutators
 
@@ -229,20 +229,20 @@ folder for many (default: beside each source); `--force` overwrites.
 | `test-case-filter` | `testFilter` |
 | `baseline` | `incremental` |
 | `mutation-level` | `mutationLevel` (same levels) |
+| `ignore-methods` | `ignoreMethods` |
 
-**4. Not carried over** (each is listed when it is dropped): `ignore-methods`, which mutate.net does not have yet (use
-`excludeMutators` or `// mutate-disable-next-line`), and the settings of Stryker's dashboard. mutate.net uploads to its
+**4. Not carried over** (each is listed when it is dropped): the settings of Stryker's dashboard. mutate.net uploads to its
 own [dashboard](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/dashboard.md), which you host yourself:
 use `--reporter dashboard` and `--dashboard-url`. `coverage-analysis` is not needed: per-test coverage is always on.
-Reports go to `.mutate` instead of `StrykerOutput`, and `// Stryker disable` comments are not read.
+Reports go to `.mutate` instead of `StrykerOutput`. `// Stryker disable` comments work as they are. `[ExcludeFromCodeCoverage]` does not leave mutants out
+here: put `[ExcludeFromMutationCoverage]` from MutateNet.Testing beside it.
 
 The full guide, with every mutator name, is in
 [docs/migrating-from-stryker.md](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/migrating-from-stryker.md).
 
 ## Why mutate.net instead of Stryker and the others?
 
-Stryker.NET and StrykerJS are mature and widely used, and they have features mutate.net does not have yet
-(ignore-methods, line spans in `mutate`), and a much longer track record. Stryker's dashboard is a public service that its
+Stryker.NET and StrykerJS are mature and widely used, and have a much longer track record. Stryker's dashboard is a public service that its
 team runs; mutate.net has its own dashboard, with score history and badges, that you host yourself. mutate.net is built
 for speed and for one tool across languages:
 

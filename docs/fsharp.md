@@ -97,8 +97,7 @@ several lines where moving them would change the string.
   mutate a Debug build (the default).
 - **Projects that do not type-check** in FSharp.Compiler.Service (a type provider that cannot load, for example)
   get a warning and only the changes that need no types.
-- **Equivalent-mutant filters** ([equivalent-mutants.md](equivalent-mutants.md)) are C# only, and
-  `// mutate-disable-next-line` comments are not read in F# files.
+- **Equivalent-mutant filters** ([equivalent-mutants.md](equivalent-mutants.md)) are C# only.
 - **Signature files** (`.fsi`) are compiled as they are; their implementation files are mutated.
 - **FsCheck tests** get the same generated inputs in every run, but the `property.*` mutators are C# only
   ([property-testing.md](property-testing.md)).

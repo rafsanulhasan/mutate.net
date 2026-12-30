@@ -32,7 +32,7 @@ dotnet mutate --mutator-profile all --exclude-mutator constant.*
 - `--include-mutator <id or group.*>` (`"includeMutators"`, repeatable) turns on single opt-in ids or groups without
   the rest of their profile. Includes from `mutate.json` and the command line add up.
 - `--exclude-mutator` (`"excludeMutators"`) always wins, whatever the profile or the includes say.
-- `// mutate-disable-next-line <ids>` comments (C#) work for the new ids too.
+- [Comments, the attribute and `.editorconfig`](leaving-mutants-out.md) work for the new ids too. None of them turns on an id that the profile leaves out.
 - `dotnet mutate list-mutators` prints each id with the profile that turns it on;
   `list-mutators --mutator-profile strong` prints only what that profile runs.
 - A Stryker.NET config's `mutation-level` becomes `"mutationLevel"` (below).
