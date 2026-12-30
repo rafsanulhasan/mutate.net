@@ -3,6 +3,7 @@
 finds their tests, finishes, and gives the same verdicts twice. Mutato and Stryker.NET can run on the same projects, for their times.
 
     python3 bench/run_real_projects.py --results FILE [--only Polly ...] [--tools mutate mutato stryker] [--runs 2] [--concurrency 4]
+    python3 bench/run_real_projects.py --results FILE --table        (writes the table of docs/real-projects.md from the results, runs nothing)
 
 One JSON line is appended for each run: time, CPU and memory of the whole process tree (bench/measure_run.py, or Measure-Run.ps1 on Windows), the mutant counts and, from
 mutate.net's second run on, the mutants whose verdict differs from the first run's. Killed by a test in one run and stopped by a limit in the
@@ -14,7 +15,9 @@ import argparse
 import collections
 import json
 import os
+import re
 import shutil
+import statistics
 import subprocess
 import sys
 
@@ -98,6 +101,33 @@ def verdicts(tool, report):
     return found
 
 
+def table(results):
+    """The table of docs/real-projects.md: what mutate.net's runs of each project did."""
+    runs = collections.defaultdict(list)
+    for line in open(results, encoding="utf-8"):
+        entry = json.loads(line)
+        if entry["tool"] == "mutate":
+            runs[entry["project"]].append(entry)
+    print("| Project | Revision | Loads | Tests found | Mutants | Finishes | Same verdicts twice | Score | Time | CPU time | Memory |")
+    print("| --- | --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |")
+    for project in json.load(open(f"{REPO}/bench/real-projects.json", encoding="utf-8")):
+        done = [r for r in runs[project["name"]] if "counts" in r and r["exitCode"] == 0]
+        link = f"[{project['name']}]({project['repository']})"
+        if not done:
+            print(f"| {link} | `{project['revision'][:7]}` | {'failed' if runs[project['name']] else 'not run'} | | | | | | | | |")
+            continue
+        counts = done[-1]["counts"]
+        found = sum(counts.get(status, 0) for status in FOUND)
+        scored = found + counts.get("Survived", 0) + counts.get("NoCoverage", 0)
+        differ = [len(r["differ"]) for r in done if "differ" in r]
+        same = "not checked" if not differ else "yes" if max(differ) == 0 else f"no: {max(differ)} differ"
+        middle = lambda key: statistics.median(r[key] for r in done if key in r)
+        seconds, cpu = middle("wallMs") / 1000, middle("cpuMs") / 1000
+        memory = middle("peakPssMb" if "peakPssMb" in done[0] else "peakRssMb")
+        print(f"| {link} | `{project['revision'][:7]}` | yes | {done[-1]['tests']:,} | {sum(counts.values()):,} | {len(done)} of {len(runs[project["name"]])} runs | {same} | {found / scored:.1%} "
+              f"| {seconds // 60:.0f} min {seconds % 60:.0f} s | {cpu:,.0f} s | {memory:,.0f} MB |")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", required=True)
@@ -105,7 +135,10 @@ def main():
     parser.add_argument("--tools", nargs="*", default=["mutate"], choices=["mutate", "mutato", "stryker"])
     parser.add_argument("--runs", type=int, default=2)
     parser.add_argument("--concurrency", type=int, default=os.cpu_count())
+    parser.add_argument("--table", action="store_true")
     args = parser.parse_args()
+    if args.table:
+        return table(args.results)
     for project in json.load(open(f"{REPO}/bench/real-projects.json", encoding="utf-8")):
         if args.only and project["name"] not in args.only:
             continue
@@ -125,6 +158,8 @@ def main():
                     entry["failed"] = output.strip().splitlines()[-1] if output.strip() else repr(error)
                 else:
                     entry["counts"] = collections.Counter(found.values())
+                    if tool == "mutate" and (tests := re.search(r"^Tests +(\d+)", output, re.MULTILINE)):
+                        entry["tests"] = int(tests[1])
                     first = first or found
                     if run > 1:
                         same = {k: "found" if v in FOUND else v for k, v in found.items()}

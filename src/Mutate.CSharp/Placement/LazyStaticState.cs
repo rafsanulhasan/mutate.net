@@ -17,6 +17,10 @@ namespace MutateNet.CSharp.Placement;
 /// The code of an attribute is the same case: the libraries that read attributes keep what they said for the life of the process.
 /// ASP.NET does so with the <c>@rendermode</c> of a component, which Razor writes as an attribute.
 /// </para>
+/// <para>
+/// So is the condition of a <c>Debug.Assert</c> or <c>Trace.Assert</c>. Whether it fails a test is up to <c>Trace.Listeners</c>, which
+/// belongs to the whole process: once a test has cleared the list, no assertion fails any more, for any mutant after it.
+/// </para>
 /// </remarks>
 internal sealed class LazyStaticState
 {
@@ -42,6 +46,7 @@ internal sealed class LazyStaticState
     private readonly CancellationToken _cancellationToken;
     private readonly List<Fill> _fills = [];
     private readonly List<TextSpan> _attributes = [];
+    private readonly List<TextSpan> _assertions = [];
 
     private LazyStaticState(SemanticModel model, CancellationToken cancellationToken) => (_model, _cancellationToken) = (model, cancellationToken);
 
@@ -61,7 +66,7 @@ internal sealed class LazyStaticState
     /// True when <paramref name="mutated"/> holds such code, or is part of what decides whether the state is filled. The code that
     /// fills it is not meant: it runs once, which the coverage pass does see.
     /// </summary>
-    public bool IsKeptFromFilling(SyntaxNode mutated) => _attributes.Any(a => a.Contains(mutated.Span)) || _fills.Any(fill =>
+    public bool IsKeptFromFilling(SyntaxNode mutated) => _attributes.Any(a => a.Contains(mutated.Span)) || _assertions.Any(a => a.Contains(mutated.Span)) || _fills.Any(fill =>
         (mutated.Span.Contains(fill.Whole) && fill.Function?.Contains(mutated.Span) != false)
         || fill.Deciding.Any(d => d.Contains(mutated.Span)));
 
@@ -77,6 +82,14 @@ internal sealed class LazyStaticState
 
         return false;
     }
+
+    /// <summary>Debug.Assert(condition) or Trace.Assert(condition), however it is written.</summary>
+    private bool IsAssertion(InvocationExpressionSyntax call) =>
+        call.Expression is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "Assert" } or IdentifierNameSyntax { Identifier.ValueText: "Assert" }
+        && _model.GetSymbolInfo(call, _cancellationToken).Symbol is IMethodSymbol
+        {
+            ContainingType: { Name: "Debug" or "Trace", ContainingNamespace: { Name: "Diagnostics", ContainingNamespace: { Name: "System", ContainingNamespace.IsGlobalNamespace: true } } },
+        };
 
     private void Visit(SyntaxNode node)
     {
@@ -104,6 +117,9 @@ internal sealed class LazyStaticState
                 break;
             case SwitchExpressionSyntax @switch:
                 Decision(@switch, @switch.GoverningExpression, @switch.Arms);
+                break;
+            case InvocationExpressionSyntax { ArgumentList.Arguments: [var condition, ..] } call when IsAssertion(call):
+                _assertions.Add(condition.Span);
                 break;
             case InvocationExpressionSyntax call when FillsItself(call):
                 // s_cache.GetOrAdd(key, Load): the key decides, the function given runs once.

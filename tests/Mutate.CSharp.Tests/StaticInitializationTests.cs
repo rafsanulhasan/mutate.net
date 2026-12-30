@@ -242,6 +242,37 @@ public sealed class StaticInitializationTests
         AssertFresh(result, "n > 3", fresh);
     }
 
+    // A test may have cleared Trace.Listeners, and then no assertion fails a test for the rest of the process.
+    [Theory]
+    [InlineData("Debug.Assert(n > 3)", true)]
+    [InlineData("Debug.Assert(n > 3, \"n\")", true)]
+    [InlineData("System.Diagnostics.Trace.Assert(n > 3)", true)]
+    [InlineData("Assert(n > 3)", true)]
+    [InlineData("Debug.Assert(true, (n > 3).ToString())", false)]
+    [InlineData("Debug.WriteLine(n > 3)", false)]
+    [InlineData("Own.Assert(n > 3)", false)]
+    public void The_condition_of_an_assertion_needs_a_fresh_host(string statement, bool fresh)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate($$"""
+            #define DEBUG
+            #define TRACE
+            using System.Diagnostics;
+            using static System.Diagnostics.Debug;
+
+            public static class Own
+            {
+                public static void Assert(bool condition) { }
+            }
+
+            public class C
+            {
+                public void M(int n) => {{statement}};
+            }
+            """);
+
+        AssertFresh(result, "n > 3", fresh);
+    }
+
     private static void AssertFresh(CSharpMutationResult result, string original, bool fresh)
     {
         Mutant[] mutants = [.. result.Mutants.Where(m => m.OriginalText == original)];

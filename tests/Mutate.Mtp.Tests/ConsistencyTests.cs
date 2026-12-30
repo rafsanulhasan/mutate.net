@@ -79,6 +79,7 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         Assert.Contains("s_table ??= Load(); -> {\r\n}: Killed", forward);
         Assert.Contains("s_last + 1 -> s_last - 1: Killed", forward);
         // Only seen by a process that has not looked the price up yet.
+        Assert.Contains("value >= 0 -> value > 0: Killed", forward);
         Assert.Contains("s_prices.TryGetValue(item, out int known) -> !(s_prices.TryGetValue(item, out int known)): Killed", forward);
     }
 
@@ -106,6 +107,24 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         Assert.Equal(2, covering.Length);
         Assert.Equal((MutantStatus.Survived, MutantStatus.Killed), (warm.Status, fresh.Status));
         // So the engine asks for one.
+        Assert.True(sample.Mutants.Single(m => m.Id == mutant).NeedsFreshHost);
+    }
+
+    [Fact]
+    public async Task Only_a_process_whose_tests_left_the_assertions_alone_shows_a_mutant_in_one()
+    {
+        await using MtpTestRunner runner = sample.NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        string TestNamed(string name) => coverage.Tests.Single(t => t.DisplayName.EndsWith(name, StringComparison.Ordinal)).TestId;
+        string half = TestNamed("Half_of_nothing_is_nothing");
+        int mutant = MutantOf("value >= 0", "value > 0");
+
+        // The same host again and again, and one of its tests clears Trace.Listeners.
+        await runner.RunMutantAsync(mutant, [TestNamed("Nobody_listens_to_assertions")], TimeSpan.FromSeconds(30), freshHost: false, TestContext.Current.CancellationToken);
+        MutantRunResult warm = await runner.RunMutantAsync(mutant, [half], TimeSpan.FromSeconds(30), freshHost: false, TestContext.Current.CancellationToken);
+        MutantRunResult fresh = await runner.RunMutantAsync(mutant, [half], TimeSpan.FromSeconds(30), freshHost: true, TestContext.Current.CancellationToken);
+
+        Assert.Equal((MutantStatus.Survived, MutantStatus.Killed), (warm.Status, fresh.Status));
         Assert.True(sample.Mutants.Single(m => m.Id == mutant).NeedsFreshHost);
     }
 

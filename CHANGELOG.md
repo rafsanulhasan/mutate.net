@@ -75,6 +75,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C#: a mutant in the condition of a `Debug.Assert` or `Trace.Assert` could survive wrongly once a test had cleared `Trace.Listeners`, since no assertion fails after that in the
+  same process. It now runs its tests in a fresh process. See [docs/static-mutants.md](docs/static-mutants.md).
 - C# and F#: tests that read files by a path from their output folder, such as `../../../TestFiles`, failed without any mutant. The copy of the test output that a run uses now
   lies beside the original, equally deep (`bin/mutate-<id>/net10.0`), and is deleted after the run.
 - C#: signed projects whose version is set while building, for example by MinVer, could not be tested ("The test host stopped responding"), because the mutated assembly had
