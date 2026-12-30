@@ -38,6 +38,7 @@ score = (killed + timeout + hit limit) / (killed + timeout + hit limit + survive
 | Preview 8 | New mutators, such as Playwright, Rx, stores, Razor Pages and parallel tasks | Up or down, only in projects that use these |
 | Preview 9 | Confirmed timeouts and hit limits count as killed; up to Preview 8 they were left out | The same or a little higher |
 | Preview 9 | A mutant that only made a loop longer, and passes its tests, is reported as survived | A little lower where it happens |
+| Preview 9 | C# and F#: a kill by a test that fails in the same order without the mutant no longer counts, in projects whose tests share static state | A little lower there |
 | Preview 9 | C#: mutants for texts in patterns and for LINQ on `ImmutableArray`. PHP: 45 more kinds of mutants | Up or down |
 
 Check your `--break-at` once after the update. Older reports keep their score, and the dashboard marks where the rule changed.

@@ -11,7 +11,7 @@ Status: **done**, **in progress**, **not started** (planned for the release that
 | --- | --- | --- |
 | [1.0](#10) | The stable release | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 to 9.5 done, 9.6 not started |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 to 9.5 done, 9.6 in progress |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
@@ -52,7 +52,7 @@ Done when no serious bug is open, and people outside the project have run it on 
 
 ## Preview 9
 
-Status: in progress. 9.1 to 9.5 are done, 9.6 is not.
+Status: in progress. 9.1 to 9.5 are done, 9.6 is in progress.
 
 Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
@@ -67,7 +67,7 @@ no dates.
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | done ([PR 150](https://github.com/rafsanulhasan/mutate.net/pull/150), [151](https://github.com/rafsanulhasan/mutate.net/pull/151)) |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | done ([PR 153](https://github.com/rafsanulhasan/mutate.net/pull/153)) |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | done, one target missed ([PR 152](https://github.com/rafsanulhasan/mutate.net/pull/152)) |
-| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | not started; last |
+| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | in progress |
 
 Also in Preview 9, outside the six milestones:
 
@@ -84,7 +84,7 @@ The items:
 | 1 | Same verdicts after the .NET speed work | Proof that the faster runs of preview 8 judge every mutant as before. | 9.2 | done |
 | 2 | Bank score against Stryker.NET | An explanation, mutant by mutant, of why the two tools score the Bank sample differently. | 9.2 | done |
 | 3 | No stale verdicts | A mutant is tested again when code its tests reach, a package, the SDK or a build setting has changed ([when a verdict is reused](../incremental.md#when-a-verdict-is-reused)). Rust verdicts are reused too. | 9.2 | done |
-| 4 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. | 9.1, 9.6 | not started |
+| 4 | Real .NET projects | [A list of known open-source projects](../real-projects.md) that says whether mutate.net works on each. | 9.1, 9.6 | in progress |
 | 5 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. | 9.2 | done |
 | 6 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. | 9.2 | done |
 | 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. | 9.5 | done |
