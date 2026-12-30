@@ -28,6 +28,11 @@ public sealed class SuppressionCommentsTests
     [InlineData("a.ts", "//")]
     [InlineData("a.tsx", "//")]
     [InlineData("a.java", "//")]
+    [InlineData("a.kt", "//")]
+    [InlineData("a.scala", "/*", " */")]
+    [InlineData("a.groovy", "//")]
+    [InlineData("a.ipp", "//")]
+    [InlineData("a.sx", "#")]
     [InlineData("a.go", "//")]
     [InlineData("a.rs", "//")]
     [InlineData("a.c", "/*", " */")]
@@ -77,6 +82,7 @@ public sealed class SuppressionCommentsTests
     [InlineData("a.js", "const a = `${b} // mutate-disable-line`;")]
     [InlineData("a.js", "const a = /[/]\\/\\/ mutate-disable-line/;")]
     [InlineData("a.java", "String a = \"\\\" // mutate-disable-line\";")]
+    [InlineData("a.kt", "val a = \"\"\"\\ // mutate-disable-line \"\"\"")]
     [InlineData("a.go", "a := `// mutate-disable-line`")]
     [InlineData("a.rs", "let a = r#\"\" // mutate-disable-line\"#;")]
     [InlineData("a.c", "char *a = \"// mutate-disable-line\";")]
@@ -103,6 +109,7 @@ public sealed class SuppressionCommentsTests
     [InlineData("a.c", "char a = '\"'; // mutate-disable-line")]
     [InlineData("a.py", "a = f\"{b}\" # mutate-disable-line")]
     [InlineData("a.php", "<?php $a = \"{$b}\"; // mutate-disable-line")]
+    [InlineData("a.kt", "val a = \"\"\"\\\"\"\" /* a /* b */ */ // mutate-disable-line")]
     [InlineData("a.java", "char a = '\"'; // mutate-disable-line")]
     public void What_looks_like_the_start_of_a_text_hides_none(string file, string text) => Read(file, text).ShouldBe(["mutate-disable-line 1-1"]);
 

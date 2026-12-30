@@ -1,5 +1,6 @@
 using Microsoft.CodeAnalysis.CSharp;
 using MutateNet.Core;
+using MutateNet.CSharp.Il;
 
 namespace MutateNet.CSharp.Tests;
 
@@ -388,5 +389,35 @@ public sealed class ExclusionTests
         }).Select(m => $"{m.MutatorId} {m.OriginalText} -> {m.ReplacementText}")];
 
         Assert.Multiple(() => mutants.Length.ShouldBeGreaterThan(25), () => wrong.ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void Mutants_in_IL_follow_the_source_the_attribute_and_the_generated_file()
+    {
+        const string source = Attribute + """
+            [Own.ExcludeFromMutationCoverage("il.arith.*")]
+            public static partial class Out { public static int A(int a) => a + 1; }
+            public static partial class Kept
+            {
+                public static int A(int a) => a + 2; // mutate-disable-line il.arith.*
+                public static int B(int a) => a + 3;
+            }
+            """;
+        const string generated = "public static partial class Out { public static int G(int a) => a + 4; }\npublic static partial class Kept { public static int G(int a) => a + 5; }";
+        CSharpMutationResult result = TestCompiler.Mutate(
+            TestCompiler.Compile([(source, "src/C.cs"), (generated, "obj/Gen/X.g.cs")]),
+            new CSharpMutationOptions { IlMutation = IlMutationMode.All, GeneratorOutput = new HashSet<string> { "obj/Gen/X.g.cs" } });
+        var suppressor = new MutantSuppressor(_ => null);
+
+        MutationBuildResult applied = suppressor.Apply(
+            new MutationBuildResult { ProjectName = "p", ProjectPath = "p", Language = "csharp", Timings = new PhaseTimings(), Mutants = result.Mutants, Exclusions = result.Exclusions },
+            new MutationFilter(),
+            path => path == "src/C.cs" ? source : null);
+
+        Mutant[] il = [.. applied.Mutants.Where(m => m.MutatorId == "il.arith.add-to-sub")];
+        string LineOf(Mutant m) => (m.FilePath == "src/C.cs" ? source : generated).Split('\n')[m.Location.StartLine - 1];
+        Assert.Multiple(
+            () => il.Where(m => m.Status == MutantStatus.Ignored).Select(m => LineOf(m)[(LineOf(m).IndexOf("a + ", StringComparison.Ordinal) + 4)..][..1]).Order().ShouldBe(["1", "2", "4"]),
+            () => il.Where(m => m.Status != MutantStatus.Ignored).Select(m => LineOf(m)[(LineOf(m).IndexOf("a + ", StringComparison.Ordinal) + 4)..][..1]).Order().ShouldBe(["3", "5"]));
     }
 }

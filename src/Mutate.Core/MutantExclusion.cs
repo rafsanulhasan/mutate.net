@@ -77,8 +77,11 @@ public sealed class MutantExclusions
     /// The closest exclusion that names the mutator: the line's own comment, then whatever starts last of all that hold the place, and
     /// what is about the whole project at the end. Null when none does.
     /// </summary>
-    public MutantExclusion? Find(string file, int line, int column, string mutatorId) =>
-        _byFile.GetValueOrDefault(file, []).Concat(_everywhere).FirstOrDefault(e => (e.File is null || e.Holds(line, column)) && e.Names(mutatorId));
+    public MutantExclusion? Find(string file, int line, int column, string mutatorId)
+    {
+        column = Math.Max(1, column); // compiled code can know the line alone
+        return _byFile.GetValueOrDefault(file, []).Concat(_everywhere).FirstOrDefault(e => (e.File is null || e.Holds(line, column)) && e.Names(mutatorId));
+    }
 
     private static IEnumerable<MutantExclusion> Closest(IEnumerable<MutantExclusion> exclusions) => exclusions
         .OrderByDescending(e => e.IsLine)

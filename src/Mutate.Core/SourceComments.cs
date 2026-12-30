@@ -29,6 +29,7 @@ internal sealed class SourceComments
         FSharp,
         JavaScript,
         Java,
+        Kotlin, // and Scala
         Go,
         Rust,
         C,
@@ -44,7 +45,8 @@ internal sealed class SourceComments
         [".fs"] = Language.FSharp,
         [".js"] = Language.JavaScript, [".jsx"] = Language.JavaScript, [".mjs"] = Language.JavaScript, [".cjs"] = Language.JavaScript,
         [".ts"] = Language.JavaScript, [".tsx"] = Language.JavaScript, [".mts"] = Language.JavaScript, [".cts"] = Language.JavaScript,
-        [".java"] = Language.Java, [".go"] = Language.Go, [".rs"] = Language.Rust,
+        [".java"] = Language.Java, [".groovy"] = Language.Java, [".kt"] = Language.Kotlin, [".kts"] = Language.Kotlin, [".scala"] = Language.Kotlin,
+        [".go"] = Language.Go, [".rs"] = Language.Rust,
         [".c"] = Language.C, [".cc"] = Language.C, [".cpp"] = Language.C, [".cxx"] = Language.C, [".h"] = Language.C, [".hh"] = Language.C, [".hpp"] = Language.C, [".hxx"] = Language.C,
         [".c++"] = Language.C, [".h++"] = Language.C, [".inl"] = Language.C, [".ipp"] = Language.C, [".tpp"] = Language.C,
         [".php"] = Language.Php, [".py"] = Language.Python,
@@ -249,7 +251,7 @@ internal sealed class SourceComments
                 return (length > 0 && SuppressionComments.IsControl(_text[(_at + length)..LineEnd(_at)]) && Line(length)) || (At("/*") && Block(2, "*/"));
         }
 
-        return (At("//") && Line(2)) || (At("/*") && (_language == Language.Rust ? Nested("/*", "*/") : _language != Language.FSharp && Block(2, "*/")));
+        return (At("//") && Line(2)) || (At("/*") && (_language is Language.Rust or Language.Kotlin ? Nested("/*", "*/") : _language != Language.FSharp && Block(2, "*/")));
     }
 
     private bool Line(int opening)
@@ -334,6 +336,9 @@ internal sealed class SourceComments
 
             case Language.Java:
                 return At("\"\"\"") ? Long("\"\"\"") : c == '"' ? Quoted(c, lines: false) : c == '\'' && Character();
+
+            case Language.Kotlin:
+                return At("\"\"\"") ? Past(IndexOf("\"\"\"", _at + 3) + 3) : c == '"' ? Quoted(c, lines: false) : c == '\'' && Character();
 
             case Language.Go:
                 return c == '`' ? Past(IndexOf("`", _at + 1) + 1) : c == '"' ? Quoted(c, lines: false) : c == '\'' && Character();
