@@ -47,7 +47,7 @@ public sealed class MutantSuppressor
         .Concat(_levels.Problems)
         .Concat(_levels.Names
             .Where(n => n.Name != "default" && _unknown(n.Name) is not null && _unknown(n.Name + ".*") is not null)
-            .Select(n => new ExclusionProblem(n.File, n.Line, _unknown(n.Name)!)))
+            .Select(n => new ExclusionProblem(n.File, n.Line, _unknown(n.Name)!.Replace(".*'", "'", StringComparison.Ordinal))))
         .Distinct()];
 
     /// <summary>Looks at the mutants of one project and returns those of the lines that the run is about.</summary>

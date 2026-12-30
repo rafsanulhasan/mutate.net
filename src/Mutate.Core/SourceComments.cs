@@ -46,8 +46,9 @@ internal sealed class SourceComments
         [".ts"] = Language.JavaScript, [".tsx"] = Language.JavaScript, [".mts"] = Language.JavaScript, [".cts"] = Language.JavaScript,
         [".java"] = Language.Java, [".go"] = Language.Go, [".rs"] = Language.Rust,
         [".c"] = Language.C, [".cc"] = Language.C, [".cpp"] = Language.C, [".cxx"] = Language.C, [".h"] = Language.C, [".hh"] = Language.C, [".hpp"] = Language.C, [".hxx"] = Language.C,
+        [".c++"] = Language.C, [".h++"] = Language.C, [".inl"] = Language.C, [".ipp"] = Language.C, [".tpp"] = Language.C,
         [".php"] = Language.Php, [".py"] = Language.Python,
-        [".s"] = Language.Assembly, [".asm"] = Language.Nasm, [".nasm"] = Language.Nasm,
+        [".s"] = Language.Assembly, [".sx"] = Language.Assembly, [".asm"] = Language.Nasm, [".nasm"] = Language.Nasm,
     };
 
     private readonly string _text;

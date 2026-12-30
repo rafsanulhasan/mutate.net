@@ -20,24 +20,25 @@ internal static partial class MutatePattern
         {
             bool excludes = pattern.StartsWith('!');
             string glob = excludes ? pattern[1..] : pattern;
+            if (Columns().Match(glob) is { Success: true } place)
+            {
+                string end = place.Groups["last"] is { Success: true } last ? "-" + last.Value : "";
+                error = $"--mutate {pattern}: give lines without columns, such as {place.Groups["glob"].Value}:{place.Groups["first"].Value}{end}.";
+                return null;
+            }
+
             if (Lines().Match(glob) is { Success: true } match)
             {
-                if (Lines().IsMatch(match.Groups["glob"].Value) || Column().IsMatch(match.Groups["glob"].Value))
-                {
-                    error = $"--mutate {pattern}: give lines without columns, such as {FileOf(glob)}:{First().Match(glob).Groups[1].Value}-{match.Groups["first"].Value}.";
-                    return null;
-                }
-
                 if (!int.TryParse(match.Groups["first"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int first)
-                    || !int.TryParse(match.Groups["last"] is { Success: true } end ? end.Value : match.Groups["first"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int last)
-                    || first < 1 || last < first)
+                    || !int.TryParse(match.Groups["last"] is { Success: true } last ? last.Value : match.Groups["first"].Value, NumberStyles.None, CultureInfo.InvariantCulture, out int to)
+                    || first < 1 || to < first)
                 {
                     error = $"--mutate {pattern}: lines start at 1, and the first comes before the last.";
                     return null;
                 }
 
                 glob = match.Groups["glob"].Value;
-                lines[excludes].Add(new FileLines(glob, first, last));
+                lines[excludes].Add(new FileLines(glob, first, to));
             }
             else
             {
@@ -59,15 +60,10 @@ internal static partial class MutatePattern
         };
     }
 
-    private static string FileOf(string glob) => glob[..First().Match(glob).Index];
-
     [GeneratedRegex(@"^(?<glob>.+):(?<first>\d+)(-(?<last>\d+))?$", RegexOptions.CultureInvariant)]
     private static partial Regex Lines();
 
-    /// <summary>What is left of StrykerJS's <c>file:1:2-3:4</c> without its last number.</summary>
-    [GeneratedRegex(@":\d+:\d+-\d+$", RegexOptions.CultureInvariant)]
-    private static partial Regex Column();
-
-    [GeneratedRegex(@":(\d+)", RegexOptions.CultureInvariant)]
-    private static partial Regex First();
+    /// <summary>StrykerJS's <c>file:1:2-3:4</c>.</summary>
+    [GeneratedRegex(@"^(?<glob>.+?):(?<first>\d+):\d+(-(?<last>\d+)(:\d+)?)?$", RegexOptions.CultureInvariant)]
+    private static partial Regex Columns();
 }

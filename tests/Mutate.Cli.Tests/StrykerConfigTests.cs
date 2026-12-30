@@ -1,5 +1,5 @@
 using System.Text.Json;
-using MutateNet.Cli;
+using MutateNet.CSharp;
 
 namespace MutateNet.Cli.Tests;
 

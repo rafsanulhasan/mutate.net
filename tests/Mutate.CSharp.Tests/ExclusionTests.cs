@@ -340,4 +340,53 @@ public sealed class ExclusionTests
             () => linq.ShouldAllBe(m => m.Status == MutantStatus.Pending),
             () => linq.Where(m => m.ReplacementText.Contains("Last()", StringComparison.Ordinal)).Select(m => assembly.Call(m.Id, "C", "First", values)).ShouldContain(3));
     }
+
+    /// <summary>Every new mutant, active in the mutated assembly, does what the same edit in the source does.</summary>
+    [Fact]
+    public void Mutants_of_texts_in_patterns_and_of_immutable_arrays_are_those_of_edits_by_hand()
+    {
+        const string source = """
+            using System;
+            using System.Collections.Immutable;
+            using System.Linq;
+            public static class C
+            {
+                public static string Run(string x)
+                {
+                    ImmutableArray<string> all = [x, "b", "zz"];
+                    var u = new UriBuilder(x == "" ? "ftp" : "http", "h").Uri;
+                    int two = x switch { "c" => 1, "d" or "e" => 2, "" => 4, _ => 3 };
+                    int three; switch (x) { case "f": three = 1; break; case "g" or "h": three = 2; break; default: three = 3; break; }
+                    return string.Join(' ', x is "a" or "b", x is not "c", two, three, u is { Scheme: "http" }, (x, two) is ("d", 2),
+                        all.First(), all.Last(), all.Any(i => i == "a"), all.All(i => i != "c"), all.Select(i => i + "!").First(), all.Where(i => i != "b").Count());
+                }
+            }
+            """;
+        string text = source.ReplaceLineEndings("\n");
+        CSharpMutationResult result = TestCompiler.Mutate(text);
+        using MutatedAssembly assembly = TestCompiler.Load(result);
+        string[] inputs = ["a", "b", "c", "d", "e", "f", "g", "h", ""];
+        string[] Outcomes(Func<string, object?> run) => [.. inputs.Select(i =>
+        {
+            try
+            {
+                return (string)run(i)!;
+            }
+            catch (System.Reflection.TargetInvocationException ex)
+            {
+                return ex.InnerException!.GetType().Name;
+            }
+        })];
+        Mutant[] mutants = [.. result.Mutants.Where(m => m.Status == MutantStatus.Pending
+            && (m.MutatorId.StartsWith("linq.", StringComparison.Ordinal) || (m.MutatorId.StartsWith("string.", StringComparison.Ordinal) && m.OriginalText.StartsWith('"'))))];
+
+        string[] wrong = [.. mutants.Where(mutant =>
+        {
+            string edited = text[..mutant.Location.SpanStart] + mutant.ReplacementText + text[(mutant.Location.SpanStart + mutant.Location.SpanLength)..];
+            using MutatedAssembly plain = TestCompiler.Load(TestCompiler.Mutate(edited, new MutationFilter { ExcludeMutators = ["*"] }));
+            return !Outcomes(i => assembly.Call(mutant.Id, "C", "Run", i)).SequenceEqual(Outcomes(i => plain.Call(0, "C", "Run", i)));
+        }).Select(m => $"{m.MutatorId} {m.OriginalText} -> {m.ReplacementText}")];
+
+        Assert.Multiple(() => mutants.Length.ShouldBeGreaterThan(25), () => wrong.ShouldBeEmpty());
+    }
 }
