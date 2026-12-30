@@ -92,6 +92,7 @@ internal sealed class CommandLine
         ["--no-cache"] = "--no-cache",
         ["--no-test"] = "--no-test",
         ["--no-result-cache"] = "--no-result-cache",
+        ["--no-guards"] = "--no-guards",
         ["--no-precompile"] = "--no-precompile",
         ["--no-code-coverage"] = "--no-code-coverage",
         ["--ignore-static"] = "--ignore-static",

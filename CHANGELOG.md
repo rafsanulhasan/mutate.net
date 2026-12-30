@@ -10,6 +10,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 - `--audit <percent>` (`"audit"`) tests a share of the mutants again after the run, every one with all tests in a fresh process, and reports those that
   end differently. The sample has mutants of every outcome and verdicts from earlier runs. Verdicts, score and exit code stay as they are. See [docs/audit.md](docs/audit.md).
+- C# and F#: guards for endless loops and endless recursion that no mutant is in. Such a mutant took its whole time limit or ended the test process; now it is a hit limit.
+  `--no-guards` (`"guards": false`) turns them off. See [docs/loop-detection.md](docs/loop-detection.md#c-and-f).
 - Rust verdicts are reused between runs too, like those of every other language.
 - A run that is stopped keeps its verdicts, in every language: Ctrl+C, Ctrl+Break on Windows, SIGTERM and a closed terminal end it in order, with the reports, the saved verdicts and
   exit code 4. The next run tests only the rest. Verdicts are also saved every 10 seconds, for a run that is killed. See

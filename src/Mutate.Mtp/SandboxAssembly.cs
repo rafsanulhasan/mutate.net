@@ -11,17 +11,40 @@ internal static class SandboxAssembly
     /// </summary>
     public static bool TryRewrite(string path, Func<ModuleDefinition, bool> rewrite)
     {
+        if (TryRead(path, rewrite) is not { } rewritten)
+        {
+            return false;
+        }
+
         try
         {
-            return Rewrite(path, rewrite);
+            // The file may be a hard link to the user's build output or NuGet cache: writing into it would change that too,
+            // so the link goes and a new file takes its place.
+            string replacement = path + ".mutate";
+            File.WriteAllBytes(replacement, rewritten);
+            File.Move(replacement, path, overwrite: true);
+            return true;
         }
-        catch (Exception ex) when (ex is BadImageFormatException or AssemblyResolutionException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             return false;
         }
     }
 
-    private static bool Rewrite(string path, Func<ModuleDefinition, bool> rewrite)
+    /// <summary>What <paramref name="rewrite"/> makes of the assembly at <paramref name="path"/>, which stays as it is. Null as <see cref="TryRewrite"/> is false.</summary>
+    public static byte[]? TryRead(string path, Func<ModuleDefinition, bool> rewrite)
+    {
+        try
+        {
+            return Rewrite(path, rewrite);
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or AssemblyResolutionException or IOException or UnauthorizedAccessException or InvalidOperationException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
+    }
+
+    private static byte[]? Rewrite(string path, Func<ModuleDefinition, bool> rewrite)
     {
         using var resolver = new DefaultAssemblyResolver();
         resolver.AddSearchDirectory(Path.GetDirectoryName(path)!);
@@ -32,7 +55,7 @@ internal static class SandboxAssembly
         {
             if (!rewrite(module))
             {
-                return false;
+                return null;
             }
 
             // The strong name no longer matches the content. .NET does not check it, but the flag would be a lie.
@@ -40,11 +63,6 @@ internal static class SandboxAssembly
             module.Write(output);
         }
 
-        // The file may be a hard link to the user's build output or NuGet cache: writing into it would change that too,
-        // so the link goes and a new file takes its place.
-        string replacement = path + ".mutate";
-        File.WriteAllBytes(replacement, output.ToArray());
-        File.Move(replacement, path, overwrite: true);
-        return true;
+        return output.ToArray();
     }
 }

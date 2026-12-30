@@ -7,7 +7,7 @@ namespace MutateNet.Mtp;
 /// One page per test host: the runner sets the active mutant and reads hits between test runs, and the host
 /// never restarts. The layout matches <c>MutateNet.Runtime.MutantControl</c> (4-byte ints, little-endian on every
 /// platform .NET runs on): magic, active id, capture flag, mutant count, hit limit, the active mutant's hits, why
-/// the run stopped, the watch flag; then one hit counter per mutant id.
+/// the run stopped, the watch flag; then one hit counter per mutant id, and one per guard (<see cref="LoopGuards"/>).
 /// </summary>
 public sealed class ControlPage : IDisposable
 {
@@ -28,30 +28,36 @@ public sealed class ControlPage : IDisposable
     private readonly MemoryMappedFile _file;
     private readonly MemoryMappedViewAccessor _view;
     private readonly int _mutantCount;
+    private readonly int _slots;
 
-    private ControlPage(string path, MemoryMappedFile file, MemoryMappedViewAccessor view, int mutantCount)
+    private ControlPage(string path, MemoryMappedFile file, MemoryMappedViewAccessor view, int mutantCount, int slots)
     {
         Path = path;
         _file = file;
         _view = view;
         _mutantCount = mutantCount;
+        _slots = slots;
     }
 
     /// <summary>The control file's path, to pass to the test host in <see cref="EnvironmentVariable"/>.</summary>
     public string Path { get; }
 
     /// <summary>Creates (or overwrites) a control file sized for <paramref name="mutantCount"/> mutants, with no mutant active.</summary>
-    public static ControlPage Create(string path, int mutantCount)
+    public static ControlPage Create(string path, int mutantCount) => Create(path, mutantCount, mutantCount);
+
+    /// <summary>As above, with counters up to <paramref name="slots"/>: those above the mutants' ids belong to guards.</summary>
+    internal static ControlPage Create(string path, int mutantCount, int slots)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(mutantCount);
-        long size = HeaderSize + (((long)mutantCount + 1) * sizeof(int));
+        ArgumentOutOfRangeException.ThrowIfLessThan(slots, mutantCount);
+        long size = HeaderSize + (((long)slots + 1) * sizeof(int));
         // The test host maps the same file, so share it both ways.
         var stream = new FileStream(path, FileMode.Create, FileAccess.ReadWrite, FileShare.ReadWrite | FileShare.Delete);
         stream.SetLength(size);
         MemoryMappedFile file = MemoryMappedFile.CreateFromFile(stream, null, 0, MemoryMappedFileAccess.ReadWrite, HandleInheritability.None, leaveOpen: false);
         MemoryMappedViewAccessor view = file.CreateViewAccessor(0, size, MemoryMappedFileAccess.ReadWrite);
-        var page = new ControlPage(path, file, view, mutantCount);
-        page.Write(CountOffset, mutantCount);
+        var page = new ControlPage(path, file, view, mutantCount, slots);
+        page.Write(CountOffset, slots);
         // The magic goes last: the runtime rejects a page until it is set.
         page.Write(MagicOffset, Magic);
         return page;
@@ -94,12 +100,12 @@ public sealed class ControlPage : IDisposable
 
     /// <summary>
     /// Counts the hits of every mutant's code from now on, and stops the run once one goes past its limit in
-    /// <paramref name="limits"/> (by mutant id). For a run that takes too long: a loop that is endless now need not hold the active mutant.
+    /// <paramref name="limits"/> (by mutant id, then by guard). For a run that takes too long: a loop that is endless now need not hold the active mutant.
     /// </summary>
     internal void StartWatching(IReadOnlyList<int> limits)
     {
         // The counters start below zero, so that the runtime only has to look for one that is not.
-        for (int i = 0; i <= _mutantCount; i++)
+        for (int i = 0; i <= _slots; i++)
         {
             Write(HeaderSize + ((long)i * sizeof(int)), -limits[i]);
         }
@@ -130,7 +136,7 @@ public sealed class ControlPage : IDisposable
     /// <summary>Clears the hits and starts recording which mutants the code under test reaches, and how often.</summary>
     public void StartCoverage()
     {
-        for (long i = 0; i <= _mutantCount; i++)
+        for (long i = 0; i <= _slots; i++)
         {
             Write(HeaderSize + (i * sizeof(int)), 0);
         }
@@ -150,7 +156,7 @@ public sealed class ControlPage : IDisposable
     {
         int[] counts = ReadHitCounts();
         var result = new List<int>();
-        for (int i = 1; i < counts.Length; i++)
+        for (int i = 1; i <= _mutantCount; i++)
         {
             if (counts[i] != 0)
             {
@@ -161,10 +167,10 @@ public sealed class ControlPage : IDisposable
         return [.. result];
     }
 
-    /// <summary>How many times each mutant was reached since <see cref="StartCoverage"/>, indexed by mutant id (index 0 is unused).</summary>
+    /// <summary>How many times each mutant was reached since <see cref="StartCoverage"/>, indexed by mutant id (index 0 is unused); those of the guards follow.</summary>
     public int[] ReadHitCounts()
     {
-        var counts = new int[_mutantCount + 1];
+        var counts = new int[_slots + 1];
         _view.ReadArray(HeaderSize, counts, 0, counts.Length);
         return counts;
     }
@@ -191,4 +197,7 @@ internal enum HitLimitCause
 
     /// <summary>The code of another mutant ran more often than its limit allows.</summary>
     Watch,
+
+    /// <summary>A loop, or a method that calls itself, ran more often than its limit allows.</summary>
+    Guard,
 }

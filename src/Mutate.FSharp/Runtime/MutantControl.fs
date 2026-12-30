@@ -29,7 +29,7 @@ type internal HitLimitException() =
 
 /// Switches mutants at runtime. The control page (MUTATE_CONTROL_FILE) holds 4-byte ints: magic, active id,
 /// capture flag, mutant count, hit limit, the active mutant's hits, why the run stopped (1: hit limit, 2: stack almost
-/// full, 3: another counter; 0: it did not), the watch flag; then one hit counter per mutant id. Without a page, MUTATE_ACTIVE_MUTANT selects the active mutant.
+/// full, 3: another counter, 4: a loop guard; 0: it did not), the watch flag; then one hit counter per mutant id. Without a page, MUTATE_ACTIVE_MUTANT selects the active mutant.
 [<RequireQualifiedAccess>]
 [<System.Diagnostics.DebuggerNonUserCode>]
 [<System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage>]
@@ -112,7 +112,7 @@ module internal MutantControl =
             NativePtr.set p 6 reason
         raise (HitLimitException())
 
-    let private hit (p: nativeptr<int>) (id: int) =
+    let private hit (p: nativeptr<int>) (id: int) (reason: int) =
         if uint32 id < uint32 pageHits then
             let index = HeaderInts + id
             let value = NativePtr.get p index
@@ -121,7 +121,7 @@ module internal MutantControl =
             // Set, with every counter at minus its limit, once a run takes much longer than it should: a loop that is
             // endless now need not hold the active mutant.
             if value >= 0 && NativePtr.get p 7 <> 0 then
-                limitReached p 3
+                limitReached p reason
 
     /// Endless recursion would end the process. Mutated code that calls itself is stopped before the stack is full.
     let private ensureStack (p: nativeptr<int>) =
@@ -130,13 +130,31 @@ module internal MutantControl =
         with :? InsufficientExecutionStackException ->
             limitReached p 2
 
+    /// One pass of a loop: counts like the code of a mutant. mutate.net adds the calls to it and to Enter to the built assembly.
+    let Loop (id: int) : unit =
+        let address = page
+        if address <> 0n then
+            let p = NativePtr.ofNativeInt<int> address
+            if NativePtr.get p 2 <> 0 then
+                hit p id 4
+
+    /// The start of a method that can call itself: counts, and stops endless recursion before it ends the process, whichever
+    /// mutant is active and wherever it is.
+    let Enter (id: int) : unit =
+        Loop id
+        let address = page
+        if address <> 0n then
+            let p = NativePtr.ofNativeInt<int> address
+            if NativePtr.get p 4 <> 0 then
+                ensureStack p
+
     /// True when the given mutant is the active one; counts hits while the runner records coverage.
     let Is (id: int) : bool =
         let address = page
         if address <> 0n then
             let p = NativePtr.ofNativeInt<int> address
             if NativePtr.get p 2 <> 0 then
-                hit p id
+                hit p id 3
             if id <> NativePtr.get p 1 then
                 false
             else

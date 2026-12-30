@@ -621,6 +621,7 @@ internal static class SolutionRun
         StepReporter steps = context.Steps;
         Mutant[] mutants = [.. mutated.SelectMany(t => t.Result!.Mutants)];
         int mutantCount = mutants.Max(m => m.Id);
+        LoopGuards? guards = context.Options.Guards ? new LoopGuards(mutantCount) : null;
 
         // Which project each mutant id belongs to.
         Dictionary<int, int> projectOf = mutated.SelectMany((t, index) => t.Result!.Mutants.Select(m => (m.Id, index))).ToDictionary(p => p.Id, p => p.index);
@@ -677,6 +678,7 @@ internal static class SolutionRun
                 PropertySeed = context.Options.PropertySeed,
                 HitCountsVary = mutated.Any(t => t.ThreadedTests || t.BrowserTests),
                 Precompiler = context.Options.Precompiler,
+                Guards = guards,
                 Memory = context.Options.Memory,
                 PlaywrightTimeout = context.Options.PlaywrightTimeout,
                 PlaywrightTimeoutSet = CliApp.PlaywrightTimeoutPrinter(steps, application, context.Options.PlaywrightTimeout),

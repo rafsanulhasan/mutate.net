@@ -177,6 +177,9 @@ public sealed record MutantRunResult(MutantStatus Status, string? KillingTestId,
     /// <summary>The <see cref="Reason"/> of a mutant that made a loop elsewhere in the code endless.</summary>
     public const string EndlessLoopReason = "Hit limit reached: with the mutant, other code ran far more often than without it (likely an endless loop).";
 
+    /// <summary>The reason when a guard in a loop, or in a method that calls itself, counted too much.</summary>
+    public const string LoopGuardReason = "Hit limit reached: with the mutant, a loop or a method that calls itself ran far more often than without it (likely endless).";
+
     /// <summary>True for a <see cref="HitLimitReason"/>: a stop by hit count, not by the clock.</summary>
     public static bool IsHitLimitReason(string? reason) => reason?.StartsWith("Hit limit reached:", StringComparison.Ordinal) == true;
 }

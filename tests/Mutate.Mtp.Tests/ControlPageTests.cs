@@ -85,6 +85,26 @@ public sealed class ControlPageTests : IDisposable
     }
 
     [Fact]
+    public void The_counters_of_the_guards_follow_those_of_the_mutants()
+    {
+        using ControlPage page = ControlPage.Create(PagePath, 2, 4);
+        page.StartCoverage();
+        Write(10, 5);
+        Write(12, 9);
+
+        Assert.Multiple(
+            () => Content()[3].ShouldBe(4),
+            () => page.ReadHits().ShouldBe([2]),
+            () => page.ReadHitCounts().ShouldBe([0, 0, 5, 0, 9]),
+            () => Should.Throw<ArgumentOutOfRangeException>(() => page.ActiveMutant = 3),
+            () => Should.Throw<ArgumentOutOfRangeException>(() => ControlPage.Create(PagePath + "2", 2, 1)));
+
+        page.StartWatching([10, 20, 30, 40, 50]);
+
+        Content()[8..].ShouldBe([-10, -20, -30, -40, -50]);
+    }
+
+    [Fact]
     public void Coverage_is_what_was_counted_since_it_started()
     {
         using ControlPage page = ControlPage.Create(PagePath, 3);
