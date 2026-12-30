@@ -11,7 +11,7 @@ Status: **done**, **in progress**, **not started** (planned for the release that
 | --- | --- | --- |
 | [1.0](#10) | The stable release | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 to 9.3 done, 9.4 to 9.6 not started |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 to 9.3 and 9.5 done, 9.4 and 9.6 not |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
