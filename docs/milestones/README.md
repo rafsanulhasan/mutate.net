@@ -66,7 +66,7 @@ no dates.
 | [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done ([PR 145](https://github.com/rafsanulhasan/mutate.net/pull/145)) |
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | done ([PR 150](https://github.com/rafsanulhasan/mutate.net/pull/150), [151](https://github.com/rafsanulhasan/mutate.net/pull/151)) |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | not started; after 9.3 |
-| [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | done, one target missed ([PR @PR@](https://github.com/rafsanulhasan/mutate.net/pull/@PR@)) |
+| [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | done, one target missed ([PR 152](https://github.com/rafsanulhasan/mutate.net/pull/152)) |
 | [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | not started; last |
 
 Also in Preview 9, outside the six milestones:
