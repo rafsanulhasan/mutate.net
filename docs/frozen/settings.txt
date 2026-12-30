@@ -1,0 +1,556 @@
+$schema: string
+architectureTests: string
+audit: number
+bytecodeMutation: string (off, generated, all)
+checker: string (typescript, none)
+codeCoverage: boolean
+concurrency: integer
+confirmKills: boolean
+confirmRuns: integer
+dashboard.baseUrl: string
+dashboard.live: boolean
+dashboard.liveTransport: string (auto, websocket, http)
+dashboard.module: string
+dashboard.project: string
+dashboard.version: string
+dashboard: object
+disableEquivalentFilters: array
+disableEquivalentFilters[]: string
+excludeMutators: array
+excludeMutators[]: string
+failOnSurvivors: boolean
+format: string (text, json)
+guards: boolean
+hitLimitFactor: number
+ignoreMethods: array
+ignoreMethods[]: string
+ignoreStatic: boolean
+ilMutation: string (off, generated, all)
+includeMutators: array
+includeMutators[]: string
+incremental: boolean
+incrementalFile: string
+jsEngine: string (rust, babel)
+keepEquivalent: boolean
+languages.cpp.$schema: string
+languages.cpp.audit: number
+languages.cpp.codeCoverage: boolean
+languages.cpp.concurrency: integer
+languages.cpp.confirmKills: boolean
+languages.cpp.confirmRuns: integer
+languages.cpp.dashboard.baseUrl: string
+languages.cpp.dashboard.live: boolean
+languages.cpp.dashboard.liveTransport: string (auto, websocket, http)
+languages.cpp.dashboard.module: string
+languages.cpp.dashboard.project: string
+languages.cpp.dashboard.version: string
+languages.cpp.dashboard: object
+languages.cpp.excludeMutators: array
+languages.cpp.excludeMutators[]: string
+languages.cpp.failOnSurvivors: boolean
+languages.cpp.format: string (text, json)
+languages.cpp.hitLimitFactor: number
+languages.cpp.ignoreStatic: boolean
+languages.cpp.includeMutators: array
+languages.cpp.includeMutators[]: string
+languages.cpp.incremental: boolean
+languages.cpp.incrementalFile: string
+languages.cpp.llvm: string
+languages.cpp.llvmProgram: array
+languages.cpp.llvmProgram[]: string
+languages.cpp.loopDetection: string (both, hit-limit, timeout)
+languages.cpp.maxMutants: integer
+languages.cpp.msBuildProperties.*: string
+languages.cpp.msBuildProperties: object
+languages.cpp.mutate: array
+languages.cpp.mutate[]: string
+languages.cpp.native: array
+languages.cpp.native[]: string
+languages.cpp.output: string
+languages.cpp.project: string
+languages.cpp.projects: array
+languages.cpp.projects[]: string
+languages.cpp.reporters: array
+languages.cpp.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.cpp.since: string
+languages.cpp.testFilter: string
+languages.cpp.testStages: integer
+languages.cpp.thresholds.break: number
+languages.cpp.thresholds.high: number
+languages.cpp.thresholds.low: number
+languages.cpp.thresholds: object
+languages.cpp.timeBudget: string
+languages.cpp.timeoutFactor: number
+languages.cpp.timeoutMs: integer
+languages.cpp.timings: boolean
+languages.cpp.wasm: array
+languages.cpp.wasm[]: string
+languages.cpp: object
+languages.csharp.$schema: string
+languages.csharp.architectureTests: string
+languages.csharp.audit: number
+languages.csharp.codeCoverage: boolean
+languages.csharp.concurrency: integer
+languages.csharp.confirmKills: boolean
+languages.csharp.confirmRuns: integer
+languages.csharp.dashboard.baseUrl: string
+languages.csharp.dashboard.live: boolean
+languages.csharp.dashboard.liveTransport: string (auto, websocket, http)
+languages.csharp.dashboard.module: string
+languages.csharp.dashboard.project: string
+languages.csharp.dashboard.version: string
+languages.csharp.dashboard: object
+languages.csharp.disableEquivalentFilters: array
+languages.csharp.disableEquivalentFilters[]: string
+languages.csharp.excludeMutators: array
+languages.csharp.excludeMutators[]: string
+languages.csharp.failOnSurvivors: boolean
+languages.csharp.format: string (text, json)
+languages.csharp.guards: boolean
+languages.csharp.hitLimitFactor: number
+languages.csharp.ignoreMethods: array
+languages.csharp.ignoreMethods[]: string
+languages.csharp.ignoreStatic: boolean
+languages.csharp.ilMutation: string (off, generated, all)
+languages.csharp.includeMutators: array
+languages.csharp.includeMutators[]: string
+languages.csharp.incremental: boolean
+languages.csharp.incrementalFile: string
+languages.csharp.keepEquivalent: boolean
+languages.csharp.loopDetection: string (both, hit-limit, timeout)
+languages.csharp.maxMutants: integer
+languages.csharp.msBuildProperties.*: string
+languages.csharp.msBuildProperties: object
+languages.csharp.mutate: array
+languages.csharp.mutate[]: string
+languages.csharp.mutationLevel: string (Basic, Standard, Advanced, Complete)
+languages.csharp.mutatorProfile: string (default, strong, all)
+languages.csharp.output: string
+languages.csharp.playwrightTimeoutMs: integer
+languages.csharp.precompile: boolean
+languages.csharp.project: string
+languages.csharp.projectFilter: array
+languages.csharp.projectFilter[]: string
+languages.csharp.projects: array
+languages.csharp.projects[]: string
+languages.csharp.propertySeed: integer|string
+languages.csharp.reporters: array
+languages.csharp.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.csharp.runSettings: string
+languages.csharp.since: string
+languages.csharp.solution: string
+languages.csharp.targetFrameworks: array
+languages.csharp.targetFrameworks[]: string
+languages.csharp.testFilter: string
+languages.csharp.testProjects: array
+languages.csharp.testProjects[]: string
+languages.csharp.testStages: integer
+languages.csharp.thresholds.break: number
+languages.csharp.thresholds.high: number
+languages.csharp.thresholds.low: number
+languages.csharp.thresholds: object
+languages.csharp.timeBudget: string
+languages.csharp.timeoutFactor: number
+languages.csharp.timeoutMs: integer
+languages.csharp.timings: boolean
+languages.csharp: object
+languages.fsharp.$schema: string
+languages.fsharp.audit: number
+languages.fsharp.codeCoverage: boolean
+languages.fsharp.concurrency: integer
+languages.fsharp.confirmKills: boolean
+languages.fsharp.confirmRuns: integer
+languages.fsharp.dashboard.baseUrl: string
+languages.fsharp.dashboard.live: boolean
+languages.fsharp.dashboard.liveTransport: string (auto, websocket, http)
+languages.fsharp.dashboard.module: string
+languages.fsharp.dashboard.project: string
+languages.fsharp.dashboard.version: string
+languages.fsharp.dashboard: object
+languages.fsharp.excludeMutators: array
+languages.fsharp.excludeMutators[]: string
+languages.fsharp.failOnSurvivors: boolean
+languages.fsharp.format: string (text, json)
+languages.fsharp.guards: boolean
+languages.fsharp.hitLimitFactor: number
+languages.fsharp.ignoreMethods: array
+languages.fsharp.ignoreMethods[]: string
+languages.fsharp.ignoreStatic: boolean
+languages.fsharp.includeMutators: array
+languages.fsharp.includeMutators[]: string
+languages.fsharp.incremental: boolean
+languages.fsharp.incrementalFile: string
+languages.fsharp.loopDetection: string (both, hit-limit, timeout)
+languages.fsharp.maxMutants: integer
+languages.fsharp.msBuildProperties.*: string
+languages.fsharp.msBuildProperties: object
+languages.fsharp.mutate: array
+languages.fsharp.mutate[]: string
+languages.fsharp.mutationLevel: string (Basic, Standard, Advanced, Complete)
+languages.fsharp.mutatorProfile: string (default, strong, all)
+languages.fsharp.output: string
+languages.fsharp.playwrightTimeoutMs: integer
+languages.fsharp.precompile: boolean
+languages.fsharp.project: string
+languages.fsharp.projects: array
+languages.fsharp.projects[]: string
+languages.fsharp.propertySeed: integer|string
+languages.fsharp.reporters: array
+languages.fsharp.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.fsharp.runSettings: string
+languages.fsharp.since: string
+languages.fsharp.targetFrameworks: array
+languages.fsharp.targetFrameworks[]: string
+languages.fsharp.testFilter: string
+languages.fsharp.testProjects: array
+languages.fsharp.testProjects[]: string
+languages.fsharp.testStages: integer
+languages.fsharp.thresholds.break: number
+languages.fsharp.thresholds.high: number
+languages.fsharp.thresholds.low: number
+languages.fsharp.thresholds: object
+languages.fsharp.timeBudget: string
+languages.fsharp.timeoutFactor: number
+languages.fsharp.timeoutMs: integer
+languages.fsharp.timings: boolean
+languages.fsharp: object
+languages.go.$schema: string
+languages.go.audit: number
+languages.go.codeCoverage: boolean
+languages.go.concurrency: integer
+languages.go.confirmKills: boolean
+languages.go.confirmRuns: integer
+languages.go.dashboard.baseUrl: string
+languages.go.dashboard.live: boolean
+languages.go.dashboard.liveTransport: string (auto, websocket, http)
+languages.go.dashboard.module: string
+languages.go.dashboard.project: string
+languages.go.dashboard.version: string
+languages.go.dashboard: object
+languages.go.excludeMutators: array
+languages.go.excludeMutators[]: string
+languages.go.failOnSurvivors: boolean
+languages.go.format: string (text, json)
+languages.go.hitLimitFactor: number
+languages.go.ignoreStatic: boolean
+languages.go.includeMutators: array
+languages.go.includeMutators[]: string
+languages.go.incremental: boolean
+languages.go.incrementalFile: string
+languages.go.loopDetection: string (both, hit-limit, timeout)
+languages.go.maxMutants: integer
+languages.go.mutate: array
+languages.go.mutate[]: string
+languages.go.native: array
+languages.go.native[]: string
+languages.go.output: string
+languages.go.project: string
+languages.go.projects: array
+languages.go.projects[]: string
+languages.go.reporters: array
+languages.go.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.go.since: string
+languages.go.testStages: integer
+languages.go.thresholds.break: number
+languages.go.thresholds.high: number
+languages.go.thresholds.low: number
+languages.go.thresholds: object
+languages.go.timeBudget: string
+languages.go.timeoutFactor: number
+languages.go.timeoutMs: integer
+languages.go.timings: boolean
+languages.go.wasm: array
+languages.go.wasm[]: string
+languages.go: object
+languages.java.$schema: string
+languages.java.audit: number
+languages.java.bytecodeMutation: string (off, generated, all)
+languages.java.codeCoverage: boolean
+languages.java.concurrency: integer
+languages.java.confirmKills: boolean
+languages.java.confirmRuns: integer
+languages.java.dashboard.baseUrl: string
+languages.java.dashboard.live: boolean
+languages.java.dashboard.liveTransport: string (auto, websocket, http)
+languages.java.dashboard.module: string
+languages.java.dashboard.project: string
+languages.java.dashboard.version: string
+languages.java.dashboard: object
+languages.java.excludeMutators: array
+languages.java.excludeMutators[]: string
+languages.java.failOnSurvivors: boolean
+languages.java.format: string (text, json)
+languages.java.hitLimitFactor: number
+languages.java.ignoreStatic: boolean
+languages.java.includeMutators: array
+languages.java.includeMutators[]: string
+languages.java.incremental: boolean
+languages.java.incrementalFile: string
+languages.java.loopDetection: string (both, hit-limit, timeout)
+languages.java.maxMutants: integer
+languages.java.mutate: array
+languages.java.mutate[]: string
+languages.java.output: string
+languages.java.project: string
+languages.java.projects: array
+languages.java.projects[]: string
+languages.java.reporters: array
+languages.java.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.java.since: string
+languages.java.testFilter: string
+languages.java.testStages: integer
+languages.java.thresholds.break: number
+languages.java.thresholds.high: number
+languages.java.thresholds.low: number
+languages.java.thresholds: object
+languages.java.timeBudget: string
+languages.java.timeoutFactor: number
+languages.java.timeoutMs: integer
+languages.java.timings: boolean
+languages.java: object
+languages.javascript.$schema: string
+languages.javascript.audit: number
+languages.javascript.checker: string (typescript, none)
+languages.javascript.codeCoverage: boolean
+languages.javascript.concurrency: integer
+languages.javascript.confirmKills: boolean
+languages.javascript.confirmRuns: integer
+languages.javascript.dashboard.baseUrl: string
+languages.javascript.dashboard.live: boolean
+languages.javascript.dashboard.liveTransport: string (auto, websocket, http)
+languages.javascript.dashboard.module: string
+languages.javascript.dashboard.project: string
+languages.javascript.dashboard.version: string
+languages.javascript.dashboard: object
+languages.javascript.excludeMutators: array
+languages.javascript.excludeMutators[]: string
+languages.javascript.failOnSurvivors: boolean
+languages.javascript.format: string (text, json)
+languages.javascript.hitLimitFactor: number
+languages.javascript.ignoreStatic: boolean
+languages.javascript.includeMutators: array
+languages.javascript.includeMutators[]: string
+languages.javascript.incremental: boolean
+languages.javascript.incrementalFile: string
+languages.javascript.jsEngine: string (rust, babel)
+languages.javascript.loopDetection: string (both, hit-limit, timeout)
+languages.javascript.maxMutants: integer
+languages.javascript.mutate: array
+languages.javascript.mutate[]: string
+languages.javascript.output: string
+languages.javascript.project: string
+languages.javascript.projects: array
+languages.javascript.projects[]: string
+languages.javascript.reporters: array
+languages.javascript.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.javascript.since: string
+languages.javascript.testCommand: string
+languages.javascript.testFiles: array
+languages.javascript.testFiles[]: string
+languages.javascript.testNodeArgs: array
+languages.javascript.testNodeArgs[]: string
+languages.javascript.testRunner: string (vitest, jest, mocha, jasmine, karma, cucumber, tap, command)
+languages.javascript.testRunnerConfig: string
+languages.javascript.testStages: integer
+languages.javascript.thresholds.break: number
+languages.javascript.thresholds.high: number
+languages.javascript.thresholds.low: number
+languages.javascript.thresholds: object
+languages.javascript.timeBudget: string
+languages.javascript.timeoutFactor: number
+languages.javascript.timeoutMs: integer
+languages.javascript.timings: boolean
+languages.javascript: object
+languages.php.$schema: string
+languages.php.audit: number
+languages.php.codeCoverage: boolean
+languages.php.concurrency: integer
+languages.php.confirmKills: boolean
+languages.php.confirmRuns: integer
+languages.php.dashboard.baseUrl: string
+languages.php.dashboard.live: boolean
+languages.php.dashboard.liveTransport: string (auto, websocket, http)
+languages.php.dashboard.module: string
+languages.php.dashboard.project: string
+languages.php.dashboard.version: string
+languages.php.dashboard: object
+languages.php.excludeMutators: array
+languages.php.excludeMutators[]: string
+languages.php.failOnSurvivors: boolean
+languages.php.format: string (text, json)
+languages.php.hitLimitFactor: number
+languages.php.ignoreStatic: boolean
+languages.php.includeMutators: array
+languages.php.includeMutators[]: string
+languages.php.incremental: boolean
+languages.php.incrementalFile: string
+languages.php.loopDetection: string (both, hit-limit, timeout)
+languages.php.maxMutants: integer
+languages.php.mutate: array
+languages.php.mutate[]: string
+languages.php.output: string
+languages.php.project: string
+languages.php.projects: array
+languages.php.projects[]: string
+languages.php.reporters: array
+languages.php.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.php.since: string
+languages.php.testFilter: string
+languages.php.testStages: integer
+languages.php.thresholds.break: number
+languages.php.thresholds.high: number
+languages.php.thresholds.low: number
+languages.php.thresholds: object
+languages.php.timeBudget: string
+languages.php.timeoutFactor: number
+languages.php.timeoutMs: integer
+languages.php.timings: boolean
+languages.php: object
+languages.python.$schema: string
+languages.python.audit: number
+languages.python.codeCoverage: boolean
+languages.python.concurrency: integer
+languages.python.confirmKills: boolean
+languages.python.confirmRuns: integer
+languages.python.dashboard.baseUrl: string
+languages.python.dashboard.live: boolean
+languages.python.dashboard.liveTransport: string (auto, websocket, http)
+languages.python.dashboard.module: string
+languages.python.dashboard.project: string
+languages.python.dashboard.version: string
+languages.python.dashboard: object
+languages.python.excludeMutators: array
+languages.python.excludeMutators[]: string
+languages.python.failOnSurvivors: boolean
+languages.python.format: string (text, json)
+languages.python.hitLimitFactor: number
+languages.python.ignoreStatic: boolean
+languages.python.includeMutators: array
+languages.python.includeMutators[]: string
+languages.python.incremental: boolean
+languages.python.incrementalFile: string
+languages.python.loopDetection: string (both, hit-limit, timeout)
+languages.python.maxMutants: integer
+languages.python.mutate: array
+languages.python.mutate[]: string
+languages.python.output: string
+languages.python.project: string
+languages.python.projects: array
+languages.python.projects[]: string
+languages.python.pythonCoverage: string (monitoring, switch)
+languages.python.reporters: array
+languages.python.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.python.since: string
+languages.python.testStages: integer
+languages.python.thresholds.break: number
+languages.python.thresholds.high: number
+languages.python.thresholds.low: number
+languages.python.thresholds: object
+languages.python.timeBudget: string
+languages.python.timeoutFactor: number
+languages.python.timeoutMs: integer
+languages.python.timings: boolean
+languages.python: object
+languages.rust.$schema: string
+languages.rust.audit: number
+languages.rust.codeCoverage: boolean
+languages.rust.concurrency: integer
+languages.rust.confirmKills: boolean
+languages.rust.confirmRuns: integer
+languages.rust.dashboard.baseUrl: string
+languages.rust.dashboard.live: boolean
+languages.rust.dashboard.liveTransport: string (auto, websocket, http)
+languages.rust.dashboard.module: string
+languages.rust.dashboard.project: string
+languages.rust.dashboard.version: string
+languages.rust.dashboard: object
+languages.rust.excludeMutators: array
+languages.rust.excludeMutators[]: string
+languages.rust.failOnSurvivors: boolean
+languages.rust.format: string (text, json)
+languages.rust.hitLimitFactor: number
+languages.rust.ignoreStatic: boolean
+languages.rust.includeMutators: array
+languages.rust.includeMutators[]: string
+languages.rust.incremental: boolean
+languages.rust.incrementalFile: string
+languages.rust.llvm: string
+languages.rust.llvmProgram: array
+languages.rust.llvmProgram[]: string
+languages.rust.loopDetection: string (both, hit-limit, timeout)
+languages.rust.maxMutants: integer
+languages.rust.mutate: array
+languages.rust.mutate[]: string
+languages.rust.native: array
+languages.rust.native[]: string
+languages.rust.output: string
+languages.rust.project: string
+languages.rust.projects: array
+languages.rust.projects[]: string
+languages.rust.reporters: array
+languages.rust.reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+languages.rust.since: string
+languages.rust.testStages: integer
+languages.rust.thresholds.break: number
+languages.rust.thresholds.high: number
+languages.rust.thresholds.low: number
+languages.rust.thresholds: object
+languages.rust.timeBudget: string
+languages.rust.timeoutFactor: number
+languages.rust.timeoutMs: integer
+languages.rust.timings: boolean
+languages.rust.wasm: array
+languages.rust.wasm[]: string
+languages.rust: object
+languages: object
+llvm: string
+llvmProgram: array
+llvmProgram[]: string
+loopDetection: string (both, hit-limit, timeout)
+maxMutants: integer
+msBuildProperties.*: string
+msBuildProperties: object
+mutate: array
+mutate[]: string
+mutationLevel: string (Basic, Standard, Advanced, Complete)
+mutatorProfile: string (default, strong, all)
+native: array
+native[]: string
+output: string
+playwrightTimeoutMs: integer
+precompile: boolean
+project: string
+projectFilter: array
+projectFilter[]: string
+projects: array
+projects[]: string
+propertySeed: integer|string
+pythonCoverage: string (monitoring, switch)
+reporters: array
+reporters[]: string (json, html, markdown, stryker, toon, pdf, github, dashboard)
+runSettings: string
+since: string
+solution: string
+targetFrameworks: array
+targetFrameworks[]: string
+testCommand: string
+testFiles: array
+testFiles[]: string
+testFilter: string
+testNodeArgs: array
+testNodeArgs[]: string
+testProjects: array
+testProjects[]: string
+testRunner: string (vitest, jest, mocha, jasmine, karma, cucumber, tap, command)
+testRunnerConfig: string
+testStages: integer
+thresholds.break: number
+thresholds.high: number
+thresholds.low: number
+thresholds: object
+timeBudget: string
+timeoutFactor: number
+timeoutMs: integer
+timings: boolean
+wasm: array
+wasm[]: string

@@ -5,6 +5,7 @@ using MutateNet.Core;
 Console.OutputEncoding = Encoding.UTF8;
 
 using var signals = new StopSignals();
+SdkEnvironment.Leave();
 
 if (HostMemory.IsLittle())
 {

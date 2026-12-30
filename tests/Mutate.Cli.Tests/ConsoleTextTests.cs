@@ -353,12 +353,12 @@ public sealed class ConsoleTextTests : IDisposable
         // More processes in the middle of the run do not start the clock again.
         print(new SchedulerProgress(1, 4, null) { Concurrency = 4, BusyCores = 0.25 });
         print(new SchedulerProgress(2, 4, Mutant(2)) { Concurrency = 4 });
-        print(new SchedulerProgress(0, 4, null) { Concurrency = 2 });
         print(new SchedulerProgress(4, 4, Mutant(4)));
         // Verdicts in doubt are judged again after the last mutant: no line for each of them.
         print(new SchedulerProgress(4, 4, Mutant(1)));
         _time.Advance(TimeSpan.FromSeconds(15));
         print(new SchedulerProgress(4, 4, Mutant(2)));
+        print(new SchedulerProgress(0, 4, null) { Concurrency = 2 });
 
         Assert.Equal("""
               the hosts kept 50% of the cores busy in the coverage pass: running 3 at once instead of 2 (--concurrency fixes the number)

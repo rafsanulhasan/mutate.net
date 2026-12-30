@@ -1,0 +1,210 @@
+Other options: --version
+Other options: -h, -?, --help
+command init
+command list-mutators
+command migrate
+command report mutant
+command report survivors
+command run
+exit code 0
+exit code 1
+exit code 2
+exit code 3
+exit code 4
+exit code 5
+init: --force
+init: --language <name>
+init: -c, --config <file>
+init: -p, --project <path>
+list-mutators: --language <name>
+list-mutators: --mutation-level <level>
+list-mutators: --mutator-profile <name>
+migrate: --base-path <dir>
+migrate: --force
+migrate: --target <file|dir>
+migrate: -s, --source <file>
+option --architecture-tests
+option --audit
+option --base-path
+option --break-at
+option --bytecode
+option --checker
+option --concurrency
+option --config
+option --config-file
+option --confirm-kills
+option --confirm-runs
+option --dashboard-live
+option --dashboard-live-transport
+option --dashboard-module
+option --dashboard-project
+option --dashboard-url
+option --dashboard-version
+option --disable-equivalent-filter
+option --dry-run
+option --exclude-mutator
+option --fail-on-survivors
+option --file
+option --force
+option --format
+option --framework
+option --help
+option --hit-limit-factor
+option --ignore-method
+option --ignore-static
+option --il
+option --include-mutator
+option --incremental
+option --incremental-file
+option --js-engine
+option --keep-equivalent
+option --keep-work
+option --language
+option --llvm
+option --llvm-program
+option --loop-detection
+option --max-mutants
+option --max-suggestions
+option --model
+option --mutant
+option --mutate
+option --mutation-level
+option --mutator-profile
+option --native
+option --no-cache
+option --no-code-coverage
+option --no-dashboard-live
+option --no-guards
+option --no-incremental
+option --no-precompile
+option --no-result-cache
+option --no-test
+option --output
+option --playwright-timeout-ms
+option --project
+option --project-filter
+option --property
+option --property-seed
+option --python-coverage
+option --report
+option --reporter
+option --runsettings
+option --settings
+option --since
+option --solution
+option --source
+option --target
+option --test-case-filter
+option --test-command
+option --test-files
+option --test-filter
+option --test-node-args
+option --test-project
+option --test-runner
+option --test-runner-config
+option --test-stages
+option --threshold-high
+option --threshold-low
+option --time-budget
+option --timeout-factor
+option --timeout-ms
+option --timings
+option --ts-checker
+option --verbose
+option --version
+option --wasm
+option -?
+option -b
+option -c
+option -f
+option -h
+option -m
+option -o
+option -p
+option -r
+option -s
+option -t
+option -v
+report: --dry-run
+report: --file <glob>
+report: --format <text|json>
+report: --max-suggestions <n>
+report: --model <id>
+report: --mutant <id>
+report: --output <file>
+report: --report <path>
+run: --architecture-tests <expr>
+run: --audit <percent>
+run: --bytecode <mode>
+run: --checker <name>
+run: --concurrency <n>
+run: --confirm-kills
+run: --confirm-runs <n>
+run: --dashboard-live
+run: --dashboard-live-transport <name>
+run: --dashboard-module <m>
+run: --dashboard-project <p>
+run: --dashboard-url <url>
+run: --dashboard-version <v>
+run: --disable-equivalent-filter <id>
+run: --exclude-mutator <id>
+run: --fail-on-survivors
+run: --force
+run: --format <text|json>
+run: --framework <name>
+run: --hit-limit-factor <x>
+run: --ignore-method <name>
+run: --ignore-static
+run: --il <mode>
+run: --include-mutator <id>
+run: --incremental
+run: --incremental-file <path>
+run: --js-engine <name>
+run: --keep-equivalent
+run: --keep-work
+run: --language <name>
+run: --llvm <command>
+run: --llvm-program <glob>
+run: --loop-detection <mode>
+run: --max-mutants <n>
+run: --mutation-level <level>
+run: --mutator-profile <name>
+run: --native <file>
+run: --no-cache
+run: --no-code-coverage
+run: --no-guards
+run: --no-precompile
+run: --no-result-cache
+run: --no-test
+run: --playwright-timeout-ms <ms>
+run: --project
+run: --project-filter <glob>
+run: --property <name=value>
+run: --property-seed <n>
+run: --python-coverage <mode>
+run: --runsettings <file>
+run: --since <git-ref>
+run: --solution <path>
+run: --test-command <command>
+run: --test-files <glob>
+run: --test-filter <expr>
+run: --test-node-args <args>
+run: --test-runner <name>
+run: --test-runner-config <f>
+run: --test-stages <n>
+run: --threshold-high <score>
+run: --threshold-low <score>
+run: --time-budget <time>
+run: --timeout-factor <x>
+run: --timeout-ms <ms>
+run: --timings
+run: --ts-checker
+run: --wasm <file>
+run: -b, --break-at <score>
+run: -c, --config <file>
+run: -m, --mutate <glob>
+run: -o, --output <dir>
+run: -p, --project <path>
+run: -r, --reporter <names>
+run: -t, --test-project <path>
+run: -v, --verbose

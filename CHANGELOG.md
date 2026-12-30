@@ -32,6 +32,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - `--mutate` takes lines: `Domain/Money.cs:40-52`.
 - C#: the comments of Stryker.NET (`// Stryker disable once Equality : reason`) are read. `migrate` keeps `ignore-methods`, and turns `{10..20}` spans in `mutate` into lines.
 - C#: mutants for the texts in patterns (`is "a" or "b"`), and the LINQ mutants for `ImmutableArray`.
+- [docs/stability.md](docs/stability.md): the score, the command line, the settings, the report format and the names of the mutators are frozen, with a list of each that a test checks,
+  and a support level for every language.
 
 ### Changed
 
@@ -73,6 +75,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- mutate.net started by `dotnet test`, an MSBuild target or another `dotnet` command failed to build projects whose `global.json` names another SDK.
+- The console repeated "100%" for every mutant whose verdict was checked again.
 - Windows: with several test projects the coverage pass of the second waited for the first, because each new test process had the memory of all the others looked up the slow way.
 - `--confirm-kills`: when a mutant was tested again without a flaky test, the test that then killed it was not checked itself. Now it is.
 - Razor Pages: a `razorpages.remove-tag-helper-attribute` mutant that takes the only `asp-route-*` attribute from a form left the form its `action`, so it could survive tests that

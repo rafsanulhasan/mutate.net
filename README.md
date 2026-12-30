@@ -1313,7 +1313,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   opt-in mutants in compiled programs: [WebAssembly](docs/wasm.md), [Java bytecode](docs/java.md#mutating-the-compiled-classes), [LLVM IR](docs/llvm.md) and
   [machine code](docs/native.md) (experimental, not tested on a Mac); mutators for [Playwright.NET](docs/playwright.md), [Razor Pages and MVC views](docs/razor-pages.md),
   [Redux, Fluxor and other stores](docs/stores.md), and [Rx.NET, RxJS, ReactiveUI and other reactive libraries](docs/reactive.md);
-  [several projects in one run](docs/several-projects.md); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md); [settings files](docs/configuration.md)
+  [several projects in one run](docs/several-projects.md); [MAUI, browser WebAssembly and several target frameworks](docs/platforms.md); [settings files](docs/configuration.md); [what stays the same, and support for each language](docs/stability.md)
   for each language and [`.runsettings`](docs/runsettings.md); [code coverage](docs/code-coverage.md) in the reports; a dashboard that adds projects from a folder or any git
   repository, shows runs live and can ask for a sign-in; and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run
   [the likely killers first](docs/performance.md#the-tests-that-matter-first). See [the release notes](docs/release-notes/1.0.0-preview8.md).
