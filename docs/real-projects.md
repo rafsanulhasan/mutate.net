@@ -26,6 +26,11 @@ Polly on Linux: 3 of 2,006.
 - Two sit in `Debug.Assert(delay >= TimeSpan.Zero)`. A few of Polly's tests call `Trace.Listeners.Clear()`, and after that no assertion fails in the same process. The mutants survived when
   such a test had run before in the same test host. That was a wrong verdict, and it is fixed: [these mutants get a fresh process](static-mutants.md#what-counts-as-static).
 
+Mapster, before the fix: 206 of 4,689. Its mapping rules live in static settings, so most mutants need a process of their own, and some of its tests fail once certain other tests have
+run before them. mutate.net orders the tests by speed there, so those failed with any mutant, and it counted that as a kill. The difference between the two runs was only the part that
+showed: more than 250 mutants had been counted as killed in both. Now a kill counts only when
+[the test passes without the mutant in the same order](static-mutants.md#how-they-are-tested). That costs time here, because mutants that really survive run every test.
+
 ## What the projects need
 
 - **MoreLINQ** asks in `global.json` for an SDK that few machines have. The script lets it use a newer one, and turns off a style rule that only the newer SDK has.
@@ -40,7 +45,7 @@ These were fixed in Preview 9 because one of these projects showed them:
 - A signed assembly whose version comes from MinVer did not load, because the mutated copy had another version (Polly).
 - The second look gave tests with threads 60 seconds each, and a run seemed to stand still (Polly).
 - After many timeouts a long run went on with a single test host (Polly).
-- The two `Debug.Assert` mutants above (Polly).
+- The two `Debug.Assert` mutants above (Polly), and the tests that depend on their order (Mapster).
 
 ## Repeat it
 

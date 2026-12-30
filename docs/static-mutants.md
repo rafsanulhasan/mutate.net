@@ -78,6 +78,14 @@ Without `--ignore-static`, a static mutant that something reaches runs every tes
 In C# and F# runs, the tests that reach other mutants of the same file run first, since one of them most often notices the change. They run in
 [stages](performance.md#the-tests-that-matter-first), all in the same process, and the run stops after the first stage with a failure.
 
+**Tests that depend on their order** (C# and F#). A test can expect static settings that another test changes. In
+the project's own order it passes, in the order above it can fail, and that says nothing about the mutant. So a kill in
+a fresh process counts only when its test passes there without the mutant, after the same tests. What a test passed
+after is remembered, so one that kills many mutants is checked a few times, not once per mutant. Once a test fails that
+way, only the likely killers still run first, and everything else runs in a second process in the project's own order.
+The same static settings can hide a mutant in a warm process, where an earlier test has already set them. So in such a
+project every mutant that survived in a warm process runs once more in a fresh one, at the end of the run.
+
 A static mutant that nothing reaches is `NoCoverage`, as any other.
 
 ## `--ignore-static`

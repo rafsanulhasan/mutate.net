@@ -151,6 +151,14 @@ public sealed class MtpTestRunner : ITestRunner
     private int _coverageRequests;
     // True when the mutant's host was found broken, false when it stopped before anyone could tell.
     private readonly ConcurrentDictionary<int, bool> _doubtful = new();
+    // For the mutants with a process of their own: what each killing test passed after without a mutant, the tests that
+    // failed there, and those that fail when a list of them runs in the project's own order.
+    private readonly ConcurrentDictionary<string, PassedAfter> _passedAfter = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, bool> _needOrder = new(StringComparer.Ordinal);
+    // The mutants that survived in a warm host, and whether the project keeps state in the process at all.
+    private readonly ConcurrentDictionary<int, bool> _survivedWarm = new();
+    private bool _keepsState;
+    private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlySet<string>>>> _failuresTogether = new(StringComparer.Ordinal);
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
     public MtpTestRunner(MtpTestRunnerOptions options)
@@ -332,11 +340,13 @@ public sealed class MtpTestRunner : ITestRunner
         TestCoverage[] covered = [.. results.SelectMany(r => r.Tests)];
         _baselines = covered.ToDictionary(t => t.TestId, t => t.Duration, StringComparer.Ordinal);
         _loopLimits = LoopLimits(covered, _options.MutantCount, _guardCounts);
+        int[] processState = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()];
+        _keepsState = processState.Length > 0;
         return new CoverageResult(await WithFingerprintsAsync(covered, discovered, staticHits), staticHits, staticCounts)
         {
             Discovered = discoveredCount,
             RunOverhead = overheads[overheads.Length / 2] is { Ticks: > 0 } overhead ? overhead : s_minOverhead,
-            ProcessStateMutantIds = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()],
+            ProcessStateMutantIds = processState,
             HostCpuUtilization = utilization,
         };
     }
@@ -585,8 +595,8 @@ public sealed class MtpTestRunner : ITestRunner
         await OffContext.Leave();
         freshHost |= _doubtful.GetValueOrDefault(mutantId);
         TestStage[] all = [new TestStage(testIds, timeout)];
-        return (await TryRunMutantAsync(mutantId, all, freshHost, hitLimit, secondLook, cancellationToken)
-            ?? (await TryRunMutantAsync(mutantId, all, freshHost: true, hitLimit, secondLook, cancellationToken))!).Result;
+        return ((freshHost ? null : await TryRunMutantAsync(mutantId, all, freshHost: false, hitLimit, secondLook, cancellationToken))
+            ?? await RunInFreshHostAsync(mutantId, all, hitLimit, secondLook, cancellationToken)).Result;
     }
 
     /// <inheritdoc />
@@ -594,7 +604,208 @@ public sealed class MtpTestRunner : ITestRunner
     {
         ArgumentNullException.ThrowIfNull(stages);
         await OffContext.Leave();
-        return (await TryRunMutantAsync(mutantId, stages, freshHost: true, hitLimit, secondLook: false, cancellationToken))!;
+        return await RunInFreshHostAsync(mutantId, stages, hitLimit, secondLook: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Runs the mutant in a process of its own. A kill only counts when the killing test passes without the mutant after the same tests:
+    /// they run in another order here than in the project, or only some of them do, and a test can depend on static state that another one
+    /// changes. In a project with such a test, only the likely killers still run first. The rest is judged in the project's own order,
+    /// which is also the only one it is known to be fast in.
+    /// </summary>
+    private async Task<StagedRunResult> RunInFreshHostAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, bool secondLook, CancellationToken cancellationToken)
+    {
+        var elapsed = TimeSpan.Zero;
+        var limit = TimeSpan.FromTicks(stages.Sum(s => s.Timeout.Ticks));
+        var wanted = stages.SelectMany(s => s.TestIds).ToHashSet(StringComparer.Ordinal);
+        IReadOnlyList<TestStage> first = _needOrder.IsEmpty ? stages : LikelyKillers(stages, wanted.Count);
+        if (first.Count > 0)
+        {
+            StagedRunResult result = await RunAsync(first);
+            if (result.Result is { Status: MutantStatus.Killed, KillingTestId: { } killer })
+            {
+                TestStage[] ran = [.. first.Take(result.StagesRun)];
+                await FindOrderDependenceAsync(cancellationToken);
+
+                // Where one test depends on others, a longer or another list proves nothing: only this very order does.
+                if (_needOrder.IsEmpty
+                    ? await PassesAfterAsync(killer, [.. ran.SelectMany(s => s.TestIds).Where(t => t != killer)], cancellationToken)
+                    : !(await FailuresWithoutMutantAsync(ran, cancellationToken)).Contains(killer))
+                {
+                    return result;
+                }
+
+                _needOrder.TryAdd(killer, true);
+            }
+            else if (result.Result.Status != MutantStatus.Survived || first.Sum(s => s.TestIds.Count) == wanted.Count)
+            {
+                return result;
+            }
+        }
+
+        string[] every = [.. Tests.Keys.Where(_baselines.ContainsKey)];
+        if (every.Length == 0)
+        {
+            every = [.. wanted];
+        }
+
+        string[][] orders = wanted.Count == every.Length ? [every] : [[.. every.Where(wanted.Contains)], every];
+        foreach (string[] tests in orders)
+        {
+            var extra = TimeSpan.FromTicks(3 * tests.Where(t => !wanted.Contains(t)).Sum(t => _baselines[t].Ticks));
+            if (await JudgeInOrderAsync(new TestStage(tests, limit + extra)) is { } result)
+            {
+                return result;
+            }
+        }
+
+        // Some of the tests fail whatever happens, even in the project's own order: they say nothing about any mutant.
+        IReadOnlySet<string> useless = await FailuresWithoutMutantAsync([new TestStage(every, default)], cancellationToken);
+        string[] rest = [.. every.Where(t => wanted.Contains(t) && !useless.Contains(t))];
+        return (rest.Length > 0 ? await JudgeInOrderAsync(new TestStage(rest, limit)) : null)
+            ?? new StagedRunResult(new MutantRunResult(MutantStatus.Survived, null, elapsed, null), stages.Count, limit);
+
+        async Task<StagedRunResult> RunAsync(IReadOnlyList<TestStage> own)
+        {
+            StagedRunResult result = (await TryRunMutantAsync(mutantId, own, freshHost: true, hitLimit, secondLook, cancellationToken))!;
+            elapsed += result.Result.Duration;
+            return result with { Result = result.Result with { Duration = elapsed }, StagesRun = Math.Min(result.StagesRun, stages.Count) };
+        }
+
+        // Null when a test killed the mutant that fails in this order anyway.
+        async Task<StagedRunResult?> JudgeInOrderAsync(TestStage stage)
+        {
+            StagedRunResult result = await RunAsync([stage]);
+            return result.Result is { Status: MutantStatus.Killed, KillingTestId: { } killer } && (await FailuresWithoutMutantAsync([stage], cancellationToken)).Contains(killer)
+                ? null
+                : result with { StagesRun = stages.Count };
+        }
+    }
+
+    /// <summary>
+    /// Runs every test once without a mutant, in about the order in which the mutants run them. That tells most of the projects with
+    /// order-dependent tests from the others.
+    /// </summary>
+    private async Task FindOrderDependenceAsync(CancellationToken cancellationToken)
+    {
+        string[] fastestFirst = [.. _baselines.Where(t => Tests.ContainsKey(t.Key)).OrderBy(t => t.Value).ThenBy(t => t.Key, StringComparer.Ordinal).Select(t => t.Key)];
+        if (fastestFirst.Length == 0)
+        {
+            return;
+        }
+
+        foreach (string test in await FailuresWithoutMutantAsync([new TestStage(fastestFirst, default)], cancellationToken))
+        {
+            _needOrder.TryAdd(test, true);
+        }
+    }
+
+    /// <summary>The first stages, up to a quarter of the tests, without the tests that need the project's own order.</summary>
+    private IReadOnlyList<TestStage> LikelyKillers(IReadOnlyList<TestStage> stages, int tests)
+    {
+        int count = 0;
+        return [.. stages
+            .TakeWhile(s => (count += s.TestIds.Count) * 4 <= tests)
+            .Select(s => s with { TestIds = [.. s.TestIds.Where(t => !_needOrder.ContainsKey(t))] })
+            .Where(s => s.TestIds.Count > 0)];
+    }
+
+    /// <summary>
+    /// Whether a test passes without a mutant in a fresh process after <paramref name="others"/>. What it passed after is remembered, so that a
+    /// test that kills many mutants is checked again only when it comes after tests that are new to it.
+    /// </summary>
+    private async Task<bool> PassesAfterAsync(string test, string[] others, CancellationToken cancellationToken)
+    {
+        PassedAfter known = _passedAfter.GetOrAdd(test, _ => new PassedAfter());
+        await known.Turn.WaitAsync(cancellationToken);
+        try
+        {
+            if (known.Checked && known.Tests.IsSupersetOf(others))
+            {
+                return true;
+            }
+
+            string[] before = [.. known.Tests.Union(others, StringComparer.Ordinal)];
+            TestStage[] stages = before.Length == 0 ? [new([test], default)] : [new(before, default), new([test], default)];
+            if ((await RunWithoutMutantAsync(stages, cancellationToken)).Contains(test))
+            {
+                return false;
+            }
+
+            known.Tests.UnionWith(before);
+            known.Checked = true;
+            return true;
+        }
+        finally
+        {
+            known.Turn.Release();
+        }
+    }
+
+    /// <summary>The tests that a test passed after, without a mutant.</summary>
+    private sealed class PassedAfter
+    {
+        public SemaphoreSlim Turn { get; } = new(1);
+
+        public HashSet<string> Tests { get; } = new(StringComparer.Ordinal);
+
+        public bool Checked { get; set; }
+    }
+
+    /// <summary>The tests that fail without a mutant when <paramref name="stages"/> run together in a fresh process. Each list runs once.</summary>
+    private async Task<IReadOnlySet<string>> FailuresWithoutMutantAsync(IReadOnlyList<TestStage> stages, CancellationToken cancellationToken)
+    {
+        string key = string.Join("\n\n", stages.Select(s => string.Join('\n', s.TestIds)));
+        Lazy<Task<IReadOnlySet<string>>> run = _failuresTogether.GetOrAdd(key, _ => new Lazy<Task<IReadOnlySet<string>>>(() => RunWithoutMutantAsync(stages, cancellationToken)));
+        try
+        {
+            return await run.Value;
+        }
+        catch
+        {
+            _failuresTogether.TryRemove(key, out _);
+            throw;
+        }
+    }
+
+    /// <summary>The tests that fail without a mutant when the stages run one after the other in a fresh process.</summary>
+    private async Task<IReadOnlySet<string>> RunWithoutMutantAsync(IReadOnlyList<TestStage> stages, CancellationToken cancellationToken)
+    {
+        var failed = new HashSet<string>(StringComparer.Ordinal);
+        TestHost? pooled = await RentAsync(startWhenNoneIdle: false, cancellationToken);
+        TestHost? host = null;
+        try
+        {
+            host = await StartHostAsync(reserved: false, track: false, activeMutant: 0, hitLimit: 0, cancellationToken);
+            foreach (TestStage stage in stages)
+            {
+                HostRunResult run = await host.RunAsync(stage.TestIds, stopAtFirstFailure: false, _options.CoverageTimeout, cancellationToken);
+                failed.UnionWith(run.Tests.Where(t => t.Outcome == TestOutcome.Failed).Select(t => t.Id));
+            }
+        }
+        catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
+        {
+            // It says nothing about the tests that did not come to an end, so their kills stand.
+        }
+        finally
+        {
+            if (host is not null)
+            {
+                await host.DisposeAsync();
+                _memory.Ended(host.ProcessId);
+            }
+
+            if (pooled is not null)
+            {
+                await ReturnAsync(pooled, keep: true);
+            }
+            else
+            {
+                ReturnSlot();
+            }
+        }
+
+        return failed;
     }
 
     /// <summary>
@@ -654,6 +865,21 @@ public sealed class MtpTestRunner : ITestRunner
 
         await Task.WhenAll(idle.Select(async host =>
             await ReturnAsync(host, await CheckHostAsync(host, cancellationToken))));
+        if (_keepsState && !_survivedWarm.IsEmpty)
+        {
+            await FindOrderDependenceAsync(cancellationToken);
+        }
+
+        // Static state that makes one test fail after another can also hide a mutant: what an earlier test set up in the process stays,
+        // and the mutated code changes nothing any more.
+        if (!_needOrder.IsEmpty)
+        {
+            foreach (int mutantId in _survivedWarm.Keys)
+            {
+                _doubtful[mutantId] = true;
+            }
+        }
+
         return [.. _doubtful.Keys.Order()];
     }
 
@@ -676,6 +902,11 @@ public sealed class MtpTestRunner : ITestRunner
             }
 
             ids.UnionWith(_doubtful.Keys);
+            if (!_needOrder.IsEmpty)
+            {
+                ids.UnionWith(_survivedWarm.Keys);
+            }
+
             return ids;
         }
     }
@@ -796,6 +1027,7 @@ public sealed class MtpTestRunner : ITestRunner
             if (!freshHost && run.Tests.Count > 0)
             {
                 Judged(host, mutantId, null);
+                _survivedWarm.TryAdd(mutantId, true);
             }
 
             return Verdict(run.Tests.Count == 0 ? MutantStatus.RuntimeError : MutantStatus.Survived);

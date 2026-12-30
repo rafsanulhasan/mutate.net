@@ -367,7 +367,7 @@ public sealed class ConsoleTextTests : IDisposable
               25% of the cores were busy: running 4 at once from here on (--concurrency fixes the number)
               2/4 mutants tested (50%), 30s elapsed, about 30s left
               4/4 mutants tested (100%), 30s elapsed
-              in doubt: testing 30 mutants again, because the test process they ran in broke or was stopped later
+              in doubt: testing 30 mutants again, because the test process they ran in broke, was stopped later or kept what other tests had set
               in doubt: 2/30 mutants tested (6%), 15s elapsed, about 3m30s left
 
             """.ReplaceLineEndings("\n"), Output);

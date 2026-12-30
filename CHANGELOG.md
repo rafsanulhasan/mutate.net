@@ -75,6 +75,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C# and F#: a mutant with a test process of its own could be killed by a test that fails there without the mutant too, because the tests run in another order there and one of them
+  changed static settings that another expects (206 of Mapster's 4,689 verdicts differed between two runs). Such a kill now counts only when the test passes without the mutant after
+  the same tests; otherwise the mutant is tested in an order in which all tests pass. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C#: a mutant in the condition of a `Debug.Assert` or `Trace.Assert` could survive wrongly once a test had cleared `Trace.Listeners`, since no assertion fails after that in the
   same process. It now runs its tests in a fresh process. See [docs/static-mutants.md](docs/static-mutants.md).
 - C# and F#: tests that read files by a path from their output folder, such as `../../../TestFiles`, failed without any mutant. The copy of the test output that a run uses now
