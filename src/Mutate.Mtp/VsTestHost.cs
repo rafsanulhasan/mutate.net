@@ -371,7 +371,11 @@ public sealed class VsTestHost : TestHost
         environment.Remove("MUTATE_ACTIVE_MUTANT");
         environment.Remove("MUTATE_CAPTURE_COVERAGE");
         environment["DOTNET_TieredPGO"] = "0";
-        HostGarbage.Limit(name => environment.TryGetValue(name, out string? value) ? value : null, (name, value) => environment[name] = value);
+        HostGarbage.Limit(Read, Set);
+        HostStack.Enlarge(Read, Set);
+
+        string? Read(string name) => environment.TryGetValue(name, out string? value) ? value : null;
+        void Set(string name, string value) => environment[name] = value;
     }
 
     // Reads what tests print, or the host blocks once the pipe is full; keeps the end of stderr to explain a crash.

@@ -57,6 +57,8 @@ These were fixed in Preview 9 because one of these projects showed them:
 - The two `Debug.Assert` mutants above (Polly), and the tests that depend on their order (Mapster).
 - An object that one mutant left dirty in a pool made the next mutant's first test fail, and that mutant counted as killed (YamlDotNet).
 - A thread that one mutant left behind could end the test process during a later mutant, which then counted as a runtime error (YamlDotNet).
+- One test nests deeper than a thread on Windows allowed once the mutants were in the parser, so the run stopped before the first mutant (Scriban). Test processes now have the 8 MB stack
+  of Linux on every system.
 - About one test process in 10,000 failed for no visible reason, and its mutant was a runtime error. Now it gets a second process (YamlDotNet, Scriban).
 - After a mutant that filled the memory, the run went on with one or two test hosts until its end (Scriban: 76 minutes before the fix, 45 after it).
 
