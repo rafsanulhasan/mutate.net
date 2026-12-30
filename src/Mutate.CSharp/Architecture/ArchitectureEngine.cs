@@ -28,6 +28,7 @@ internal static partial class ArchitectureEngine
         IReadOnlyList<string> testApplications,
         FileFilter files,
         Func<string, bool> enabled,
+        MutantExclusions leftOut,
         int firstMutantId,
         CancellationToken cancellationToken)
     {
@@ -36,7 +37,7 @@ internal static partial class ArchitectureEngine
             return ([], null);
         }
 
-        var finder = new Finder(compilation, files, enabled, cancellationToken);
+        var finder = new Finder(compilation, files, enabled, leftOut, cancellationToken);
         AssemblyModel model = AssemblyModel.Read(assemblyPath, testApplications);
         finder.Find(model);
         if (finder.Found.Count == 0)
@@ -55,7 +56,7 @@ internal static partial class ArchitectureEngine
         {
             int id = firstMutantId + mutants.Count;
             FileLinePositionSpan lines = found.Declaration.Node.SyntaxTree.GetLineSpan(found.Declaration.Span, cancellationToken);
-            mutants.Add(new Mutant
+            var mutant = new Mutant
             {
                 Id = id,
                 Key = MutantKeyBuilder.Create()
@@ -78,9 +79,14 @@ internal static partial class ArchitectureEngine
                 OriginalText = found.Declaration.Text,
                 ReplacementText = found.Replacement,
                 Origin = "architecture",
-                Status = found.Suppressed ? MutantStatus.Ignored : MutantStatus.Pending,
-                StatusReason = found.Suppressed ? "Disabled by a mutate-disable-next-line comment." : null,
-            });
+                Status = MutantStatus.Pending,
+            };
+            if (found.LeftOut is { } reason)
+            {
+                mutant.Suppress(reason);
+            }
+
+            mutants.Add(mutant);
             edits[id] = found.Edit;
         }
 
@@ -121,12 +127,11 @@ internal static partial class ArchitectureEngine
         public string Text { get; } = Node.SyntaxTree.GetText().ToString(Span);
     }
 
-    private sealed record Found(string MutatorId, string Description, string TypeName, Declaration Declaration, string Replacement, Action<ModuleDefinition> Edit, bool Suppressed);
+    private sealed record Found(string MutatorId, string Description, string TypeName, Declaration Declaration, string Replacement, Action<ModuleDefinition> Edit, string? LeftOut);
 
-    private sealed partial class Finder(CSharpCompilation compilation, FileFilter files, Func<string, bool> enabled, CancellationToken cancellationToken)
+    private sealed partial class Finder(CSharpCompilation compilation, FileFilter files, Func<string, bool> enabled, MutantExclusions leftOut, CancellationToken cancellationToken)
     {
         private Dictionary<TypeDefinition, Declaration?> _declarations = [];
-        private Dictionary<SyntaxTree, Dictionary<int, string[]?>> _suppressions = [];
         private readonly Dictionary<string, int> _suffixes = new(StringComparer.Ordinal);
         private AssemblyModel _model = null!;
 
@@ -140,8 +145,6 @@ internal static partial class ArchitectureEngine
         {
             _model = model;
             _declarations = model.Types.ToDictionary(t => t, FindDeclaration);
-            _suppressions = _declarations.Values.OfType<Declaration>().Select(d => d.Node.SyntaxTree).Distinct()
-                .ToDictionary(t => t, t => MutantGenerator.ReadSuppressions(t.GetRoot(cancellationToken), t));
             foreach (TypeDefinition type in model.Types)
             {
                 if (LastWord().Match(BareName(type)) is { Success: true } word)
@@ -353,12 +356,12 @@ internal static partial class ArchitectureEngine
             foreach (IGrouping<string, TypeDefinition> members in _model.Types.Where(applies).Where(t => _declarations[t] is not null).GroupBy(group, StringComparer.Ordinal))
             {
                 TypeDefinition[] ordered = [.. members.OrderBy(t => t.FullName, StringComparer.Ordinal)];
-                TypeDefinition type = ordered.FirstOrDefault(t => !IsSuppressed(t, mutatorId)) ?? ordered[0];
+                TypeDefinition type = ordered.FirstOrDefault(t => LeftOut(t, mutatorId) is null) ?? ordered[0];
                 Declaration declaration = _declarations[type]!;
                 (string replacement, string change, Action<TypeDefinition> edit) = mutate(type, declaration);
                 string name = type.FullName;
                 string others = ordered.Length > 1 && group(type).Length > 0 ? $" (stands for {ordered.Length} similar types)" : "";
-                Found.Add(new Found(mutatorId, $"{name} {change}{others}", keyPrefix + name, declaration, replacement, m => edit(m.GetType(name)), IsSuppressed(type, mutatorId)));
+                Found.Add(new Found(mutatorId, $"{name} {change}{others}", keyPrefix + name, declaration, replacement, m => edit(m.GetType(name)), LeftOut(type, mutatorId)));
             }
         }
 
@@ -386,11 +389,14 @@ internal static partial class ArchitectureEngine
             return new Declaration(node, files.RelativePath(node.SyntaxTree), Microsoft.CodeAnalysis.Text.TextSpan.FromBounds(start, identifier.Span.End));
         }
 
-        private bool IsSuppressed(TypeDefinition type, string mutatorId)
+        /// <summary>Why the type gets no such mutant: a comment above its attributes counts like one above its name.</summary>
+        private string? LeftOut(TypeDefinition type, string mutatorId)
         {
             Declaration declaration = _declarations[type]!;
-            SyntaxTree tree = declaration.Node.SyntaxTree;
-            return MutantGenerator.IsSuppressed(_suppressions[tree], tree, declaration.Node, mutatorId);
+            return new[] { declaration.Node.Span, declaration.Span }
+                .Select(span => declaration.Node.SyntaxTree.GetLineSpan(span, cancellationToken).StartLinePosition)
+                .Select(start => leftOut.Find(declaration.File, start.Line + 1, start.Character + 1, mutatorId))
+                .FirstOrDefault(e => e is { Enables: false })?.StatusReason;
         }
 
         private string Role(TypeDefinition type) => $"{type.Namespace}|{Suffix(type)}";

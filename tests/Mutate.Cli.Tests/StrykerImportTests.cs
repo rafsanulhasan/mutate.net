@@ -86,7 +86,7 @@ public sealed class StrykerImportTests : IDisposable
     [InlineData("String literals", "string.to-empty string.empty-to-filled string.empty-field-to-filled string.interpolated-to-empty string.isnullor-to-null-check string.isnullorempty-to-empty-check string.isnullorwhitespace-to-isnullorempty string.isnullorwhitespace-to-blank-check")]
     [InlineData("string literal", "string.to-empty string.empty-to-filled string.empty-field-to-filled string.interpolated-to-empty string.isnullor-to-null-check string.isnullorempty-to-empty-check string.isnullorwhitespace-to-isnullorempty string.isnullorwhitespace-to-blank-check")]
     public void Every_stryker_mutator_has_its_counterparts(string stryker, string patterns) =>
-        Assert.Equal(patterns, string.Join(' ', StrykerConfig.MapMutator(stryker)));
+        Assert.Equal(patterns, string.Join(' ', StrykerMutators.Map(stryker)));
 
     [Fact]
     public void Every_pattern_a_name_maps_to_is_a_mutator_of_the_engine()
@@ -94,7 +94,7 @@ public sealed class StrykerImportTests : IDisposable
         string[] ids = [.. MutationEngine.Mutators.Select(m => m.Id)];
         foreach (string name in (string[])["Statement", "Arithmetic", "Block", "Equality", "Boolean", "Logical", "Assignment", "Unary", "Update", "Checked", "Linq", "String", "StringMethod", "Bitwise", "Initializer", "ArrayCreation", "CollectionExpression", "Regex", "NullCoalescing", "Math", "Conditional", "NegateConditional"])
         {
-            IReadOnlyList<string> patterns = StrykerConfig.MapMutator(name);
+            IReadOnlyList<string> patterns = StrykerMutators.Map(name);
             Assert.NotEmpty(patterns);
             Assert.All(patterns, p => Assert.Contains(ids, id => p.EndsWith(".*", StringComparison.Ordinal) ? id.StartsWith(p[..^1], StringComparison.Ordinal) : id == p));
         }
@@ -105,23 +105,23 @@ public sealed class StrykerImportTests : IDisposable
     {
         string[] first = [.. MutationEngine.Mutators.Select(m => m.Id).Where(id => id.StartsWith("linq.first-to-", StringComparison.Ordinal))];
         Assert.NotEmpty(first);
-        Assert.Equal(first, StrykerConfig.MapMutator("Linq. First "));
-        Assert.Equal(["linq.remove-distinct"], StrykerConfig.MapMutator("linq.Distinct"));
-        Assert.Empty(StrykerConfig.MapMutator("linq.Nothing"));
-        Assert.Empty(StrykerConfig.MapMutator("string.First"));
-        Assert.Empty(StrykerConfig.MapMutator(".First"));
+        Assert.Equal(first, StrykerMutators.Map("Linq. First "));
+        Assert.Equal(["linq.remove-distinct"], StrykerMutators.Map("linq.Distinct"));
+        Assert.Empty(StrykerMutators.Map("linq.Nothing"));
+        Assert.Empty(StrykerMutators.Map("string.First"));
+        Assert.Empty(StrykerMutators.Map(".First"));
     }
 
     [Fact]
     public void String_methods_are_every_string_mutator_that_is_no_literal()
     {
-        string[] literals = [.. StrykerConfig.MapMutator("String")];
+        string[] literals = [.. StrykerMutators.Map("String")];
         string[] methods = [.. MutationEngine.Mutators.Select(m => m.Id).Where(id => id.StartsWith("string.", StringComparison.Ordinal)).Except(literals)];
 
         Assert.NotEmpty(methods);
         foreach (string name in (string[])["StringMethod", "String method", "String Methods", "String methods mutator"])
         {
-            Assert.Equal(name == "String methods mutator" ? literals : methods, StrykerConfig.MapMutator(name));
+            Assert.Equal(name == "String methods mutator" ? literals : methods, StrykerMutators.Map(name));
         }
     }
 
@@ -251,7 +251,6 @@ public sealed class StrykerImportTests : IDisposable
 
     [Theory]
     [InlineData("coverage-analysis", "mutate.net always records per-test coverage. Dropped.")]
-    [InlineData("ignore-methods", "not supported yet; use \"excludeMutators\" or // mutate-disable-next-line comments. Dropped.")]
     [InlineData("disable-bail", "mutate.net stops at the first failing test. Dropped.")]
     [InlineData("disable-mix-mutants", "mutate.net always tests one mutant per run. Dropped.")]
     [InlineData("dashboard-url", "the Stryker dashboard is not supported; mutate.net has its own (dashboard.baseUrl, see docs/dashboard.md). Dropped.")]
@@ -266,7 +265,7 @@ public sealed class StrykerImportTests : IDisposable
         Assert.Equal([$"{setting}: {note}"], Import($"\"{setting}\": 1").Notes);
 
     [Fact]
-    public void Mutate_globs_lose_line_spans_and_rooted_paths()
+    public void Mutate_globs_keep_their_form_but_for_character_spans_and_rooted_paths()
     {
         _box.Write("src/Shop.csproj", "<Project />");
         string rooted = _box.PathOf("src", "Orders", "*.cs").Replace('\\', '/');
@@ -275,11 +274,37 @@ public sealed class StrykerImportTests : IDisposable
 
         (MutateConfig config, string[] notes) = Import(Settings(", \"project\": \"Shop\""));
         Assert.Equal(["a.cs", "{a..b}", "a{b,c}", "x..{y", "!b.cs", "Orders/*.cs", "!Orders/*.cs", outside, "!" + outside], config.Mutate);
-        Assert.Equal(["mutate: line spans are not supported; a.cs{1..2} became a.cs (the whole file)."], notes);
+        Assert.Equal(["mutate: a.cs{1..2} counts characters, which only become lines when the pattern is the path of one file from the project. It became a.cs (the whole file); write the lines yourself, such as a.cs:10-40."], notes);
 
         // Without a project there is nothing to be relative to.
         File.Delete(_box.PathOf("src", "Shop.csproj"));
         Assert.Equal([rooted, "!" + rooted], Import(Settings("")).Config.Mutate[5..7]);
+    }
+
+    [Fact]
+    public void Character_spans_of_a_file_become_its_lines()
+    {
+        _box.Write("src/Shop.csproj", "<Project />");
+        _box.Write("src/Orders/Order.cs", "one\ntwo\nthree\nfour\n");
+
+        (MutateConfig config, string[] notes) = Import("\"project\": \"Shop\", \"mutate\": [\"Orders/Order.cs{0..5}{9..999}\", \"!Orders/Order.cs{4..5}\", \"!**/*.cs{1..2}\"]");
+
+        Assert.Multiple(
+            () => config.Mutate.ShouldBe(["Orders/Order.cs:1-2", "Orders/Order.cs:3-5", "!Orders/Order.cs:2-2"]),
+            () => notes.ShouldBe(
+            [
+                "mutate: Orders/Order.cs{0..5}{9..999} counts characters; it became the lines Orders/Order.cs:1-2, Orders/Order.cs:3-5.",
+                "mutate: !Orders/Order.cs{4..5} counts characters; it became the lines !Orders/Order.cs:2-2.",
+                "mutate: !**/*.cs{1..2} counts characters, which only become lines when the pattern is the path of one file from the project. Dropped; write the lines yourself, such as !**/*.cs:10-40.",
+            ]));
+    }
+
+    [Fact]
+    public void Ignored_methods_are_kept()
+    {
+        (MutateConfig config, string[] notes) = Import("\"ignore-methods\": [\"*Log*\", \"ArgumentException.ctor\"]");
+
+        Assert.Multiple(() => config.IgnoreMethods.ShouldBe(["*Log*", "ArgumentException.ctor"]), () => notes.ShouldBeEmpty());
     }
 
     [Fact]
@@ -503,7 +528,7 @@ public sealed class StrykerImportTests : IDisposable
     [Theory]
     [InlineData("linq..first")]
     [InlineData(".first")]
-    public void A_name_with_a_dot_too_many_maps_to_nothing(string name) => Assert.Empty(StrykerConfig.MapMutator(name));
+    public void A_name_with_a_dot_too_many_maps_to_nothing(string name) => Assert.Empty(StrykerMutators.Map(name));
 
     [Fact]
     public void A_list_that_is_none_is_empty() => Assert.Empty(Import("\"mutate\": 5").Config.Mutate);

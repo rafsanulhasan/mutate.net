@@ -6,7 +6,10 @@ using static Microsoft.CodeAnalysis.CSharp.SyntaxFactory;
 
 namespace MutateNet.CSharp.Mutators;
 
-/// <summary>String literals emptied or filled, interpolated strings emptied, <c>string.Empty</c> filled.</summary>
+/// <summary>
+/// String literals emptied or filled, interpolated strings emptied, <c>string.Empty</c> filled. A text in a pattern has to stay a constant, so
+/// the whole <c>is</c> expression, switch expression or switch statement around it is switched.
+/// </summary>
 internal sealed class StringMutator : IMutator
 {
     /// <summary>The text used when an empty string is filled.</summary>
@@ -20,7 +23,8 @@ internal sealed class StringMutator : IMutator
     public IReadOnlyList<MutatorDescriptor> Descriptors { get; } = [s_toEmpty, s_emptyToFilled, s_interpolatedToEmpty, s_emptyFieldToFilled];
 
     public IReadOnlyList<SyntaxKind> Kinds { get; } =
-        [SyntaxKind.StringLiteralExpression, SyntaxKind.InterpolatedStringExpression, SyntaxKind.SimpleMemberAccessExpression];
+        [SyntaxKind.StringLiteralExpression, SyntaxKind.InterpolatedStringExpression, SyntaxKind.SimpleMemberAccessExpression,
+            SyntaxKind.IsPatternExpression, SyntaxKind.SwitchExpression, SyntaxKind.SwitchStatement];
 
     public void Mutate(SyntaxNode node, SemanticModel model, List<MutationCandidate> output, CancellationToken cancellationToken)
     {
@@ -28,15 +32,20 @@ internal sealed class StringMutator : IMutator
         {
             case LiteralExpressionSyntax literal:
                 // Never a UTF-8 literal ("..."u8), a span of bytes: that is a syntax kind of its own.
-                if (literal.Token.ValueText.Length == 0)
-                {
-                    output.Add(new(node, Literal(FillText).AsExpression(), s_emptyToFilled.Id, s_emptyToFilled.Description));
-                }
-                else
-                {
-                    output.Add(new(node, Literal(string.Empty).AsExpression(), s_toEmpty.Id, s_toEmpty.Description));
-                }
+                (ExpressionSyntax changed, MutatorDescriptor change) = Change(literal);
+                output.Add(new(node, changed, change.Id, change.Description));
+                break;
 
+            case IsPatternExpressionSyntax isPattern:
+                MutatePatterns(isPattern, [isPattern.Pattern], output);
+                break;
+
+            case SwitchExpressionSyntax choice:
+                MutatePatterns(choice, [.. choice.Arms.Select(a => a.Pattern)], output);
+                break;
+
+            case SwitchStatementSyntax choice:
+                MutatePatterns(choice, [.. choice.Sections.SelectMany(s => s.Labels).OfType<CasePatternSwitchLabelSyntax>().Select(l => l.Pattern)], output);
                 break;
 
             case InterpolatedStringExpressionSyntax interpolated:
@@ -69,6 +78,31 @@ internal sealed class StringMutator : IMutator
                 }
 
                 break;
+        }
+    }
+
+    private static (ExpressionSyntax To, MutatorDescriptor Descriptor) Change(LiteralExpressionSyntax text) => text.Token.ValueText.Length == 0
+        ? (Literal(FillText).AsExpression(), s_emptyToFilled)
+        : (Literal(string.Empty).AsExpression(), s_toEmpty);
+
+    private static void MutatePatterns(SyntaxNode site, PatternSyntax[] patterns, List<MutationCandidate> output)
+    {
+        LiteralExpressionSyntax[] texts = [.. patterns.SelectMany(p => p.DescendantNodesAndSelf()).OfType<ConstantPatternSyntax>()
+            .Select(p => p.Expression).OfType<LiteralExpressionSyntax>().Where(l => l.IsKind(SyntaxKind.StringLiteralExpression))];
+        // Two cases of a switch for the same text do not compile.
+        HashSet<string> taken = site is IsPatternExpressionSyntax ? [] : [.. texts.Select(t => t.Token.ValueText)];
+        if (site is SwitchStatementSyntax statement)
+        {
+            taken.UnionWith(statement.Sections.SelectMany(s => s.Labels).OfType<CaseSwitchLabelSyntax>().Select(l => (l.Value as LiteralExpressionSyntax)?.Token.ValueText).OfType<string>());
+        }
+
+        foreach (LiteralExpressionSyntax text in texts)
+        {
+            (ExpressionSyntax to, MutatorDescriptor descriptor) = Change(text);
+            if (!taken.Contains(((LiteralExpressionSyntax)to).Token.ValueText))
+            {
+                output.Add(new(site, site.ReplaceNode(text, to.WithTriviaFrom(text)).WithoutTrivia(), descriptor.Id, descriptor.Description) { Part = (text, to) });
+            }
         }
     }
 

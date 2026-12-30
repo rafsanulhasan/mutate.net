@@ -15,11 +15,23 @@ internal sealed class FSharpSymbols
     public static readonly FSharpSymbols None = new([]);
 
     private readonly Dictionary<(string File, int Line, int Column), List<FSharpFunctionUse>> _uses = [];
+    private readonly Dictionary<(string File, int Line, int Column), List<string>> _documentationIds = [];
 
     public FSharpSymbols(IEnumerable<FSharpSymbolUse> uses)
     {
         foreach (FSharpSymbolUse use in uses)
         {
+            if (use.IsFromDefinition && DocumentationId(use.Symbol) is { Length: > 0 } id)
+            {
+                var place = (use.Range.FileName, use.Range.EndLine, use.Range.EndColumn);
+                if (!_documentationIds.TryGetValue(place, out List<string>? ids))
+                {
+                    _documentationIds[place] = ids = [];
+                }
+
+                ids.Add(id);
+            }
+
             if (use.Symbol is FSharpMemberOrFunctionOrValue member && FSharpFunctionUse.NameOf(member) is { } name)
             {
                 Range range = use.Range;
@@ -46,6 +58,16 @@ internal sealed class FSharpSymbols
 
     /// <summary>True when the name is a property (set in a constructor call, <c>T(Name = "x")</c>).</summary>
     public bool IsProperty(Range name) => Function(name) is { Member.IsProperty: true } or { Member.IsPropertySetterMethod: true };
+
+    /// <summary>The ids that .NET's XML documentation gives to what is defined with the name, such as <c>T:Bank.Domain.Money</c>.</summary>
+    public IReadOnlyList<string> DocumentationIds(Range name) => _documentationIds.GetValueOrDefault((name.FileName, name.EndLine, name.EndColumn), []);
+
+    private static string? DocumentationId(FSharpSymbol symbol) => symbol switch
+    {
+        FSharpEntity entity => entity.XmlDocSig,
+        FSharpMemberOrFunctionOrValue { IsModuleValueOrMember: true } member => member.XmlDocSig,
+        _ => null,
+    };
 
     private FSharpFunctionUse? Find(Range name, Func<FSharpFunctionUse, bool> wanted) =>
         _uses.TryGetValue((name.FileName, name.EndLine, name.EndColumn), out List<FSharpFunctionUse>? uses)

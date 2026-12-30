@@ -11,7 +11,7 @@ Status: **done**, **in progress**, **not started** (planned for the release that
 | --- | --- | --- |
 | [1.0](#10) | The stable release | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 to 9.3 and 9.5 done, 9.4 and 9.6 not |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 to 9.5 done, 9.6 not started |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
@@ -52,7 +52,7 @@ Done when no serious bug is open, and people outside the project have run it on 
 
 ## Preview 9
 
-Status: in progress. 9.1 to 9.3 and 9.5 are done, 9.4 and 9.6 are not.
+Status: in progress. 9.1 to 9.5 are done, 9.6 is not.
 
 Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
@@ -65,7 +65,7 @@ no dates.
 | [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac ([PR 140](https://github.com/rafsanulhasan/mutate.net/pull/140), [141](https://github.com/rafsanulhasan/mutate.net/pull/141)) |
 | [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done ([PR 145](https://github.com/rafsanulhasan/mutate.net/pull/145)) |
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | done ([PR 150](https://github.com/rafsanulhasan/mutate.net/pull/150), [151](https://github.com/rafsanulhasan/mutate.net/pull/151)) |
-| [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | not started; after 9.3 |
+| [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | done ([PR 153](https://github.com/rafsanulhasan/mutate.net/pull/153)) |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | done, one target missed ([PR 152](https://github.com/rafsanulhasan/mutate.net/pull/152)) |
 | [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | not started; last |
 
@@ -92,10 +92,10 @@ The items:
 | 10 | Check for stability gaps | A search for what can still go wrong: crashes, hangs, runs that end without a report, processes and files left behind, and verdicts that change between runs. What it finds is fixed in preview 9 and listed here. | 9.1 | done, except on a Mac |
 | 11 | Small C# projects on Windows | Since [the new test order](../performance.md#the-tests-that-matter-first) the C# Calculator takes 5.1 s there instead of 4.3 s. | 9.5 | done: another loss found and fixed, [4.3 s not reached](#95-speed-and-memory) |
 | 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. | 9.6 | not started |
-| 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. | 9.4 | not started |
-| 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. | 9.4 | not started |
+| 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. | 9.4 | done |
+| 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. | 9.4 | done |
 | 15 | [One score rule](#93-one-score-rule) | Timeouts and hit limits count as killed once a second look confirms them. | 9.3 | done |
-| 16 | [Ways to leave mutants out](#94-mutants-and-settings) | An attribute, comments, blocks and `.editorconfig` levels, ignored methods, and line ranges in `--mutate`. | 9.4 | not started |
+| 16 | [Ways to leave mutants out](#94-mutants-and-settings) | An attribute, comments, blocks and `.editorconfig` levels, ignored methods, and line ranges in `--mutate`. | 9.4 | done |
 
 ### 9.1 Runs that end well
 
@@ -193,6 +193,8 @@ longer waits for the time limit. The other languages have no guards.
 
 ### 9.4 Mutants and settings
 
+Done. [leaving-mutants-out.md](../leaving-mutants-out.md) says how to use it; below is the design it was built from.
+
 New are an attribute, comments, blocks and `.editorconfig` levels that decide which mutants run and how much a survivor weighs, a setting for methods whose
 calls are ignored, and line ranges in `--mutate`. Code marked `[ExcludeFromCodeCoverage]` is still mutated: that attribute is about coverage, and mutants get
 one of their own.
@@ -246,7 +248,7 @@ Blocks can be nested. A block without its end, or two that cross, stops the run 
 
 Every source language gets them, each in its own comments. All were tried with the real compilers:
 
-| Language | Comment | Today |
+| Language | Comment | Before |
 | --- | --- | --- |
 | C#, JavaScript, TypeScript | `//` or `/* */`; in JSX `{/* */}` | `mutate-disable-next-line` |
 | Blazor (`.razor`) and Razor (`.cshtml`) | `@* *@` in markup and after an inline expression; `//` or `@* *@` in `@code` and `@functions` | `mutate-disable-next-line` |
@@ -296,8 +298,8 @@ mutate_mutator.arith.mod-to-mul.severity = none
 **For all of them:**
 
 - A name is a mutator id or a group such as `arith.*`, as in `--exclude-mutator`. An unknown one stops the run before the first test, with the file, the line
-  and the nearest name. Today a comment with one has no effect and says nothing. In a Stryker comment it is a warning.
-- The mutants stay in the reports as ignored, outside the score, with what left them out and its reason. Today the reason is not shown.
+  and the nearest name. Before, a comment with one had no effect and said nothing. In a Stryker comment it is a warning.
+- The mutants stay in the reports as ignored, outside the score, with what left them out and its reason. Before, the reason was not shown.
 - When one is taken away, its mutants are tested again.
 
 This part comes in three steps, all before the freeze:

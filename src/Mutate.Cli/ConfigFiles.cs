@@ -57,6 +57,7 @@ internal sealed class ConfigFiles
         ["runSettings"] = s_dotnet,
         ["msBuildProperties"] = [.. s_dotnet, "cpp"],
         ["testFilter"] = [.. s_dotnet, "java", "cpp", "php"],
+        ["ignoreMethods"] = s_dotnet,
         ["keepEquivalent"] = ["csharp"],
         ["disableEquivalentFilters"] = ["csharp"],
         ["ilMutation"] = ["csharp"],

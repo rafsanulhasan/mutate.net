@@ -610,8 +610,7 @@ dotnet mutate -c stryker-config.payments.json
 ```
 
 To convert them for good, `migrate` writes a `mutate.json` per Stryker file and prints a note for each setting that
-was changed or dropped (`ignore-methods` has no counterpart yet, and the settings of Stryker's dashboard are dropped because
-mutate.net has [its own](#dashboard)):
+was changed or dropped (the settings of Stryker's dashboard are dropped because mutate.net has [its own](#dashboard)):
 
 ```powershell
 dotnet mutate migrate                                    # stryker-config.json -> mutate.json, same folder
@@ -638,15 +637,15 @@ If a run seems slow to start, `--verbose` (`-v`) stamps every line with the time
 tool start-up, the config and projects it picked, the `dotnet build` command and its output, and the load phases.
 Without it, a step still prints "still building ..." every 10 seconds and how long it took when that was over 2 s.
 
-Suppress mutants on the next line with a reviewable comment:
+Leave out a mutant that is not worth a test with a comment, in every language, and say why. This is from the [Bank](samples/Bank)'s `Money`:
 
 ```csharp
-// mutate-disable-next-line arith.* -- overflow is covered by the checked context tests
-int total = a + b;
+public Money Abs() => Amount < 0m ? Negate() : this; // mutate-disable-line rel.lt-to-le -- the negative of 0 is 0
 ```
 
-This works in C#, JavaScript and TypeScript. In Python, put `# pragma: no mutate` on the line itself, as for mutmut, and in Rust
-`#[mutants::skip]` on the item. The other languages read no such comment: use `--exclude-mutator` or `--mutate` there.
+There are also blocks of lines, the attribute `[ExcludeFromMutationCoverage]` for C# and F#, levels in `.editorconfig` and `--ignore-method`. In `.editorconfig`,
+`mutate_mutator.arith.severity = error` makes the run fail when such a mutant survives. Code marked `[ExcludeFromCodeCoverage]` is still mutated.
+[docs/leaving-mutants-out.md](docs/leaving-mutants-out.md) has all of it, and says which one wins.
 
 ## How it works
 

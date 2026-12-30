@@ -105,8 +105,9 @@ dotnet mutate --config ../mutate/mutate.payments.json
 | `project` (or `project-file`) | `project` | A name, looked up as Stryker does (see "Where the config's paths are read from"), then written as a path. |
 | `test-projects`, `test-project` | `testProjects` | From the base path. Without it, the one test project in the base path, as in Stryker. Always written as paths. |
 | `solution` | (none) | Read from the base path to find `project`, then dropped. |
-| `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` line spans are dropped (the whole file is mutated). |
+| `mutate` | `mutate` | Same glob syntax, relative to the project; `!` excludes. `{10..20}` spans, which count characters, become the lines they are on: `Money.cs:12-14`. |
 | `ignore-mutations` | `excludeMutators` | Stryker mutator names map to mutate.net ids; see below. |
+| `ignore-methods` | `ignoreMethods` | The same patterns, with the same meaning, also `--ignore-method` on the command line. |
 | `mutation-level` | `mutationLevel` | Kept as is (`Basic`, `Standard`, `Advanced`, `Complete`), with the same meaning. See [mutator-profiles.md](mutator-profiles.md#mutation-levels-strykernet-style). |
 | `reporters` | `reporters` | `html`, `markdown` kept; `json` becomes `json` and `stryker` (Stryker's `json` reporter writes the mutation-testing-report-schema file, which mutate.net's `stryker` reporter writes as `mutation-report.json`); `all` is all four; `progress`, `dots`, `cleartext`, `cleartexttree` dropped (mutate.net always prints a summary); any other, such as `dashboard`, dropped with a note. |
 | `thresholds` (`high`, `low`, `break`) | `thresholds` | Same numbers and defaults (80, 60, 0). A score below `break` exits with code 3 (Stryker uses 1). `break` may be above `low`. |
@@ -167,7 +168,6 @@ does when the filter matches no test.
 
 These are dropped, each with a note:
 
-- `ignore-methods`: use `excludeMutators`, or a `// mutate-disable-next-line <ids> -- reason` comment.
 - `disable-bail`, `disable-mix-mutants`, `break-on-initial-test-failure`: mutate.net always
   stops a mutant at its first failing test, tests one mutant at a time, and stops if the tests fail before mutation.
 - `coverage-analysis`: per-test coverage is always on.
@@ -200,4 +200,12 @@ These are dropped, each with a note:
   `new Regex("...")`. Conditions that declare a pattern variable (`x is Foo f && f.Ok`) get no condition mutants in
   either tool, since `true` would read `f` unassigned.
 - Results are cached in `.mutate/mutate-cache.json`; `--no-result-cache` runs every mutant again.
-- A Stryker inline comment (`// Stryker disable ...`) is not read; use `// mutate-disable-next-line`.
+- Stryker's comments (`// Stryker disable once Equality : reason`, `// Stryker restore all`) are read, and cover the same code. A name that Stryker does not have
+  gives a warning. mutate.net has [more ways](leaving-mutants-out.md) to leave mutants out.
+- **Code marked `[ExcludeFromCodeCoverage]` is mutated.** Stryker leaves it out. That attribute says that coverage does not matter there, not that the code
+  needs no test. For code that you want out of both, put `[ExcludeFromMutationCoverage]` from [MutateNet.Testing](leaving-mutants-out.md#the-attribute)
+  beside it, or name the files or namespaces once for the project:
+
+  ```csharp
+  [assembly: ExcludeFromMutationCoverage(Scope = "namespaceanddescendants", Target = "~N:Bank.Infrastructure.Migrations", Reason = "Written by a tool.")]
+  ```

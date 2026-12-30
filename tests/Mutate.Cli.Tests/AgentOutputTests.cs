@@ -208,10 +208,11 @@ public sealed class AgentOutputTests : IDisposable
         (_, string help, _) = await RunAsync("--help");
 
         Assert.Contains("--format <text|json>", help, StringComparison.Ordinal);
+        Assert.Contains("--ignore-method <name>", help, StringComparison.Ordinal);
         Assert.Contains("--fail-on-survivors", help, StringComparison.Ordinal);
         Assert.Contains("report survivors", help, StringComparison.Ordinal);
         Assert.Contains("github (a Markdown job summary", help, StringComparison.Ordinal);
-        foreach (string code in new[] { "0  success", "1  the run failed", "2  bad arguments", "3  the mutation score", "4  the run is incomplete", "5  --fail-on-survivors" })
+        foreach (string code in new[] { "0  success", "1  the run failed", "2  bad arguments", "3  the mutation score", "4  the run is incomplete", "5  a mutant survived" })
         {
             Assert.Contains(code, help, StringComparison.Ordinal);
         }

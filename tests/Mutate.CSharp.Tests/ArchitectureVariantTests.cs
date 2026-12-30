@@ -41,7 +41,7 @@ public sealed class ArchitectureVariantTests : IDisposable
     {
         var filter = new MutationFilter { Profile = MutatorProfile.Strong };
         return ArchitectureEngine.Generate(
-            compilation, Dll(compilation.AssemblyName!), [.. tests.Select(Dll)], new FileFilter(null, filter), id => only.Contains(id), 1, Token);
+            compilation, Dll(compilation.AssemblyName!), [.. tests.Select(Dll)], new FileFilter(null, filter), id => only.Contains(id), TestCompiler.Comments(compilation), 1, Token);
     }
 
     /// <summary>An assembly's design as lines, down to the types its methods load.</summary>
@@ -440,7 +440,7 @@ public sealed class ArchitectureVariantTests : IDisposable
         Assert.Equal(
             [
                 ("A.cs", 3, 3, 1, 25, MutantStatus.Pending, null),
-                ("A.cs", 7, 7, 5, 30, MutantStatus.Ignored, "Disabled by a mutate-disable-next-line comment."),
+                ("A.cs", 7, 7, 5, 30, MutantStatus.Ignored, "Left out by mutate-disable-next-line (A.cs:6)."),
                 ("A.cs", 9, 10, 16, 16, MutantStatus.Pending, null),
             ],
             mutants.Select(m => (m.FilePath, m.Location.StartLine, m.Location.EndLine, m.Location.StartColumn, m.Location.EndColumn, m.Status, m.StatusReason)));

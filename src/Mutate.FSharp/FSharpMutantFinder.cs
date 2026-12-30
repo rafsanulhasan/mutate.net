@@ -5,6 +5,7 @@ using FSharp.Compiler.Symbols;
 using FSharp.Compiler.Syntax;
 using Microsoft.FSharp.Collections;
 using Microsoft.FSharp.Core;
+using MutateNet.Core;
 using Range = FSharp.Compiler.Text.Range;
 
 namespace MutateNet.FSharp;
@@ -41,6 +42,9 @@ internal sealed record FSharpCandidate(int Start, int End, string MutatorId, str
 
     /// <summary>True when only a process that has not run the code yet shows the mutant (see <see cref="Core.Mutant.NeedsFreshHost"/>).</summary>
     public bool NeedsFreshHost { get; init; }
+
+    /// <summary>The pattern of <see cref="Core.MutationFilter.IgnoreMethods"/> that leaves the code out; null when none does.</summary>
+    public string? IgnoredMethod { get; init; }
 }
 
 /// <summary>
@@ -85,8 +89,14 @@ internal sealed partial class FSharpMutantFinder
     /// <summary>True inside a hole of a <c>$"..."</c> string, where no other string literal may stand.</summary>
     private bool _inHole;
 
-    private FSharpMutantFinder(string text, FSharpSymbols symbols, Func<string, bool> enabled)
+    private readonly MethodPattern[] _ignoreMethods;
+
+    /// <summary>The calls that a pattern of <see cref="_ignoreMethods"/> names.</summary>
+    private readonly List<(int Start, int End, string Pattern)> _ignoredCalls = [];
+
+    private FSharpMutantFinder(string text, FSharpSymbols symbols, Func<string, bool> enabled, IEnumerable<string> ignoreMethods)
     {
+        _ignoreMethods = [.. ignoreMethods.Select(p => new MethodPattern(p))];
         _text = text;
         _lineStarts = LineStarts(text);
         _symbols = symbols;
@@ -94,9 +104,9 @@ internal sealed partial class FSharpMutantFinder
     }
 
     /// <summary>The mutants of a parsed file, in the order they appear.</summary>
-    public static List<FSharpCandidate> Find(ParsedInput tree, string text, FSharpSymbols symbols, Func<string, bool> enabled)
+    public static List<FSharpCandidate> Find(ParsedInput tree, string text, FSharpSymbols symbols, Func<string, bool> enabled, IReadOnlyList<string>? ignoreMethods = null)
     {
-        var finder = new FSharpMutantFinder(text, symbols, enabled);
+        var finder = new FSharpMutantFinder(text, symbols, enabled, ignoreMethods ?? []);
         if (tree is ParsedInput.ImplFile file)
         {
             foreach (SynModuleOrNamespace module in file.Item.contents)
@@ -112,7 +122,8 @@ internal sealed partial class FSharpMutantFinder
             .Where(c => !finder.MovesString(c))
             .DistinctBy(c => (c.Start, c.End, c.MutatorId, c.Code))
             .OrderBy(c => c.Start).ThenByDescending(c => c.End)
-            .Select(c => finder.IsKeptFromFilling(c.Start, c.End) ? c with { NeedsFreshHost = true } : c)];
+            .Select(c => finder.IsKeptFromFilling(c.Start, c.End) ? c with { NeedsFreshHost = true } : c)
+            .Select(c => finder.IgnoredMethod(c.Start, c.End) is { } pattern ? c with { IgnoredMethod = pattern } : c)];
     }
 
     /// <summary>Offsets where each line starts.</summary>
@@ -333,6 +344,7 @@ internal sealed partial class FSharpMutantFinder
                 App(app, once);
                 break;
             case SynExpr.New created:
+                Ignore(created.Range, Text(created.targetType.Range) + ".ctor");
                 Construction(created, created.targetType.Range, created.expr, once);
                 NamedArguments(created.expr);
                 break;

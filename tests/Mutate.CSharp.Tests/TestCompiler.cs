@@ -52,6 +52,10 @@ internal static class TestCompiler
         return result;
     }
 
+    /// <summary>What the comments of a compilation's files leave out.</summary>
+    public static MutantExclusions Comments(CSharpCompilation compilation) =>
+        new(compilation.SyntaxTrees.SelectMany(t => SuppressionComments.Read(new FileFilter(null, MutationFilter.All).RelativePath(t), t.ToString()).Exclusions));
+
     public static MutatedAssembly Load(CSharpMutationResult result)
     {
         Assert.True(s_assemblies.TryGetValue(result, out byte[]? bytes), "The mutated assembly does not compile: " + string.Join(Environment.NewLine, result.UnresolvedErrors));

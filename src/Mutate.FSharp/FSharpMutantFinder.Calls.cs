@@ -46,6 +46,7 @@ internal sealed partial class FSharpMutantFinder
 
     private void App(SynExpr.App app, bool once)
     {
+        IgnoreCall(app);
         if (app.funcExpr is SynExpr.App { isInfix: true } inner && OperatorName(inner.funcExpr) is { } name)
         {
             if (name == "op_PipeRight" && LastIdent(app.argExpr) is { } piped)

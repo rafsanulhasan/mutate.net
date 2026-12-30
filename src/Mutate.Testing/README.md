@@ -1,6 +1,7 @@
 # MutateNet.Testing
 
-Helpers for tests that kill mutants, from [mutate.net](https://github.com/rafsanulhasan/mutate.net). No dependencies; works with xUnit, NUnit,
+Helpers for tests that kill mutants, and an attribute that leaves mutants out, from
+[mutate.net](https://github.com/rafsanulhasan/mutate.net). No dependencies; works with xUnit, NUnit,
 MSTest and TUnit, on .NET and .NET Framework 4.6.1 or later.
 
 ```sh
@@ -38,3 +39,23 @@ For code that must come back to its context, use `IsCurrent` in what the code af
 Make the awaited task wait, with a `TaskCompletionSource` for example: after a task that is already done, `ConfigureAwait` does
 nothing. In a method with several awaits, test one at a time and have the earlier ones done.
 [More on killing ConfigureAwait mutants](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/configure-await.md).
+
+## ExcludeFromMutationCoverage
+
+Leaves mutants out of a mutate.net run, in C# and F#. On a class, struct, interface, constructor, method, property or event:
+
+```csharp
+[ExcludeFromMutationCoverage("string.*", Reason = "The text is for people only.")]
+public override string ToString() => $"{Amount:0.00} {Currency}";
+```
+
+Without names it leaves out every mutant. On the assembly it covers the whole project, or with a `Scope` and a `Target` one namespace,
+type or member:
+
+```csharp
+[assembly: ExcludeFromMutationCoverage("arith.*", Scope = "type", Target = "~T:Bank.Domain.Money", Reason = "Checked by hand.")]
+```
+
+The mutants stay in the reports as ignored, with the reason, outside the score. The compiler does not write the attribute into your
+assembly, so nothing of it ships; with `PrivateAssets="all"` on the package reference, your package does not depend on this one either.
+[Every way to leave mutants out](https://github.com/rafsanulhasan/mutate.net/blob/main/docs/leaving-mutants-out.md).

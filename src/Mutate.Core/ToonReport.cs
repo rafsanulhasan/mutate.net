@@ -80,6 +80,7 @@ public static class ToonReport
                 ("killedBy", m => Text(m.KillingTest), m => m.KillingTest is not null),
                 ("killConfirmed", m => m.KillConfirmed, m => m.KillConfirmed),
                 ("reason", m => Text(m.StatusReason), m => m.StatusReason is not null),
+                ("severity", m => Text(m.Severity?.ToString()), m => m.Severity is not null),
                 ("static", m => m.Static, m => m.Static),
                 ("origin", m => Text(m.Origin), m => m.Origin is not null),
                 ("reused", m => m.Reused, m => m.Reused),

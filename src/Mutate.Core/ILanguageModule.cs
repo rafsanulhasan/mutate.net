@@ -38,6 +38,9 @@ public sealed record MutationBuildRequest(string ProjectPath, string OutputDirec
     public FrameworkSelection Frameworks { get; init; } = FrameworkSelection.Default;
 }
 
+/// <summary>Lines of the files that a glob matches, both ends included.</summary>
+public sealed record FileLines(string Pattern, int First, int Last);
+
 /// <summary>Limits a run to some files and mutators.</summary>
 public sealed record MutationFilter
 {
@@ -49,6 +52,20 @@ public sealed record MutationFilter
 
     /// <summary>Glob patterns of files to skip, relative to the project directory.</summary>
     public IReadOnlyList<string> ExcludeFiles { get; init; } = [];
+
+    /// <summary>
+    /// The lines of the files that patterns of <see cref="IncludeFiles"/> name; a pattern without an entry here takes the whole file. A mutant
+    /// belongs to the line it starts on. The language modules make the mutants of the whole file; <see cref="MutantSuppressor"/> drops the others.
+    /// </summary>
+    public IReadOnlyList<FileLines> IncludeLines { get; init; } = [];
+
+    /// <summary>The lines to skip in files that are not skipped as a whole.</summary>
+    public IReadOnlyList<FileLines> ExcludeLines { get; init; } = [];
+
+    /// <summary>
+    /// C# and F#: methods whose calls get no mutants, nor their arguments: <c>*Log*</c>, <c>Console.Write*</c>, <c>*Exception.ctor</c>.
+    /// </summary>
+    public IReadOnlyList<string> IgnoreMethods { get; init; } = [];
 
     /// <summary>Mutator ids (or <c>group.*</c> prefixes) to skip.</summary>
     public IReadOnlyList<string> ExcludeMutators { get; init; } = [];
@@ -77,7 +94,7 @@ public sealed record MutationFilter
 }
 
 /// <summary>The result of building one project's mutants.</summary>
-public sealed class MutationBuildResult
+public sealed record MutationBuildResult
 {
     /// <summary>The project's name.</summary>
     public required string ProjectName { get; init; }
@@ -90,6 +107,12 @@ public sealed class MutationBuildResult
 
     /// <summary>All mutants, including those removed because they did not compile.</summary>
     public required IReadOnlyList<Mutant> Mutants { get; init; }
+
+    /// <summary>
+    /// The highest id in the artifact, for whatever counts by id. It is given when <see cref="Mutants"/> no longer has every mutant that was
+    /// placed; 0 before.
+    /// </summary>
+    public int LastMutantId { get => field > 0 || Mutants.Count == 0 ? field : Mutants.Max(m => m.Id); init; }
 
     /// <summary>The mutated artifact (for C#, the assembly), or null when nothing could be built.</summary>
     public string? ArtifactPath { get; init; }
@@ -111,6 +134,15 @@ public sealed class MutationBuildResult
     /// tested, and do not count in the score.
     /// </summary>
     public IReadOnlyList<EquivalentMutant> EquivalentMutants { get; init; } = [];
+
+    /// <summary>
+    /// What the language module found in the code that leaves mutants out, besides the comments that <see cref="SuppressionComments"/> reads
+    /// in every language: attributes, and another tool's comments.
+    /// </summary>
+    public IReadOnlyList<MutantExclusion> Exclusions { get; init; } = [];
+
+    /// <summary>What is wrong with those.</summary>
+    public IReadOnlyList<ExclusionProblem> ExclusionProblems { get; init; } = [];
 
     /// <summary>The mutants that are changed copies of the original assembly instead of being placed in <see cref="ArtifactPath"/>; null when there are none.</summary>
     public IAssemblyVariants? Variants { get; init; }
