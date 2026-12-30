@@ -66,7 +66,7 @@ def mutate_counts(report):
     def read(_output, _directory):
         score = json.load(open(f"{report}/mutate-report.json", encoding="utf-8"))["score"]
         names = dict(killed="killed", survived="survived", noCoverage="noCoverage", timeout="timeout", hitLimit="hitLimit",
-                     compileError="compileError", runtimeError="runtimeError")
+                     unconfirmed="unconfirmed", compileError="compileError", runtimeError="runtimeError")
         return {name: score.get(key, 0) for name, key in names.items()}
 
     return read

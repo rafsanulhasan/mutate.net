@@ -48,8 +48,14 @@ internal sealed class SecondLook(ITestRunner runner, IReadOnlyDictionary<string,
     internal TimeSpan TimeLimit(IEnumerable<string> testIds, bool hitLimited, MutantStatus stop = MutantStatus.Timeout)
     {
         TimeSpan baseline = testIds.Aggregate(overhead, (sum, id) => sum + (tests.GetValueOrDefault(id)?.Duration ?? TimeSpan.Zero));
-        TimeSpan normal = options.TimeLimit(baseline, hitLimited: false);
-        return stop == MutantStatus.HitLimit ? normal - options.TimeoutBase + Margin(stop) : Durations.Max(TimeFactor * normal, options.TimeLimit(baseline, hitLimited));
+        TimeSpan ofTests = options.TimeLimit(baseline, hitLimited: false) - options.TimeoutBase;
+        if (stop == MutantStatus.HitLimit)
+        {
+            return ofTests + Margin(stop);
+        }
+
+        TimeSpan limit = TimeFactor * (ofTests + (options.SecondLookBase ?? options.TimeoutBase));
+        return hitLimited && options.LoopDetection == LoopDetection.HitLimit ? Durations.Max(limit, options.TimeLimit(baseline, hitLimited)) : limit;
     }
 
     /// <summary>

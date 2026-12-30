@@ -371,6 +371,32 @@ public sealed class ConsoleTextTests : IDisposable
             """.ReplaceLineEndings("\n"), Output);
     }
 
+    [Fact]
+    public void The_second_look_shows_how_far_it_is()
+    {
+        Action<SchedulerProgress> print = CliApp.MutantProgressPrinter(new StepReporter(_output, verbose: false), 2, _time);
+        print(new SchedulerProgress(9, 9, null) { SecondLook = 40 });
+        _time.Advance(TimeSpan.FromSeconds(5));
+        print(new SchedulerProgress(9, 9, null) { SecondLook = 40, LookedAgain = 1 });
+        _time.Advance(TimeSpan.FromSeconds(5));
+        print(new SchedulerProgress(9, 9, null) { SecondLook = 40, LookedAgain = 10 });
+        print(new SchedulerProgress(9, 9, null) { SecondLook = 40, LookedAgain = 40 });
+        // Then every verdict, without a line.
+        print(new SchedulerProgress(9, 9, Mutant(1)) { SecondLook = 40 });
+        // The mutants that are judged again later start over.
+        print(new SchedulerProgress(9, 9, null) { SecondLook = 1 });
+        print(new SchedulerProgress(9, 9, null) { SecondLook = 1, LookedAgain = 1 });
+
+        Output.ShouldBe("""
+              second look: testing 40 mutants that a limit stopped again, with higher limits
+              second look: 10/40 mutants tested (25%), 10s elapsed, about 30s left
+              second look: 40/40 mutants tested (100%), 10s elapsed
+              second look: testing 1 mutant that a limit stopped again, with higher limits
+              second look: 1/1 mutants tested (100%), 0s elapsed
+
+            """.ReplaceLineEndings("\n"));
+    }
+
     [Theory]
     [InlineData("a: Building b: c", "building b: c")]
     [InlineData(": Building", "building")]
