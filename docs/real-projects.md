@@ -26,8 +26,6 @@ Polly on Linux: 3 of 2,006.
 - Two sit in `Debug.Assert(delay >= TimeSpan.Zero)`. A few of Polly's tests call `Trace.Listeners.Clear()`, and after that no assertion fails in the same process. The mutants survived when
   such a test had run before in the same test host. That was a wrong verdict, and it is fixed: [these mutants get a fresh process](static-mutants.md#what-counts-as-static).
 
-YamlDotNet on Linux: @YAML
-
 Mapster: none of 4,689 now, 206 before two fixes. Its mapping rules live in static settings that its tests change, and that made two kinds of wrong verdicts:
 
 - Some of its tests fail once certain other tests have run before them. mutate.net orders the tests by speed, so those failed with any mutant, and it counted that as a kill. More than 250
@@ -54,6 +52,8 @@ These were fixed in Preview 9 because one of these projects showed them:
 - The second look gave tests with threads 60 seconds each, and a run seemed to stand still (Polly).
 - After many timeouts a long run went on with a single test host (Polly).
 - The two `Debug.Assert` mutants above (Polly), and the tests that depend on their order (Mapster).
+- A thread that one mutant left behind could end the test process during a later mutant, which then counted as a runtime error (YamlDotNet).
+- After a mutant that filled the memory, the run went on with one or two test hosts until its end (Scriban: 76 minutes before the fix, 45 after it).
 
 ## Repeat it
 
