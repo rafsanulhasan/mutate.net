@@ -102,7 +102,8 @@ Two more things end with a hit limit, in the modes `both` and `hit-limit`:
 - **An endless loop elsewhere.** The mutant leaves out a check, and a loop after it never ends. The mutant's own code runs once, but that of other mutants in the
   loop runs without end. The test is stopped when the code of the other mutants has run 100 times as often as usual, and at least 100,000 times.
 - **Memory.** The tests may take twice what all tests take without a mutant, and at least 16 MB. A loop that fills an array, or a function that calls itself without
-  an end, often reaches that first. The report shows the reason "The tests took more than 20 MB of memory". The
+  an end, often reaches that first. The report shows the reason "The tests took more than 20 MB of memory", and `stoppedBy` is
+  `hit limit`. The
   [second look](#the-second-look-killed-survived-or-unconfirmed) gives such a mutant a quarter more.
 
 Only half of the cores take second looks at the same time, because most of these mutants fill memory until they are stopped.
