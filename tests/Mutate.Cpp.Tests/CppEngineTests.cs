@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.Testing;
 using MutateNet.Tree;
 
 namespace MutateNet.Cpp.Tests;
@@ -7,7 +8,7 @@ public sealed class CppEngineTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-cpp-engine-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     [Fact]
     public void CMake_comes_from_the_variable_or_the_path_and_CTest_is_next_to_it()

@@ -1,3 +1,5 @@
+using MutateNet.Testing;
+
 namespace MutateNet.Php.Tests;
 
 public sealed class ComposerProjectTests
@@ -41,7 +43,7 @@ public sealed class ComposerProjectTests
         }
         finally
         {
-            Directory.Delete(root, recursive: true);
+            TestFolder.Delete(root);
         }
     }
 }

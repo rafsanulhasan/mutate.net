@@ -17,7 +17,7 @@ public sealed class PythonEnvironmentTests : IDisposable
     {
         Environment.SetEnvironmentVariable("PYTHONPATH", _before);
         Environment.SetEnvironmentVariable("MUTATE_ACTIVE", _active);
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     [Theory]

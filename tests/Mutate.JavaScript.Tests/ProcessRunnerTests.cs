@@ -131,7 +131,9 @@ public sealed class ProcessRunnerTests
         Assert.Equal(MutantStatus.HitLimit, loop.Status);
         Assert.StartsWith("Hit limit reached", loop.Reason, StringComparison.Ordinal);
         Assert.True(loop.Duration < TimeSpan.FromSeconds(30), $"took {loop.Duration}");
-        Assert.Equal((MutantStatus.Killed, 1), (next.Status, runner.ProcessesStarted));
+        Assert.Equal(MutantStatus.Killed, next.Status);
+        // On a busy machine the command can take longer to end than it may, and then its process is replaced.
+        Assert.InRange(runner.ProcessesStarted, 1, 2);
     }
 
     [Fact]

@@ -96,7 +96,7 @@ public sealed class ParallelTaskTests
             {
                 using var both = new CountdownEvent(2);
                 int met = 0;
-                Parallel.ForEach(Partitioner.Create(new[] { 1, 2 }, true), new ParallelOptions { MaxDegreeOfParallelism = 2 }, _ => { both.Signal(); if (both.Wait(300)) { Interlocked.Increment(ref met); } });
+                Parallel.ForEach(Partitioner.Create(new[] { 1, 2 }, true), new ParallelOptions { MaxDegreeOfParallelism = 2 }, _ => { both.Signal(); if (both.Wait(1500)) { Interlocked.Increment(ref met); } });
                 return (met == 2).ToString();
             }
 

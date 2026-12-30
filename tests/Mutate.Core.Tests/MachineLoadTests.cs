@@ -95,8 +95,8 @@ public sealed class MachineLoadTests
     /// <summary>The busy time the system tells grows with work, and no faster than the cores can work.</summary>
     private static void Grows_with_work()
     {
-        TimeSpan? before = MachineLoad.BusyTime();
         long start = Environment.TickCount64;
+        TimeSpan? before = MachineLoad.BusyTime();
         while (Environment.TickCount64 - start < 200)
         {
             Thread.SpinWait(1000);
@@ -108,10 +108,13 @@ public sealed class MachineLoadTests
         Assert.NotNull(before);
         Assert.NotNull(after);
         // The counters are as coarse as 1/64 s per core.
-        Assert.InRange(after.Value - before.Value, TimeSpan.FromMilliseconds(50), (passed + TimeSpan.FromMilliseconds(100)) * Environment.ProcessorCount);
+        Assert.InRange(after.Value - before.Value, TimeSpan.FromMilliseconds(50), (passed + TimeSpan.FromMilliseconds(100)) * Cores);
         // The machine has not been busy for longer than its cores exist.
-        Assert.InRange(before.Value, TimeSpan.FromMilliseconds(1), TimeSpan.FromDays(3650) * Environment.ProcessorCount);
+        Assert.InRange(before.Value, TimeSpan.FromMilliseconds(1), TimeSpan.FromDays(3650) * Cores);
     }
+
+    /// <summary>The machine's, which this process may have to share: on Windows <c>start /affinity</c> gives it only some.</summary>
+    private static int Cores => Math.Max(Environment.ProcessorCount, int.TryParse(Environment.GetEnvironmentVariable("NUMBER_OF_PROCESSORS"), out int all) ? all : 0);
 
     [Fact(SkipUnless = nameof(OnWindows), Skip = "Windows only")]
     public void Windows_tells_its_busy_time() => Grows_with_work();

@@ -1,4 +1,6 @@
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace MutateNet.Mtp;
 
@@ -8,6 +10,11 @@ namespace MutateNet.Mtp;
 /// those are hard-linked to the originals where the file system allows it and cost no disk space. Every other file
 /// is copied, so a test that writes to a file of its output (a settings file, a database) never writes through to
 /// the original. The mutated assembly and its .pdb are always fresh copies.
+/// <para>
+/// Tests read files by a path from their output folder, such as <c>../../../TestFiles</c> of the project. So the copy of
+/// an output under <c>bin</c> goes beside it, equally deep: <c>bin/Release/net10.0</c> to <c>bin/mutate-1a2b3c4d5e6f/net10.0</c>. The
+/// working directory then holds a file that names the copy, and deleting the working directory deletes the copy too.
+/// </para>
 /// </remarks>
 public static partial class TestSandbox
 {
@@ -19,12 +26,15 @@ public static partial class TestSandbox
         ".dll", ".exe", ".pdb", ".so", ".dylib", ".a",
     };
 
-    /// <summary>The name of the sandbox folder under the working directory.</summary>
+    /// <summary>The name of the sandbox folder under the working directory, for an output that is not under <c>bin</c>.</summary>
     public const string DirectoryName = "sandbox";
 
+    /// <summary>The file in the working directory that names a sandbox beside the test output.</summary>
+    internal const string PointerName = "sandbox.path";
+
     /// <summary>
-    /// Copies the directory of <paramref name="testApplicationPath"/> to <c>sandbox/</c> under
-    /// <paramref name="workingDirectory"/> (replacing an earlier copy), then puts the mutated assembly in place of the
+    /// Copies the directory of <paramref name="testApplicationPath"/> to a folder beside it, or, for one that is not under
+    /// <c>bin</c>, to <c>sandbox/</c> under <paramref name="workingDirectory"/> (replacing an earlier copy), then puts the mutated assembly in place of the
     /// file with its name, and its .pdb when the mutated one exists. Returns the test application's path in the copy.
     /// </summary>
     public static string Create(string testApplicationPath, string mutatedAssemblyPath, string workingDirectory) =>
@@ -59,8 +69,7 @@ public static partial class TestSandbox
                 $"{names} is not in the test output {source}. Does the test project reference the project being mutated?");
         }
 
-        string target = Path.Combine(Path.GetFullPath(workingDirectory), DirectoryName);
-        DeleteDirectory(target);
+        string target = Prepare(source, Path.GetFullPath(workingDirectory));
         string[] originals = [.. present.Select(m => Path.Combine(target, Path.GetFileName(m)))];
         var counter = new Counter();
         CopyDirectory(source, target, skip: [.. originals, .. originals.Select(o => Path.ChangeExtension(o, ".pdb"))], link, counter);
@@ -111,10 +120,88 @@ public static partial class TestSandbox
         }
     }
 
+    /// <summary>The folder for the copy of <paramref name="source"/>, without what an earlier run left there.</summary>
+    private static string Prepare(string source, string workingDirectory)
+    {
+        string inside = Path.Combine(workingDirectory, DirectoryName);
+        DeleteDirectory(inside);
+        if (Beside(source, workingDirectory) is not { } beside)
+        {
+            return inside;
+        }
+
+        try
+        {
+            DeleteDirectory(beside.Folder);
+            // The pointer first: a run that ends right here leaves nothing that the next one doesn't find.
+            Directory.CreateDirectory(workingDirectory);
+            File.WriteAllText(Path.Combine(workingDirectory, PointerName), beside.Folder);
+            Directory.CreateDirectory(beside.Target);
+            return beside.Target;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // The build output can be read-only.
+            return inside;
+        }
+    }
+
+    /// <summary>
+    /// Where the copy of a build output goes so that <c>..</c> leads to the same folders as from the output itself, and the
+    /// folder to delete afterwards. Null when the output is not under a <c>bin</c> folder, where a folder more could be in the way.
+    /// </summary>
+    internal static (string Folder, string Target)? Beside(string source, string workingDirectory)
+    {
+        source = Path.TrimEndingDirectorySeparator(source);
+        if (Path.GetDirectoryName(source) is not { } parent)
+        {
+            return null;
+        }
+
+        string name = NameFor(workingDirectory);
+        if (Path.GetDirectoryName(parent) is { } above && InBin(above))
+        {
+            string folder = Path.Combine(above, name);
+            return (folder, Path.Combine(folder, Path.GetFileName(source)));
+        }
+
+        string sibling = Path.Combine(parent, name);
+        return InBin(parent) ? (sibling, sibling) : null;
+    }
+
+    /// <summary>Whether <paramref name="directory"/> is <c>bin</c> or up to two levels below it (<c>bin/x64/Release</c>).</summary>
+    private static bool InBin(string directory)
+    {
+        string? folder = directory;
+        for (int level = 0; level < 3 && folder is not null; level++, folder = Path.GetDirectoryName(folder))
+        {
+            if (Path.GetFileName(folder).Equals("bin", StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>One name per working directory: runs side by side don't meet, and the next run in the same place replaces what a killed one left.</summary>
+    private static string NameFor(string workingDirectory) =>
+        "mutate-" + Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(Path.TrimEndingDirectorySeparator(Path.GetFullPath(workingDirectory)))))[..12];
+
     private static void DeleteDirectory(string directory)
     {
         if (Directory.Exists(directory))
         {
+            foreach (string pointer in Directory.EnumerateFiles(directory, PointerName, SearchOption.AllDirectories))
+            {
+                string sandbox = File.ReadAllText(pointer);
+                // Only a folder that this class made for this working directory, whatever the file says.
+                if (Path.GetFileName(sandbox) == NameFor(Path.GetDirectoryName(pointer)!) && Directory.Exists(sandbox))
+                {
+                    Directory.Delete(Writable(sandbox), recursive: true);
+                }
+            }
+
             Directory.Delete(Writable(directory), recursive: true);
         }
     }

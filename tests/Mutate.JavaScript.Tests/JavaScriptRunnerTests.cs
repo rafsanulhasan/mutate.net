@@ -1,4 +1,5 @@
 using MutateNet.Core;
+using MutateNet.Testing;
 
 namespace MutateNet.JavaScript.Tests;
 
@@ -322,7 +323,7 @@ public abstract class JavaScriptRunnerTests(string sampleName, string framework,
         {
             if (!shared)
             {
-                Directory.Delete(project, recursive: true);
+                TestFolder.Delete(project);
             }
         }
     }

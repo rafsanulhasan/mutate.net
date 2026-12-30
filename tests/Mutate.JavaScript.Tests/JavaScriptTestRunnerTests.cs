@@ -25,7 +25,7 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
     public void Dispose()
     {
         _node.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static FakeReply Run(string output, int times = 0, int delay = 0, int? exitCode = null) =>

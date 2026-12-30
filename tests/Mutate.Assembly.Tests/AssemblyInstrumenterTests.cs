@@ -1,5 +1,6 @@
 using System.Text;
 using MutateNet.Core;
+using MutateNet.Testing;
 using MutateNet.Tree;
 
 namespace MutateNet.Asm.Tests;
@@ -10,7 +11,7 @@ public sealed class AssemblyInstrumenterTests : IDisposable
     private const string Add = "f:\n addl $1, %eax\n";
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-asm-files-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Project => Path.Combine(_root, "project");
 

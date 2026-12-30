@@ -30,7 +30,7 @@ public sealed class GoBuildTests : IDisposable
     {
         _core.Dispose();
         _go.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static object MutantJson(int id) => new

@@ -13,7 +13,7 @@ public sealed class GoEngineTests : IDisposable
 
     private static string GoName => OperatingSystem.IsWindows() ? "go.exe" : "go";
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Touch(params string[] parts)
     {

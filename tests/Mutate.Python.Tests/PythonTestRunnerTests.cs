@@ -47,7 +47,7 @@ public sealed class PythonTestRunnerTests : IDisposable
     public void Dispose()
     {
         _python.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static FakeAnswer Worker(params FakeReply[] replies) => new() { WhenVariable = "MUTATE_WORKER=1", Output = "collecting\n" + Ready, Replies = replies };

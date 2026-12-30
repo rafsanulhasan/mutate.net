@@ -43,7 +43,7 @@ public sealed class CppBuildTests : IDisposable
     {
         _core.Dispose();
         _cmake.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private FakeAnswer Configures(string name = "the-shop") => new() { WhenArgument = "-S", FilePath = Cache, FileText = $"X:STATIC=1\nCMAKE_PROJECT_NAME:STATIC={name}\n" };

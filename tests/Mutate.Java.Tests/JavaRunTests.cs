@@ -9,7 +9,7 @@ public sealed class JavaRunTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-java-run-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private static string Maven => ToolPath.Find("mvn", null, Environment.GetEnvironmentVariable)!;
 

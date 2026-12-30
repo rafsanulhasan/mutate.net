@@ -36,7 +36,7 @@ public sealed class RustBuildTests : IDisposable
     {
         _core.Dispose();
         _cargo.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private FakeAnswer Metadata => new()

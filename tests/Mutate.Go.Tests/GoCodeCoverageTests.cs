@@ -8,7 +8,7 @@ public sealed class GoCodeCoverageTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-go-coverage-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Work => Path.Combine(_root, "work");
 

@@ -33,7 +33,7 @@ public sealed class PhpBuildTests : IDisposable
     {
         _core.Dispose();
         _php.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static string Json(string[]? errors = null, int[]? placed = null) => JsonSerializer.Serialize(new

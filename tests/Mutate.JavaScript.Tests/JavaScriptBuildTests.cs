@@ -25,7 +25,7 @@ public sealed class JavaScriptBuildTests : IDisposable
     public void Dispose()
     {
         _node.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static string Json(string status, string?[]? errors = null, object? checker = null)

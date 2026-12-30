@@ -14,6 +14,7 @@ Prints one JSON line on stdout after the command's own output (which goes to std
 - peakPssMb: the same sum, but with memory that processes share counted once (PSS), sampled about every 100 ms. Forks of one
   process share most of theirs, and peakRssMb counts that again for each of them. Memory shared with processes outside
   the tree is split with them, so nothing else of the same runtime (such as a .NET build server) may run beside it.
+Both samplers rest for ten times as long as a sample takes, so that they use a tenth of a core each at most, however many processes run.
 - processes: distinct processes seen in those samples (short-lived processes can be missed, so this is a floor).
 - machineCpuMs, avgCores, peakCores: machine-wide, from /proc/stat: CPU time every core spent busy during the run,
   less what the machine used while idle in the second before it; average cores (machineCpuMs / wall) and the
@@ -32,6 +33,11 @@ import time
 
 PAGE = os.sysconf("SC_PAGE_SIZE")
 TICK = os.sysconf("SC_CLK_TCK")
+
+
+def rest(stop, seconds, started):
+    """Waits for the next sample, longer when the last one took long."""
+    stop.wait(max(seconds, 10 * (time.monotonic() - started)))
 
 
 def busy_ticks():
@@ -90,8 +96,9 @@ class PssSampler(threading.Thread):
 
     def run(self):
         while not self.stop.is_set():
+            started = time.monotonic()
             self.peak = max(self.peak, shared_once(tree(os.getpid())))
-            self.stop.wait(0.1)
+            rest(self.stop, 0.1, started)
 
 
 class Sampler(threading.Thread):
@@ -107,6 +114,7 @@ class Sampler(threading.Thread):
         me = os.getpid()
         last_busy, last_time = busy_ticks(), time.monotonic()
         while not self.stop.is_set():
+            started = time.monotonic()
             procs = tree(me)
             self.seen.update((pid, start) for pid, (start, _) in procs.items())
             rss = sum(pages for _, pages in procs.values()) * PAGE
@@ -117,7 +125,7 @@ class Sampler(threading.Thread):
                 start = self.window.pop(0)
                 cores = (b - start[1]) / TICK / (now - start[0])
                 self.peak_cores = max(self.peak_cores, cores)
-            self.stop.wait(0.02)
+            rest(self.stop, 0.02, started)
 
 
 def main():

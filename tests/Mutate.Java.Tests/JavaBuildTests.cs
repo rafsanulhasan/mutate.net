@@ -44,7 +44,7 @@ public sealed class JavaBuildTests : IDisposable
         _core.Dispose();
         _java.Dispose();
         _tool.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     /// <summary>A build tool's wrapper script, which starts the fake one.</summary>

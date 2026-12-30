@@ -13,7 +13,7 @@ public sealed class PythonEngineTests : IDisposable
 
     private static string PythonName => OperatingSystem.IsWindows() ? "python.exe" : "python3";
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Touch(params string[] parts)
     {

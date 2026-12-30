@@ -36,7 +36,7 @@ public sealed class JavaTestRunnerTests : IDisposable
     public void Dispose()
     {
         _java.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private static FakeReply Says(string answer, string? when = null) => new() { WhenInput = when, Output = $"noise\n@@mutate {answer}\n" };

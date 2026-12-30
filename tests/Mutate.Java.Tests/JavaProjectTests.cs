@@ -1,10 +1,12 @@
+using MutateNet.Testing;
+
 namespace MutateNet.Java.Tests;
 
 public sealed class JavaProjectTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("mutate-java-").FullName;
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Pom(string folder, string content = "")
     {

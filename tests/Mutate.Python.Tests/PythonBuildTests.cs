@@ -34,7 +34,7 @@ public sealed class PythonBuildTests : IDisposable
     {
         _core.Dispose();
         _python.Dispose();
-        Directory.Delete(_root, recursive: true);
+        TestFolder.Delete(_root);
     }
 
     private void Python(params FakeAnswer[] compiles) => _python.Answer([new FakeAnswer { WhenArgument = "import pytest" }, .. compiles]);

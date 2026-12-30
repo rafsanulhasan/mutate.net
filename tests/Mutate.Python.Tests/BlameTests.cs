@@ -1,4 +1,5 @@
 using System.Text;
+using MutateNet.Testing;
 
 namespace MutateNet.Python.Tests;
 
@@ -11,7 +12,7 @@ public sealed class BlameTests : IDisposable
 
     public BlameTests() => File.WriteAllText(Path.Combine(_root, "a.py"), Text);
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private Dictionary<int, string> Blame(CompileError error, params (int Id, int Start, int End)[] ranges) => Blame([error], ("a.py", ranges));
 

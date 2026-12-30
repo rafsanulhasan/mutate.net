@@ -13,7 +13,7 @@ public sealed class RustEngineTests : IDisposable
 
     private static string CargoName => OperatingSystem.IsWindows() ? "cargo.exe" : "cargo";
 
-    public void Dispose() => Directory.Delete(_root, recursive: true);
+    public void Dispose() => TestFolder.Delete(_root);
 
     private string Touch(params string[] parts)
     {
