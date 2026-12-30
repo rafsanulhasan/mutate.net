@@ -129,7 +129,7 @@ public sealed class PhpLanguageModule(PhpEngine engine) : ILanguageModule
         Directory.CreateDirectory(Path.Combine(runtime, "ini"));
         await File.WriteAllTextAsync(
             Path.Combine(runtime, "ini", "mutate.ini"),
-            $"auto_prepend_file=\"{Path.Combine(runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\n",
+            $"auto_prepend_file=\"{Path.Combine(runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\npcov.enabled=0\n",
             cancellationToken);
     }
 

@@ -152,7 +152,7 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => server.Arguments.ShouldBe([script, "serve", Path.Combine(Runtime, "classes.json"), Path.Combine(Runtime, "tests.json")]),
             () => File.ReadAllText(Path.Combine(Runtime, "tests.json")).ShouldBe(JsonSerializer.Serialize(new[] { Adds, Sums, Ends })),
             () => server.Variables.ContainsKey("MUTATE_MAIN").ShouldBeFalse(),
-            () => _php.Inputs.ShouldHaveSingleItem().ShouldBe("""{"mutant":0,"tests":[0],"hitLimit":0,"memory":0,"timeout":60,"strict":true,"id":1}"""));
+            () => _php.Inputs.ShouldHaveSingleItem().ShouldBe("""{"mutant":0,"tests":[0],"hitLimit":0,"limitOfOthers":0,"memory":0,"timeout":60,"strict":true,"id":1}"""));
 
         static IEnumerable<(int, int)> Hits(TestCoverage test) => test.CoveredMutantIds.Zip(test.HitCounts!);
     }
@@ -208,9 +208,9 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => Servers.ShouldHaveSingleItem(),
             () => Alone.ShouldBeEmpty(),
             // Every test goes without a list, and a test takes along those it needs.
-            () => _php.Inputs[1].ShouldBe("""{"mutant":5,"tests":null,"hitLimit":0,"memory":0,"timeout":60,"strict":true,"id":2}"""),
-            () => _php.Inputs[2].ShouldContain("\"hitLimit\":40,\"memory\":20971520,", Case.Sensitive),
-            () => _php.Inputs[4].ShouldBe("""{"mutant":1,"tests":[0,1],"hitLimit":0,"memory":0,"timeout":0.001,"strict":true,"id":5}"""));
+            () => _php.Inputs[1].ShouldBe("""{"mutant":5,"tests":null,"hitLimit":0,"limitOfOthers":0,"memory":0,"timeout":60,"strict":true,"id":2}"""),
+            () => _php.Inputs[2].ShouldContain("\"hitLimit\":40,\"limitOfOthers\":214748365900,\"memory\":20971520,", Case.Sensitive),
+            () => _php.Inputs[4].ShouldBe("""{"mutant":1,"tests":[0,1],"hitLimit":0,"limitOfOthers":0,"memory":0,"timeout":0.001,"strict":true,"id":5}"""));
     }
 
     [Theory]
@@ -231,18 +231,50 @@ public sealed class PhpTestRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task The_second_look_gives_a_mutant_half_as_much_memory_again()
+    public async Task The_second_look_gives_more_memory_only_to_a_mutant_that_took_too_much()
     {
-        _php.Answer(Covers(Coverage(memory: 10 << 20)), CanFork(true), Serves(Says("memory-limit")));
+        Php(Says("memory-limit"), Says("memory-limit"), Says("hit-limit"));
         await using PhpTestRunner runner = await CoveredAsync();
 
-        MutantRunResult result = await runner.LookAgainAsync(5, [Adds], TimeSpan.FromSeconds(60), freshHost: false, hitLimit: 400, TestContext.Current.CancellationToken);
+        await RunAsync(runner, mutant: 5, hitLimit: 40);
+        MutantRunResult large = await LookAgainAsync(runner, mutant: 5);
+        await LookAgainAsync(runner, mutant: 6);
 
         Assert.Multiple(
-            () => _php.Inputs[1].ShouldContain($"\"hitLimit\":400,\"memory\":{30 << 20},", Case.Sensitive),
-            () => result.Status.ShouldBe(MutantStatus.HitLimit),
-            () => result.Reason.ShouldBe("The tests took more than 30 MB of memory; without the mutant they take at most half."));
+            () => _php.Inputs[2].ShouldContain($"\"hitLimit\":4000,\"limitOfOthers\":21474836590000,\"memory\":{25 << 20},", Case.Sensitive),
+            () => _php.Inputs[3].ShouldContain($"\"memory\":{20 << 20},", Case.Sensitive),
+            () => (large.Status, large.Reason).ShouldBe((MutantStatus.HitLimit, "The tests took more than 25 MB of memory; without the mutant they take at most half.")));
     }
+
+    [Fact]
+    public async Task A_loop_that_the_mutant_is_not_part_of_ends_at_a_limit_of_its_own()
+    {
+        Php(Says("endless-loop"));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult result = await RunAsync(runner, tests: [Ends], hitLimit: 40);
+
+        Assert.Multiple(
+            // Tests that reach few mutants still may do so 100,000 times.
+            () => _php.Inputs[1].ShouldContain("\"limitOfOthers\":", Case.Sensitive),
+            () => (result.Status, result.Reason).ShouldBe((MutantStatus.HitLimit, MutantRunResult.EndlessLoopReason)));
+    }
+
+    [Fact]
+    public async Task Tests_without_a_mutant_need_no_process_of_their_own()
+    {
+        Php(Says("survived"));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult result = await RunAsync(runner, mutant: 0, freshHost: true);
+
+        Assert.Multiple(
+            () => result.Status.ShouldBe(MutantStatus.Survived),
+            () => Alone.ShouldBeEmpty());
+    }
+
+    private static Task<MutantRunResult> LookAgainAsync(PhpTestRunner runner, int mutant) =>
+        runner.LookAgainAsync(mutant, [Adds], s_long, freshHost: false, hitLimit: 4000, TestContext.Current.CancellationToken);
 
     [Fact]
     public async Task Mutants_run_side_by_side_and_each_gets_its_own_answer()

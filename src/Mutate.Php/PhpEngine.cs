@@ -33,6 +33,7 @@ public sealed record PhpEngine(TreeEngine Core, string PhpPath)
         ["MUTATE_ACTIVE"] = null,
         ["MUTATE_CONSTANT"] = null,
         ["MUTATE_HIT_LIMIT"] = null,
+        ["MUTATE_LIMIT_OF_OTHERS"] = null,
         ["MUTATE_COVERAGE_DIR"] = null,
         ["MUTATE_MAIN"] = null,
     };

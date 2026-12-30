@@ -11,9 +11,9 @@
 //   bare <class list> <test list>        does the same with PHPUnit started in each fork, for mutants in code that
 //                                        runs while a file is loaded: the list has no classes of the project
 //
-// A request is {"mutant": id, "tests": [ids] or null for all, "hitLimit": n, "memory": bytes, "timeout": seconds,
+// A request is {"mutant": id, "tests": [ids] or null for all, "hitLimit": n, "limitOfOthers": n, "memory": bytes, "timeout": seconds,
 // "strict": whether PHPUnit's exit code counts, since it was 0 without a mutant}, an answer
-// {"status": "killed|survived|hit-limit|memory-limit|timeout|crashed", "test": id or null}. A test's id is Class::method. While
+// {"status": "killed|survived|hit-limit|endless-loop|memory-limit|timeout|crashed", "test": id or null}. A test's id is Class::method. While
 // serving, a request has an "id" that comes back in its answer, and its tests are positions in the test list.
 //
 // The server's first line says {"ready": true, "warm": whether its forks start with PHPUnit ready, "fixed": the
@@ -482,12 +482,15 @@ function mutate_net_begin(MutateNetRun $run, array $request, Closure $answer): v
     $run->onFailure = static fn () => $answer(['status' => 'killed', 'test' => $run->failed]);
     MutateNet::$limit = $request['hitLimit'];
     MutateNet::$count = 0;
-    MutateNet::$atLimit = static fn () => $answer(['status' => 'hit-limit', 'test' => null]);
+    MutateNet::$limitOfOthers = $request['limitOfOthers'];
+    MutateNet::$others = 0;
+    MutateNet::$atLimit = static fn (string $status) => $answer(['status' => $status, 'test' => null]);
     MutateNet::$active = $request['mutant'];
     MutateNet::$constant = $request['mutant'];
     putenv('MUTATE_ACTIVE=' . $request['mutant']);
     putenv('MUTATE_CONSTANT=' . $request['mutant']);
     putenv('MUTATE_HIT_LIMIT=' . $request['hitLimit']);
+    putenv('MUTATE_LIMIT_OF_OTHERS=' . $request['limitOfOthers']);
     if ($request['memory'] > 0) {
         // A loop that fills an array would take the memory of the whole computer before it reaches the hit limit.
         ini_set('memory_limit', (string) max($request['memory'], memory_get_usage(true) + $request['memory'] / 2));

@@ -16,10 +16,22 @@ if (!class_exists('MutateNet', false)) {
         public static array $fixed = [];
         public static int $limit = 0;
         public static int $count = 0;
+        /** How often all other mutants may be reached while one is active; 0: no limit. */
+        public static int $limitOfOthers = 0;
+        public static int $others = 0;
         /** @var array<int, int> times each mutant was reached */
         public static array $hits = [];
-        /** Called past the hit limit. */
+        /** Called past a limit, with the answer: hit-limit or endless-loop. */
         public static ?Closure $atLimit = null;
+
+        public static function stop(string $answer): never
+        {
+            if (self::$atLimit !== null) {
+                (self::$atLimit)($answer);
+            }
+
+            exit(86);
+        }
     }
 
     function mutate_net_on(int $mutant): bool
@@ -30,11 +42,7 @@ if (!class_exists('MutateNet', false)) {
 
         if (MutateNet::$active === $mutant) {
             if (MutateNet::$limit > 0 && ++MutateNet::$count > MutateNet::$limit) {
-                if (MutateNet::$atLimit !== null) {
-                    (MutateNet::$atLimit)();
-                }
-
-                exit(86);
+                MutateNet::stop('hit-limit');
             }
 
             return true;
@@ -42,6 +50,9 @@ if (!class_exists('MutateNet', false)) {
 
         if (MutateNet::$active === -1) {
             MutateNet::$hits[$mutant] = (MutateNet::$hits[$mutant] ?? 0) + 1;
+        } elseif (MutateNet::$limitOfOthers > 0 && ++MutateNet::$others > MutateNet::$limitOfOthers) {
+            // The mutant made a loop endless that it is not part of.
+            MutateNet::stop('endless-loop');
         }
 
         return false;
@@ -104,6 +115,7 @@ if (!class_exists('MutateNet', false)) {
     });
     MutateNet::$active = (int) getenv('MUTATE_ACTIVE');
     MutateNet::$limit = (int) getenv('MUTATE_HIT_LIMIT');
+    MutateNet::$limitOfOthers = (int) getenv('MUTATE_LIMIT_OF_OTHERS');
     if (($directory = getenv('MUTATE_COVERAGE_DIR')) !== false && $directory !== '') {
         MutateNet::$active = -1;
         $main = getmypid();

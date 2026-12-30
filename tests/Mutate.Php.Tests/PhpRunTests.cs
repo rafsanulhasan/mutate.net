@@ -129,6 +129,62 @@ public sealed class PhpRunTests : IDisposable
         wrong.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_loop_that_the_mutant_is_not_part_of_does_not_wait_for_the_clock(bool noFork)
+    {
+        string project = await ProjectAsync();
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "src", "Digits.php"),
+            """
+            <?php
+            namespace Calculator;
+            final class Digits
+            {
+                public static function count(int $value, int $base): int
+                {
+                    self::check($base);
+                    for ($digits = 1; $value >= $base; $digits++) {
+                        $value = intdiv($value, $base);
+                    }
+                    return $digits;
+                }
+                private static function check(int $base): void
+                {
+                    if ($base < 2) {
+                        throw new \InvalidArgumentException("base $base");
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "tests", "DigitsTest.php"),
+            """
+            <?php
+            namespace Calculator\Tests;
+            use Calculator\Digits;
+            final class DigitsTest extends \PHPUnit\Framework\TestCase
+            {
+                public function testBase(): void
+                {
+                    $this->expectException(\InvalidArgumentException::class);
+                    Digits::count(5, 1);
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        (PhpLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        Mutant mutant = result.Mutants.Single(m => m.MutatorId == "statement.call-removal" && m.FilePath.EndsWith("Digits.php", StringComparison.Ordinal));
+        await using PhpTestRunner runner = Runner(module, noFork);
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        MutantRunResult stopped = await runner.RunMutantAsync(mutant.Id, [@"Calculator\Tests\DigitsTest::testBase"], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, TestContext.Current.CancellationToken);
+
+        (stopped.Status, stopped.Reason).ShouldBe((MutantStatus.HitLimit, MutantRunResult.EndlessLoopReason));
+    }
+
     [Fact]
     public async Task A_filter_selects_tests_by_name_and_group()
     {

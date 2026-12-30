@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
@@ -61,7 +62,12 @@ public sealed class PhpTestRunner : ITestRunner
     private int _testCount;
     private int _files;
     private bool _strict;
+    /// <summary>Most mutants of a second look keep a core busy for its whole time and fill memory until its end, so only half the cores do that.</summary>
+    private readonly SemaphoreSlim _looking = new(Math.Max(1, Environment.ProcessorCount / 2));
     private long _memory;
+    private readonly ConcurrentDictionary<int, bool> _overMemory = new();
+    private readonly Dictionary<string, long> _reached = new(StringComparer.Ordinal);
+    private long _reachedOnLoad;
 
     /// <summary>Creates a runner.</summary>
     public PhpTestRunner(PhpTestRunnerOptions options)
@@ -128,6 +134,7 @@ public sealed class PhpTestRunner : ITestRunner
                 counts[mutant] = (int)Math.Min(int.MaxValue, (long)counts.GetValueOrDefault(mutant) + count);
             }
 
+            _reached[test.Name] = counts.Values.Sum(count => (long)count);
             tests.Add(new TestCoverage(
                 test.Name,
                 test.Name,
@@ -153,6 +160,7 @@ public sealed class PhpTestRunner : ITestRunner
         await File.WriteAllTextAsync(_tests, JsonSerializer.Serialize(_positions.Keys), cancellationToken);
         Dictionary<int, int> statics = Counts(root.GetProperty("static"));
         _static.UnionWith(statics.Keys);
+        _reachedOnLoad = statics.Values.Sum(count => (long)count);
         TimeSpan overhead = await ChooseAsync(tests, cancellationToken);
         return new CoverageResult(tests, [.. statics.Keys], [.. statics.Values]) { RunOverhead = overhead };
 
@@ -211,17 +219,27 @@ public sealed class PhpTestRunner : ITestRunner
 
     /// <inheritdoc />
     public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
-        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, _memory, cancellationToken);
+        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, _memory, 1, cancellationToken);
 
     /// <inheritdoc />
     /// <remarks>
-    /// The memory limit goes up by half only: what grows without an end reaches any limit, and the tests of a mutant that
-    /// only needs more have room left.
+    /// As with the time limit, only a mutant that the memory limit stopped gets a higher one, and by a quarter only: what grows without
+    /// an end reaches any limit, and a mutant that only needs more has room left.
     /// </remarks>
-    public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
-        RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, _memory + (_memory / 2), cancellationToken);
+    public async Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    {
+        await _looking.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            return await RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, _overMemory.ContainsKey(mutantId) ? _memory + (_memory / 4) : _memory, LoopFactor, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            _looking.Release();
+        }
+    }
 
-    private async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, long memory, CancellationToken cancellationToken)
+    private async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, long memory, int raised, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await OffContext.Leave();
@@ -237,14 +255,16 @@ public sealed class PhpTestRunner : ITestRunner
             ["mutant"] = mutantId,
             ["tests"] = null,
             ["hitLimit"] = hitLimit,
+            ["limitOfOthers"] = hitLimit > 0 ? LimitOfOthers(tests) * raised : 0,
             ["memory"] = hitLimit > 0 ? memory : 0,
             ["timeout"] = Math.Max(0.001, timeout.TotalSeconds),
             ["strict"] = _strict,
         };
         TimeSpan elapsed;
         string? answer;
-        // A mutant in code that runs on load always comes as one for a fresh host; a fork of the bare server is one.
-        if (Forks && (!freshHost || _static.Contains(mutantId)) && await ServerOfAsync(mutantId, cancellationToken) is { } server)
+        // A mutant in code that runs on load always comes as one for a fresh host; a fork of the bare server is one. Without a
+        // mutant no fork leaves anything behind, and its time says how long the forks of mutants take.
+        if (Forks && (!freshHost || mutantId == 0 || _static.Contains(mutantId)) && await ServerOfAsync(mutantId, cancellationToken) is { } server)
         {
             request["tests"] = all ? null : new JsonArray([.. tests.Select(t => _positions[t]).Order().Select(at => JsonValue.Create(at))]);
             (answer, elapsed) = server == _warm ? await ForkAsync() : await StartingPhpUnitAsync(ForkAsync);
@@ -267,9 +287,16 @@ public sealed class PhpTestRunner : ITestRunner
             "survived" => new MutantRunResult(MutantStatus.Survived, null, elapsed),
             "timeout" => new MutantRunResult(MutantStatus.Timeout, null, timeout),
             "hit-limit" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.HitLimitReason(hitLimit)),
-            "memory-limit" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MemoryLimitReason(memory)),
+            "endless-loop" => new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MutantRunResult.EndlessLoopReason),
+            "memory-limit" => OverMemory(),
             _ => new MutantRunResult(MutantStatus.Killed, document.RootElement.GetProperty("test").GetString(), elapsed),
         };
+
+        MutantRunResult OverMemory()
+        {
+            _overMemory[mutantId] = true;
+            return new MutantRunResult(MutantStatus.HitLimit, null, elapsed, MemoryLimitReason(memory));
+        }
 
         Task<(string?, TimeSpan)> ForkAsync() => TimedAsync(() => RunForkedAsync(server, request, timeout, cancellationToken));
 
@@ -309,6 +336,19 @@ public sealed class PhpTestRunner : ITestRunner
 
         return [.. all];
     }
+
+    /// <summary>A loop is endless when it runs this many times as often as usual, and the second look allows 100 times more than that.</summary>
+    private const int LoopFactor = 100;
+
+    /// <summary>How often other mutants may always be reached: about 10 ms of calls.</summary>
+    private const long LeastOfOthers = 100_000;
+
+    /// <summary>
+    /// How often these tests may reach the mutants that are not active. A mutant can make a loop endless without being part of it, such as
+    /// when it leaves out a check of the loop's input. Its own code is then reached once, but that of others in the loop without end.
+    /// </summary>
+    private long LimitOfOthers(IEnumerable<string> tests) =>
+        Math.Max(LeastOfOthers, LoopFactor * (_reachedOnLoad + tests.Sum(t => _reached.GetValueOrDefault(t))));
 
     /// <summary>
     /// The least memory a mutant gets. It gets twice what all tests together take without one, as with Infection; more than
@@ -437,6 +477,7 @@ public sealed class PhpTestRunner : ITestRunner
         }
 
         _alone.Dispose();
+        _looking.Dispose();
     }
 
     private sealed class Server(string[] arguments)
