@@ -32,7 +32,10 @@ Mapster: none of 4,689 now, 206 before two fixes. Its mapping rules live in stat
   mutants were counted as killed that way. Now a kill counts only when [the test passes without the mutant in the same order](static-mutants.md#how-they-are-tested).
 - A few mutants survived because an earlier test had already filled the settings that they would have changed. Now such a survivor runs once more in a fresh process.
 
-A sample of 100 verdicts, 40 killed and 60 survived, was then checked against the same edits made by hand in the source: 99 were right, and one edit does not compile by hand. The right verdicts cost time here: a run takes
+YamlDotNet: 2 of 10,912 now, 20 before the fixes. A pool of objects is shared by all tests, and that made about 10 mutants count as killed
+although no test finds them ([why](static-mutants.md#how-they-are-tested)).
+
+A sample of 100 of Mapster's verdicts, 40 killed and 60 survived, was then checked against the same edits made by hand in the source: 99 were right, and one edit does not compile by hand. The right verdicts cost time here: a run takes
 26 to 29 minutes instead of 15, because a mutant that really survives runs every test.
 
 ## What the projects need
@@ -54,6 +57,7 @@ These were fixed in Preview 9 because one of these projects showed them:
 - The two `Debug.Assert` mutants above (Polly), and the tests that depend on their order (Mapster).
 - An object that one mutant left dirty in a pool made the next mutant's first test fail, and that mutant counted as killed (YamlDotNet).
 - A thread that one mutant left behind could end the test process during a later mutant, which then counted as a runtime error (YamlDotNet).
+- About one test process in 10,000 failed for no visible reason, and its mutant was a runtime error. Now it gets a second process (YamlDotNet, Scriban).
 - After a mutant that filled the memory, the run went on with one or two test hosts until its end (Scriban: 76 minutes before the fix, 45 after it).
 
 ## Repeat it

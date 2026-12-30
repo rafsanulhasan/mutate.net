@@ -950,18 +950,29 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>
     /// <see cref="TryRunMutantOnceAsync"/>, again when the system ended the host because memory ran out: that says nothing about the
-    /// mutant. Fewer hosts run by then, for a while.
+    /// mutant. Fewer hosts run by then, for a while. A host that failed for another reason gets one more try, in a fresh process: now and
+    /// then one fails for no reason of the mutant's, but not twice.
     /// </summary>
     private async Task<StagedRunResult?> TryRunMutantAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
+        bool failedBefore = false;
         for (int lost = 0; lost < MaxLost; lost++)
         {
-            StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost, hitLimit, secondLook, cancellationToken);
-            if (result is { Result.Status: not MutantStatus.RuntimeError } || !_memory.LostOne())
+            StagedRunResult? result = await TryRunMutantOnceAsync(mutantId, stages, freshHost || failedBefore, hitLimit, secondLook, cancellationToken);
+            bool failed = result is { Result.Status: MutantStatus.RuntimeError };
+            if (failed && _memory.LostOne())
+            {
+                continue;
+            }
+
+            if (!failed || failedBefore)
             {
                 Volatile.Write(ref _lostInARow, 0);
                 return result;
             }
+
+            failedBefore = true;
+            lost--;
         }
 
         // One mutant can fill any memory. When the next ones cannot run either, it is the machine.
