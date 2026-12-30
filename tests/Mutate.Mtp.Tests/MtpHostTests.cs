@@ -192,6 +192,8 @@ public sealed class MtpHostTests : IDisposable
         await Assert.ThrowsAsync<HostTimeoutException>(() => host.RunAsync(["ignores-cancel"], stopAtFirstFailure: true, TimeSpan.FromMilliseconds(100), Token));
 
         Assert.True(process.WaitForExit(30_000));
+        // What counts the processes that run has to know which one ended.
+        host.ProcessId.ShouldBe(process.Id);
     }
 
     [Fact]

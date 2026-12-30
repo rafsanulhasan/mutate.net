@@ -174,12 +174,13 @@ public sealed class MtpHost : TestHost
         : base(page, testApplication)
     {
         _client = client;
+        ProcessId = client.ProcessId;
         _quickAck = new QuickAck(Connection(client));
         _client.TestNodesUpdated += OnTestNodesUpdated;
     }
 
-    /// <summary>The host's process id.</summary>
-    public override int ProcessId => _client.ProcessId;
+    /// <summary>The host's process id, also after it has ended; the client then says 0.</summary>
+    public override int ProcessId { get; }
 
     /// <summary>
     /// Starts <paramref name="testApplication"/> (the test project's .dll or apphost) in server mode with
