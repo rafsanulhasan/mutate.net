@@ -26,6 +26,15 @@ Polly on Linux: 3 of 2,006.
 - Two sit in `Debug.Assert(delay >= TimeSpan.Zero)`. A few of Polly's tests call `Trace.Listeners.Clear()`, and after that no assertion fails in the same process. The mutants survived when
   such a test had run before in the same test host. That was a wrong verdict, and it is fixed: [these mutants get a fresh process](static-mutants.md#what-counts-as-static).
 
+Mapster: none of 4,689 now, 206 before two fixes. Its mapping rules live in static settings that its tests change, and that made two kinds of wrong verdicts:
+
+- Some of its tests fail once certain other tests have run before them. mutate.net orders the tests by speed, so those failed with any mutant, and it counted that as a kill. More than 250
+  mutants were counted as killed that way. Now a kill counts only when [the test passes without the mutant in the same order](static-mutants.md#how-they-are-tested).
+- A few mutants survived because an earlier test had already filled the settings that they would have changed. Now such a survivor runs once more in a fresh process.
+
+A sample of 100 verdicts, 40 killed and 60 survived, was then checked against the same edits made by hand in the source: 99 were right, and one edit does not compile by hand. The right verdicts cost time here: a run takes
+26 to 29 minutes instead of 15, because a mutant that really survives runs every test.
+
 ## What the projects need
 
 - **MoreLINQ** asks in `global.json` for an SDK that few machines have. The script lets it use a newer one, and turns off a style rule that only the newer SDK has.
@@ -40,7 +49,7 @@ These were fixed in Preview 9 because one of these projects showed them:
 - A signed assembly whose version comes from MinVer did not load, because the mutated copy had another version (Polly).
 - The second look gave tests with threads 60 seconds each, and a run seemed to stand still (Polly).
 - After many timeouts a long run went on with a single test host (Polly).
-- The two `Debug.Assert` mutants above (Polly).
+- The two `Debug.Assert` mutants above (Polly), and the tests that depend on their order (Mapster).
 
 ## Repeat it
 

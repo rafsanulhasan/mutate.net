@@ -2723,7 +2723,7 @@ public static class CliApp
 
     /// <summary>What a run says when it judges verdicts in doubt again.</summary>
     internal static string InDoubtStarts(int inDoubt) =>
-        $"  in doubt: testing {inDoubt} {(inDoubt == 1 ? "mutant" : "mutants")} again, because the test process they ran in broke or was stopped later";
+        $"  in doubt: testing {inDoubt} {(inDoubt == 1 ? "mutant" : "mutants")} again, because the test process they ran in broke, was stopped later or kept what other tests had set";
 
     /// <summary>What a run says when its second look begins.</summary>
     internal static string SecondLookStarts(int stopped) =>
