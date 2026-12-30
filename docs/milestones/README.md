@@ -11,7 +11,7 @@ Status: **done**, **in progress**, **not started** (planned for the release that
 | --- | --- | --- |
 | [1.0](#10) | The stable release | planned |
 | [Preview 10](#preview-10) | Public beta: feedback from other people's projects | planned |
-| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 and 9.2 done, 9.3 to 9.6 not started |
+| [Preview 9](#preview-9) | Verdicts you can trust, and speed; then the score, options, settings and report format are frozen | in progress: 9.1 and 9.2 done, 9.3 in progress, 9.4 to 9.6 not started |
 | [Preview 8](#preview-8) | Java, C, C++, PHP and assembly, Playwright.NET, projects and live runs in the dashboard, faster .NET runs, WASM, bytecode and machine code | done, released 2026-12-27 |
 | [Preview 7](#preview-7) | VSTest and TUnit, every StrykerJS test runner, Blazor, installers | done, released 2026-12-24 |
 | [Preview 6](../release-plan.md#100-preview6) | F#, agent and CI output, budgets, mutator profiles, speed on large solutions | done, released 2026-12-22 |
@@ -52,7 +52,7 @@ Done when no serious bug is open, and people outside the project have run it on 
 
 ## Preview 9
 
-Status: in progress. 9.1 and 9.2 are done, 9.3 to 9.6 are not started.
+Status: in progress. 9.1 and 9.2 are done, 9.3 is in progress (the score rule is done, the guards are not), 9.4 to 9.6 are not started.
 
 Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
@@ -64,7 +64,7 @@ no dates, because 9.5 depends on causes that are not known yet.
 | --- | --- | --- | --- |
 | [9.1 Runs that end well](#91-runs-that-end-well) | Stopped, crowded and wrongly started runs | 10, part of 4 | done, except a search on a Mac ([PR 140](https://github.com/rafsanulhasan/mutate.net/pull/140), [141](https://github.com/rafsanulhasan/mutate.net/pull/141)) |
 | [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done ([PR 145](https://github.com/rafsanulhasan/mutate.net/pull/145)) |
-| [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | not started; next |
+| [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | in progress: the score rule is done, the guards are next |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | not started; after 9.3 |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | not started; can go beside 9.3 and 9.4 |
 | [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | not started; last |
@@ -94,7 +94,7 @@ The items:
 | 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. | 9.6 | not started |
 | 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. | 9.4 | not started |
 | 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. | 9.4 | not started |
-| 15 | [One score rule](#93-one-score-rule) | Timeouts and hit limits count as killed once a second look confirms them. | 9.3 | not started |
+| 15 | [One score rule](#93-one-score-rule) | Timeouts and hit limits count as killed once a second look confirms them. | 9.3 | done |
 | 16 | [Ways to leave mutants out](#94-mutants-and-settings) | An attribute, comments, blocks and `.editorconfig` levels, ignored methods, and line ranges in `--mutate`. | 9.4 | not started |
 
 ### 9.1 Runs that end well
@@ -162,7 +162,8 @@ Done when:
 ### 9.3 One score rule
 
 Timeouts and hit limits count as killed once a second look confirms them. If all tests pass then, the mutant survived. Without a clear answer it is
-unconfirmed, and stays outside the score. Today both are left out of the score.
+unconfirmed, and stays outside the score. Up to preview 8 both were left out of the score. How it works, and what to check when you come from preview 8:
+[loop-detection.md](../loop-detection.md).
 
 Done when:
 
@@ -170,6 +171,25 @@ Done when:
 - A loop that is only longer than before, and passes its tests, is reported as survived.
 - Hit limits stored by preview 8 are tested again once, and older reports in the dashboard keep the old rule.
 - Reports, docs, dashboard and website state the same rule, and a migration note says what to check for `--break-at`.
+
+The score rule is done:
+
+| Five runs of | Mutants | Killed by a test | Confirmed stops | Survived | No coverage | Score |
+| --- | --- | --- | --- | --- | --- | --- |
+| Calculator, C# (solution) | 751 | 657 to 662 | 45 to 50 | 44 | 0 | 94.1% |
+| Calculator, F# | 508 | 469 to 473 | 21 to 25 | 14 | 0 | 97.2% |
+| Calculator, TypeScript | 721 | 624 to 628 | 64 to 68 | 29 | 0 | 96.0% |
+| Calculator, Go | 232 | 214 | 9 | 9 | 0 | 96.1% |
+| Calculator, Rust | 396 | 368 | 16 | 11 | 1 | 97.0% |
+| Calculator, Python | 806 | 753 to 754 | 12 to 13 | 30 | 10 | 95.0% |
+| Bank, C# `Bank.Application` | 3,723 | 2,871 | 2 | 793 | 57 | 77.2% |
+
+Every single mutant counted the same in all five runs. One that never ends is found by a failing test in one run and by a limit in another, so those two columns move and the score stays the
+same. The runs found two faults, both fixed: with little memory left, the last mutants of a C# run could wait forever for a free test process, and one of the Bank's
+tests used an id without letters, so an upper-case mutant depended on chance.
+
+Next are the guards for C# and F#, in a pull request of their own: a counter in every loop, and a check of the stack in methods that call themselves, so that a loop
+without a mutant in it no longer waits for the time limit.
 
 ### 9.4 Mutants and settings
 

@@ -14,21 +14,22 @@ On the [Calculator sample](../samples/Calculator/python), with its unit and inte
 Python coverage: monitoring; instrumented code ran 1.00x the plain time in calibration
 Project   calculator
 Tests     155, 796 mutants tested, 0 reused from earlier runs
-Static    13 static mutants (code that runs once per process): 13 tested against every test, 3.2 s of test time
+Static    13 static mutants (code that runs once per process): 13 tested against every test, 4.7 s of test time
+Stopped   12 mutants stopped by a limit had a second look in 16.5 s: 12 confirmed
 
 Survived:
   calculator/arithmetic.py:66  left == 0 or right == 0 -> left == 0 and right == 0  (logic.or-to-and)
   calculator/arithmetic.py:77  value < 0 -> value <= 0  (rel.lt-to-le)
   ...
 
-Mutants   795: Killed 95.0% (755) · Survived 3.8% (30) · No coverage 1.3% (10)
-Not counted as mutants: Timeout 1 · Hit limit 10 · Compile error 0
+Mutants   806: Killed 93.5% (754) · Timeout 0.1% (1) · Hit limit 1.4% (11) · Survived 3.7% (30) · No coverage 1.2% (10)
+Not counted as mutants: Compile error 0
 Score     95.0% ✅ good: at or above high 80% (covered code: 96.2%)
 Code coverage: lines 99.5% (377/379) · branches 100.0% (148/148) · methods 100.0% (53/53)
 ```
 
-The number of mutants can differ by one or two between runs: a mutant that never ends is killed when a test notices it first, and is a hit limit or a
-timeout otherwise.
+A mutant that never ends can be killed in one run and a hit limit in the next, depending on which test notices it first. Both count as killed, so the total and the
+score stay the same.
 
 ## What it needs
 

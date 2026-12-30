@@ -127,7 +127,7 @@ public static class PdfReport
             Figure(Margin + third, "Covered code", ReportFormats.Percent(score.CoveredScore), ScoreColor(score.CoveredScore, breaks: false));
             Figure(Margin + 2 * third, "Mutants", score.Total.ToString(s_invariant), s_text);
             _y += 32;
-            Paragraph($"Score {ReportFormats.VerdictText(score.Score, _thresholds)}. Thresholds: {ReportFormats.ThresholdsText(_thresholds)}.", PdfFont.Regular, 9.5, s_text);
+            Paragraph($"Score {ReportFormats.VerdictText(score.Score, _thresholds)}. Thresholds: {ReportFormats.ThresholdsText(_thresholds)}{ReportFormats.UnconfirmedNote(score)}.", PdfFont.Regular, 9.5, s_text);
 
             _y += 6;
             Bar(Margin, _y, Content, 14, score);
@@ -228,12 +228,12 @@ public static class PdfReport
                         FileHeader();
                     }
 
-                    MutationScore score = MutationScore.From(file.Mutants);
+                    MutationScore score = MutationScore.From(file.Mutants, _report.Score.ScoringRule);
                     _y += 13;
                     Text(Margin, PdfText.FitEnd(file.Path, PdfFont.Regular, 9, 226), PdfFont.Regular, 9, s_text);
                     Bar(284, _y - 7, 92, 8, score);
                     RightText(416, ReportFormats.Percent(score.Score), PdfFont.Bold, ScoreColor(score.Score, breaks: false));
-                    RightText(460, Count(score.Killed), PdfFont.Regular, s_text);
+                    RightText(460, Count(score.Detected), PdfFont.Regular, s_text);
                     RightText(501, Count(score.Survived), PdfFont.Regular, s_text);
                     RightText(Right, Count(score.NoCoverage), PdfFont.Regular, s_text);
                     _y += 3;
@@ -262,7 +262,7 @@ public static class PdfReport
             Heading(string.Create(s_invariant, $"Undetected mutants ({total})"), level: 0);
             if (total == 0)
             {
-                Paragraph("None: the tests killed every mutant.", PdfFont.Regular, 9.5, s_text);
+                Paragraph("None: the tests found every mutant.", PdfFont.Regular, 9.5, s_text);
                 return;
             }
 
@@ -447,6 +447,8 @@ public static class PdfReport
         private static PdfColor OutcomeColor(string kind) => kind switch
         {
             "killed" => s_good,
+            "timeout" => new PdfColor(0xbf, 0x87, 0x00),
+            "hitlimit" => new PdfColor(0x0e, 0x74, 0x90),
             "survived" => s_danger,
             "nocoverage" => s_uncovered,
             _ => new PdfColor(0xc8, 0xcc, 0xd1),

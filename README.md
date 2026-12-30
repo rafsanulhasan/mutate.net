@@ -93,9 +93,9 @@ Output:
 Report            .mutate/mutate-report.json
 Report            .mutate/mutate-report.html
 
-Mutants   560: Killed 98.0% (549) · Survived 2.0% (11) · No coverage 0%
-Not counted as mutants: Timeout 1 · Hit limit 41 · Compile error 0 · Runtime error 2
-Score     98.0% ✅ good: at or above high 80% (covered code: 98.0%)
+Mutants   605: Killed 91.4% (553) · Hit limit 6.8% (41) · Survived 1.8% (11) · No coverage 0%
+Not counted as mutants: Compile error 0
+Score     98.2% ✅ good: at or above high 80% (covered code: 98.2%)
 Threshold high 80% · low 60% · break off: passed
 ```
 
@@ -445,9 +445,9 @@ mutation score is good (✅ at or above high), a warning (⚠ between) or bad (�
 (`dotnet mutate --threshold-high 85 --threshold-low 70 --break-at 60`) or as `"thresholds"` in `mutate.json`; the
 command line wins. The console summary, the HTML and Markdown reports and `mutate-report.json` all show the thresholds
 in effect, whether the score passed, and each outcome (killed, survived, no coverage) as a count and a percentage of all
-mutants. **Timeouts, hit limits and compile errors do not count as mutants:** they are in neither the total nor the
-score (killed ÷ (killed + survived + no coverage)), and every report shows their counts on their own, next to runtime
-errors and ignored mutants. The HTML report draws the score against the thresholds
+mutants. **A timeout or hit limit counts as killed once a second look with higher limits confirms it.** If every test passes in the second look, the
+mutant survived; without a clear answer it is *unconfirmed*, and outside the score like compile errors, runtime errors and ignored mutants, which every report shows
+on their own. See [docs/loop-detection.md](docs/loop-detection.md#the-second-look-killed-survived-or-unconfirmed), also for what to check when you come from preview8. The HTML report draws the score against the thresholds
 and the outcomes as a stacked bar, for the run and for each file. Exit codes: 0 success, 1 the run failed, 2 bad
 arguments or config, 3 score below `--break-at`, 4 the run is incomplete (stopped, or a budget left mutants untested),
 5 a mutant survived and `--fail-on-survivors` is set.
@@ -676,7 +676,8 @@ This works in C#, JavaScript and TypeScript. In Python, put `# pragma: no mutate
    and its host is replaced. Most such mutants are endless loops, and those stop much sooner: the coverage
    pass counts how often each mutant's switch is reached, and once the active mutant's code runs more than
    that count × `hitLimitFactor` (default 100, at least 1000) times, the switch throws and the mutant is a
-   `HitLimit` at once, in a host that stays warm. This is the default in every language: C#, F#,
+   `HitLimit` at once, in a host that stays warm. Every mutant that a limit stopped is tested once more with higher limits, and counts as killed only when it is
+   stopped again. This is the default in every language: C#, F#,
    JavaScript and Python stop the loop in the warm host, and Rust and Go, which run a process per mutant, end that
    process at once (Python's `monitoring` coverage takes the counts from the workers' timing run). With a plain test
    command (`--test-runner command`) the command's own processes count and stop. The time limit stays for what no
@@ -1038,8 +1039,8 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 ### The two samples in every language
 
 The [Calculator and the Bank](samples/README.md), each with its unit and integration tests, with preview8 on one 4 vCPU Linux container (2026-12-27). **Mutants**
-are the ones that tests killed, that survived, or that no test covers. Timeouts, hit limits and compile errors are not mutants
-and are listed apart.
+are the ones that tests killed, that survived, or that no test covers. These tables follow the score rule of preview8: timeouts and hit limits are not in it,
+and are listed apart. They will be measured again with the rule of preview9.
 
 | Sample | mutate.net | The language's own tool | mutate.net's speed |
 | --- | ---: | ---: | ---: |
@@ -1317,7 +1318,7 @@ Every milestone and its status is in [docs/milestones](docs/milestones/README.md
   repository, shows runs live and can ask for a sign-in; and [faster .NET runs](docs/performance.md#what-mutato-shows), which also run
   [the likely killers first](docs/performance.md#the-tests-that-matter-first). See [the release notes](docs/release-notes/1.0.0-preview8.md).
 - **1.0.0-preview9** (in progress): stability and performance, in six milestones: fixes for the stability gaps; no stale verdicts, with [`--audit`](docs/audit.md) and
-  hand-edit tests to prove it (both of these are done); timeouts and hit limits in the score once a second look confirms them; two gaps in the C# mutants (texts inside patterns and
+  hand-edit tests to prove it; timeouts and hit limits in the score once a second look confirms them (these three are done); two gaps in the C# mutants (texts inside patterns and
   LINQ on `ImmutableArray`), ways to leave mutants out or set their level; faster runs on Vitest and of small C# projects on Windows; and a list of real .NET projects
   that work, with all benchmarks again. Then the score, options, settings and report format are frozen.
   See [the milestone](docs/milestones/README.md#preview-9).

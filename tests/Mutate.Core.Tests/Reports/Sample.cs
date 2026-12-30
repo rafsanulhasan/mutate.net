@@ -83,12 +83,15 @@ internal static class Sample
         Mutant pipe = Mutant(12, MutantStatus.Survived, 5, 1, "p | `q`\r\nr", "p & q", Ledger);
         Mutant pending = Mutant(13, MutantStatus.Pending, 6, 1, "x", "y", Ledger);
 
+        Mutant unclear = Mutant(16, MutantStatus.Unconfirmed, 7, 1, "x", "z", Ledger);
+        unclear.StatusReason = "Did not finish within 5000 ms. Its tests do not pass in time without the mutant either.";
+
         MutationReport report = MutationReport.Create(
             "1.2.3-preview<4>",
             Start,
             Start.AddMilliseconds(12340),
             [
-                Project("Bank.Core", "/repo/src/Bank.Core/Bank.Core.csproj", "csharp", [initializer, right, left, leftAgain, block, timeout, loop, compile, crash, ignored, killedStatic, pipe, pending]),
+                Project("Bank.Core", "/repo/src/Bank.Core/Bank.Core.csproj", "csharp", [initializer, right, left, leftAgain, block, timeout, loop, compile, crash, ignored, killedStatic, pipe, pending, unclear]),
                 Project("Bank.Web", "/repo/src/web/package.json", "typescript", [], "npm failed <1>", "tsc failed"),
                 Project("Bank.Api", "/repo/src/api/go.mod", "go", [Mutant(14, MutantStatus.Killed, file: "api.go"), Mutant(15, MutantStatus.Survived, 2, file: "api.go")]),
             ],

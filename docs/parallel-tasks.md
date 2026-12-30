@@ -74,7 +74,7 @@ public async Task A_run_that_stops_finishing_tests_is_a_timeout_after_the_extra_
 }
 ```
 
-`WaitAsync` matters: without it the mutant waits forever, and a run that ends in a timeout does not count as a kill. Keep the time limits in such a
+`WaitAsync` matters: without it the mutant waits forever. Such a timeout counts as killed once a [second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed) confirms it, but it takes the time limit three times over. Keep the time limits in such a
 test short, because the mutant of `Task.WhenAny(work, Task.Delay(timeout))` waits for the whole delay.
 
 For a loop, check every item, let one fail, and let some wait for each other. mutate.net tests its mutants in a `Parallel.ForEachAsync`

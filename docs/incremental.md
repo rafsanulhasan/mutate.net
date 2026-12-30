@@ -78,8 +78,8 @@ often costs less than one that is wrong.
 - code that reads files depends on every file of the repository;
 - code that uses something outside, such as an environment variable, a server or another process, has no fingerprint: its mutants are tested in every run.
 
-Kills, survivors and hit limits (an endless loop caught by counting how often the mutant's code ran) are
-recorded. Timeouts and runtime errors depend on the machine and its load, so they are always tested
+Kills, survivors, and the hit limits and timeouts that a [second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed) confirmed are
+recorded. Unconfirmed mutants and runtime errors can depend on the machine and its load, so they are always tested
 again, as are mutants with no coverage, which take no test time anyway. The coverage pass itself runs every time:
 it is what tells mutate.net which tests cover each mutant now.
 
@@ -101,7 +101,7 @@ A file is for one operating system: verdicts from Linux are not reused on Window
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "files": {
     "Calculator.cs": "4f61ec16c062448df2d239db4c0aa6bc"
   },
@@ -124,7 +124,7 @@ A file is for one operating system: verdicts from Linux are not reused on Window
 }
 ```
 
-- `version`: the format version, 4 since preview9. A file with another version is ignored (every mutant is tested and the file is
+- `version`: the format version, 5 since preview9. A file with another version is ignored (every mutant is tested and the file is
   rewritten).
 - `files`: each mutated file's path, relative to the project, with forward slashes, and the hash (XxHash128, LF
   line endings) of its content when the file was written. It is informational, for the "N of M mutated files
@@ -132,8 +132,7 @@ A file is for one operating system: verdicts from Linux are not reused on Window
 - `tests`: every covering test by full name, with its fingerprint. Listed once, so changing one test changes one
   line here plus the entries of the mutants that were tested again.
 - `mutants`: one entry per reusable verdict: the mutant key, its file and mutator (for people reading a diff),
-  the status (`Killed`, `Survived` or `HitLimit`; files from before preview7 have `Timeout` for the last, which is
-  still read), the killing test, the reason of a hit limit, and the
+  the status (`Killed`, `Survived`, `HitLimit` or `Timeout`), the killing test, the reason of a hit limit or timeout, and the
   names of the tests that covered it.
 
 The file is written to diff well: keys sorted (files and tests by name, mutants by file then key), two-space

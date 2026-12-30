@@ -142,7 +142,7 @@ internal static class FrameworkRun
 
     /// <summary>
     /// One list of the mutants that a project has in several frameworks. The same change in the same place counts once: it is
-    /// killed when the tests kill it in any framework, and survives when they run it in one and kill it in none.
+    /// killed when the tests kill it in any framework (or never end with it), and survives when they run it in one and kill it in none.
     /// </summary>
     public static IReadOnlyList<Mutant> Merge(IReadOnlyList<IReadOnlyList<Mutant>> frameworks)
     {
@@ -165,11 +165,12 @@ internal static class FrameworkRun
     private static int Rank(MutantStatus status) => status switch
     {
         MutantStatus.Killed => 0,
-        MutantStatus.Survived => 1,
-        MutantStatus.HitLimit => 2,
-        MutantStatus.Timeout => 3,
-        MutantStatus.NoCoverage => 4,
-        MutantStatus.Pending => 5,
-        _ => 6,
+        MutantStatus.HitLimit => 1,
+        MutantStatus.Timeout => 2,
+        MutantStatus.Survived => 3,
+        MutantStatus.Unconfirmed => 4,
+        MutantStatus.NoCoverage => 5,
+        MutantStatus.Pending => 6,
+        _ => 7,
     };
 }

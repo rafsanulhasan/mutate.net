@@ -107,7 +107,8 @@ public sealed class StrykerReport
         MutantStatus.NoCoverage => "NoCoverage",
         MutantStatus.CompileError => "CompileError",
         MutantStatus.RuntimeError => "RuntimeError",
-        MutantStatus.Ignored => "Ignored",
+        // It has no word for it either; ignored mutants are outside its score as well, and the status reason says why.
+        MutantStatus.Ignored or MutantStatus.Unconfirmed => "Ignored",
         _ => "Pending",
     };
 

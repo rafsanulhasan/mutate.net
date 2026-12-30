@@ -16,20 +16,53 @@ public sealed class MutationScoreTests
     };
 
     [Fact]
-    public void Timeouts_hit_limits_and_compile_errors_are_counted_apart_from_the_mutants_and_the_score()
+    public void Stopped_mutants_count_as_killed_and_what_says_nothing_stays_out_of_the_score()
     {
         MutationScore score = MutationScore.From(
         [
             M(1, MutantStatus.Killed), M(2, MutantStatus.Timeout), M(3, MutantStatus.Survived),
             M(4, MutantStatus.NoCoverage), M(5, MutantStatus.CompileError), M(6, MutantStatus.Ignored),
-            M(7, MutantStatus.HitLimit), M(8, MutantStatus.HitLimit), M(9, MutantStatus.Killed),
+            M(7, MutantStatus.HitLimit), M(8, MutantStatus.HitLimit), M(9, MutantStatus.Killed), M(10, MutantStatus.Unconfirmed),
         ]);
 
-        Assert.Equal((4, 5), (score.Total, score.NotCounted));
-        Assert.Equal((1, 2, 1), (score.Timeout, score.HitLimit, score.CompileError));
-        Assert.Equal(50.0, score.Score);
-        // Two killed, one survived, one without coverage.
-        Assert.Equal(200.0 / 3, score.CoveredScore!.Value, 10);
+        Assert.Equal((7, 3, 5, MutationScore.StopsCount), (score.Total, score.NotCounted, score.Detected, score.ScoringRule));
+        Assert.Equal((1, 2, 1, 1), (score.Timeout, score.HitLimit, score.CompileError, score.Unconfirmed));
+        // Two killed, three stopped, one survived, one without coverage.
+        Assert.Equal(500.0 / 7, score.Score!.Value, 10);
+        Assert.Equal(500.0 / 6, score.CoveredScore!.Value, 10);
+    }
+
+    [Fact]
+    public void The_rule_of_preview_8_leaves_stopped_mutants_out()
+    {
+        var score = new MutationScore(Killed: 2, Survived: 1, Timeout: 1, HitLimit: 2, NoCoverage: 1, CompileError: 1, RuntimeError: 0, Ignored: 1, Pending: 0, Unconfirmed: 0, MutationScore.StopsLeftOut);
+
+        Assert.Multiple(
+            () => (score.Total, score.NotCounted, score.Detected).ShouldBe((4, 5, 2)),
+            () => score.Score.ShouldBe(50),
+            () => score.CoveredScore!.Value.ShouldBe(200.0 / 3, 1e-10));
+    }
+
+    [Fact]
+    public void A_score_without_a_rule_number_was_written_by_an_older_version()
+    {
+        const string Old = """{ "killed": 2, "survived": 1, "timeout": 1, "hitLimit": 2, "noCoverage": 1, "compileError": 1, "runtimeError": 0, "ignored": 1, "pending": 0 }""";
+
+        MutationScore score = System.Text.Json.JsonSerializer.Deserialize<MutationScore>(Old, System.Text.Json.JsonSerializerOptions.Web)!;
+
+        (score.Total, score.NotCounted, score.Score).ShouldBe((4, 5, 50));
+    }
+
+    [Fact]
+    public void A_sum_keeps_the_older_rule_when_one_part_has_it()
+    {
+        MutationScore now = MutationScore.From([M(1, MutantStatus.Killed), M(2, MutantStatus.Timeout), M(3, MutantStatus.Survived)]);
+        MutationScore before = now with { ScoringRule = MutationScore.StopsLeftOut };
+
+        Assert.Multiple(
+            () => MutationScore.Sum([now, now]).Score!.Value.ShouldBe(400.0 / 6, 1e-10),
+            () => MutationScore.Sum([now, before]).Score.ShouldBe(50),
+            () => Should.Throw<ArgumentNullException>(() => MutationScore.Sum(null!)).ParamName.ShouldBe("scores"));
     }
 
     [Fact]

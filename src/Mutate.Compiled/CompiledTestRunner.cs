@@ -110,7 +110,8 @@ public sealed class CompiledTestRunner : ITestRunner
             Elapsed(answer),
             [.. hits.Select(h => h.Id)],
             fingerprint,
-            HitCounts: [.. hits.Select(h => (int)Math.Min(h.Count, int.MaxValue))]);
+            // Machine code is only counted in the coverage pass: a mutant of it has no hit limit, so it gets the normal time limit in every mode.
+            HitCounts: _options.Engine.Kind == CompiledKind.Native ? null : [.. hits.Select(h => (int)Math.Min(h.Count, int.MaxValue))]);
         string output = outcome == "timeout"
             ? string.Create(CultureInfo.InvariantCulture, $"It did not finish within {_options.CoverageTimeout.TotalMinutes} minutes.")
             : answer.GetProperty("output").GetString()!;

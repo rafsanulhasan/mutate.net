@@ -124,7 +124,7 @@ public sealed class ReportImporterTests : IDisposable
     [InlineData(-1, true)]
     public async Task Only_a_newer_report_replaces_one(int milliseconds, bool stored)
     {
-        var known = new ScorePoint(s_now.AddMilliseconds(milliseconds), "", 1, 1, 1, 0, 0, 0, 0, 0, 1, "1");
+        var known = new ScorePoint(s_now.AddMilliseconds(milliseconds), "", 1, 1, 1, 0, 0, 0, 0, 0, 1, "1", 0, MutationScore.StopsCount);
         _store.GetHistoryAsync("app", "main", "", 1, Arg.Any<CancellationToken>()).Returns([known]);
 
         (await ImportAsync(Write("r.json", Report(s_now)))).ShouldBe(stored);

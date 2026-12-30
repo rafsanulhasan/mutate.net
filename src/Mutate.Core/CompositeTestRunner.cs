@@ -70,20 +70,26 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit: 0, cancellationToken);
 
     /// <inheritdoc />
-    public async Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken)
+    public Task<MutantRunResult> RunMutantAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        EachAsync(mutantId, testIds, timeout, (runner, ids, limit) => runner.RunMutantAsync(mutantId, ids, limit, freshHost, hitLimit, cancellationToken));
+
+    /// <inheritdoc />
+    public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
+        EachAsync(mutantId, testIds, timeout, (runner, ids, limit) => runner.LookAgainAsync(mutantId, ids, limit, freshHost, hitLimit, cancellationToken));
+
+    private async Task<MutantRunResult> EachAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, Func<ITestRunner, IReadOnlyList<string>, TimeSpan, Task<MutantRunResult>> run)
     {
         ArgumentNullException.ThrowIfNull(testIds);
         await OffContext.Leave();
         if (runners.Count == 1)
         {
-            return await runners[0].RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
+            return await run(runners[0], testIds, timeout);
         }
 
         var total = TimeSpan.Zero;
         foreach (IGrouping<int, string> group in ByRunner(mutantId, testIds))
         {
-            MutantRunResult result = await runners[group.Key]
-                .RunMutantAsync(mutantId, [.. group.Select(WithoutIndex)], Durations.Max(timeout - total, TimeSpan.FromSeconds(1)), freshHost, hitLimit, cancellationToken);
+            MutantRunResult result = await run(runners[group.Key], [.. group.Select(WithoutIndex)], Durations.Max(timeout - total, TimeSpan.FromSeconds(1)));
             total += result.Duration;
             if (result.Status != MutantStatus.Survived)
             {

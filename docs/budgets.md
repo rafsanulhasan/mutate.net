@@ -52,7 +52,8 @@ are spread too.
 
 **Time budget and running mutants.** When the budget is used up, no new mutant starts. Mutants already running
 finish and keep their verdicts, each within its own time limit. The mutant phase can therefore go past the budget
-by up to one mutant's time limit.
+by up to one mutant's time limit. A mutant that a limit stopped and that has had no [second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed) by then
+is `Unconfirmed`, and the next run tests it again.
 
 ## Untested mutants
 

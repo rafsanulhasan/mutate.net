@@ -27,6 +27,7 @@ public static class ToonReport
             ["version"] = Text(report.ToolVersion),
             ["startedAt"] = report.StartedAt.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", System.Globalization.CultureInfo.InvariantCulture),
             ["seconds"] = Math.Round((report.EndedAt - report.StartedAt).TotalSeconds, 1),
+            ["scoringRule"] = Math.Max(MutationScore.StopsLeftOut, score.ScoringRule),
             ["score"] = Rounded(score.Score),
             ["coveredScore"] = Rounded(score.CoveredScore),
             ["level"] = thresholds.Classify(score.Score),
@@ -85,11 +86,11 @@ public static class ToonReport
             }.Where(column => all.Any(column.Used)).Select(column => (column.Name, column.Value)),
         ];
 
-        root["projects"] = new JsonArray([.. report.Projects.Select(p => Project(p, optional))]);
+        root["projects"] = new JsonArray([.. report.Projects.Select(p => Project(p, score.ScoringRule, optional))]);
         return root;
     }
 
-    private static JsonObject Project(ReportProject project, (string Name, Func<Mutant, JsonNode?> Value)[] optional)
+    private static JsonObject Project(ReportProject project, int scoringRule, (string Name, Func<Mutant, JsonNode?> Value)[] optional)
     {
         var files = new JsonArray();
         foreach (ReportFile file in project.Files)
@@ -118,7 +119,7 @@ public static class ToonReport
             files.Add((JsonNode)new JsonObject
             {
                 ["path"] = Text(file.Path),
-                ["score"] = Rounded(MutationScore.From(file.Mutants).Score),
+                ["score"] = Rounded(MutationScore.From(file.Mutants, scoringRule).Score),
                 ["mutants"] = rows,
             });
         }
@@ -128,7 +129,7 @@ public static class ToonReport
             ["name"] = Text(project.Name),
             ["path"] = Text(project.Path),
             ["language"] = project.Language,
-            ["score"] = Rounded(MutationScore.From(project.Files.SelectMany(f => f.Mutants)).Score),
+            ["score"] = Rounded(MutationScore.From(project.Files.SelectMany(f => f.Mutants), scoringRule).Score),
         };
         if (Coverage(project.Coverage) is { } coverage)
         {
@@ -176,23 +177,12 @@ public static class ToonReport
         return figures;
     }
 
-    private static JsonObject Counts(MutationScore score) => new()
-    {
-        ["total"] = score.Total,
-        ["killed"] = score.Killed,
-        ["survived"] = score.Survived,
-        ["noCoverage"] = score.NoCoverage,
-        ["pending"] = score.Pending,
-    };
+    private static JsonObject Counts(MutationScore score) => Object([("total", score.Total), .. ReportFormats.CountFields(score)]);
 
-    private static JsonObject NotCounted(MutationScore score) => new()
-    {
-        ["timeout"] = score.Timeout,
-        ["hitLimit"] = score.HitLimit,
-        ["compileError"] = score.CompileError,
-        ["runtimeError"] = score.RuntimeError,
-        ["ignored"] = score.Ignored,
-    };
+    private static JsonObject NotCounted(MutationScore score) => Object(ReportFormats.NotCountedFields(score));
+
+    private static JsonObject Object(IEnumerable<(string Name, int Count)> fields) =>
+        new(fields.Select(f => KeyValuePair.Create<string, JsonNode?>(f.Name, f.Count)));
 
     private static JsonArray Strings(IEnumerable<string> values) => new([.. values.Select(v => (JsonNode?)Text(v))]);
 

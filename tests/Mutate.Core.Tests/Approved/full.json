@@ -142,6 +142,7 @@
               "runsOncePerProcess": false,
               "status": "Timeout",
               "statusReason": "Did not finish within 5000 ms.",
+              "stoppedBy": "time limit",
               "reused": false,
               "coveringTests": 3
             },
@@ -163,6 +164,7 @@
               "replacementText": "a - b",
               "runsOncePerProcess": false,
               "status": "HitLimit",
+              "stoppedBy": "hit limit",
               "reused": false
             }
           ]
@@ -294,6 +296,27 @@
               "replacementText": "y",
               "runsOncePerProcess": false,
               "status": "Pending",
+              "reused": false
+            },
+            {
+              "id": 16,
+              "key": "00000000000000000000000000000010",
+              "mutatorId": "rel.lt-to-le",
+              "description": "a change",
+              "filePath": "Ledger|\u0060old\u0060.cs",
+              "location": {
+                "startLine": 7,
+                "startColumn": 1,
+                "endLine": 7,
+                "endColumn": 2,
+                "spanStart": 0,
+                "spanLength": 1
+              },
+              "originalText": "x",
+              "replacementText": "z",
+              "runsOncePerProcess": false,
+              "status": "Unconfirmed",
+              "statusReason": "Did not finish within 5000 ms. Its tests do not pass in time without the mutant either.",
               "reused": false
             }
           ]
@@ -467,18 +490,23 @@
     "runtimeError": 1,
     "ignored": 1,
     "pending": 1,
-    "total": 10,
-    "notCounted": 5,
-    "score": 33.333333333333336,
-    "coveredScore": 42.857142857142854
+    "unconfirmed": 1,
+    "scoringRule": 2,
+    "detected": 5,
+    "total": 12,
+    "notCounted": 4,
+    "score": 45.45454545454545,
+    "coveredScore": 55.55555555555556
   },
   "percentages": {
-    "killed": 30,
-    "survived": 40,
-    "noCoverage": 20,
-    "pending": 10,
-    "mutationScore": 33.33,
-    "coveredScore": 42.86
+    "killed": 25,
+    "timeout": 8.33,
+    "hitLimit": 8.33,
+    "survived": 33.33,
+    "noCoverage": 16.67,
+    "pending": 8.33,
+    "mutationScore": 45.45,
+    "coveredScore": 55.56
   },
   "thresholds": {
     "high": 90,

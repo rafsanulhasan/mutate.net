@@ -70,7 +70,7 @@ dotnet mutate --property ASSEMBLY=ON --mutate "**/*.S"       # GNU assembler; fo
 | Calculator (GNU assembler) | 192 | 168 | 24 | 0 | 87.5% | 9 | 7 s |
 | Bank (NASM) | 256 | 211 | 40 | 5 | 82.4% | 8 | 18 s |
 
-Measured once on 4 cores, with unit and integration tests. Not counted are hit limits and timeouts.
+Measured once on 4 cores, with unit and integration tests. Not counted are hit limits and timeouts, as in preview8; from preview9 on they count as killed once a second look confirms them.
 
 ## Known limits
 

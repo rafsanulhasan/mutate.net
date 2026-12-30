@@ -111,6 +111,19 @@ public sealed class Mutant
     /// <summary>Why the mutant has its status, when that needs explaining (for example the compiler error).</summary>
     public string? StatusReason { get; set; }
 
+    /// <summary>
+    /// What stopped a mutant that did not end: <c>time limit</c>, <c>hit limit</c> (its own code ran too often), <c>loop watch</c> (other code
+    /// did) or <c>recursion</c>. Null for every other outcome.
+    /// </summary>
+    public string? StoppedBy => Status switch
+    {
+        MutantStatus.Timeout => "time limit",
+        MutantStatus.HitLimit when StatusReason?.Contains(MutantRunResult.EndlessRecursionReason, StringComparison.Ordinal) == true => "recursion",
+        MutantStatus.HitLimit when StatusReason?.Contains(MutantRunResult.EndlessLoopReason, StringComparison.Ordinal) == true => "loop watch",
+        MutantStatus.HitLimit => "hit limit",
+        _ => null,
+    };
+
     /// <summary>True when the verdict came from the result cache instead of a test run.</summary>
     public bool Reused { get; set; }
 

@@ -7,7 +7,7 @@ public sealed class ComplianceMapperTests
     private static readonly DateOnly Today = new(2026, 6, 15);
 
     private static ProductContract Contract(int term, DateOnly start, decimal amount = 1234.5m) =>
-        new(Guid.Parse("0123456789abcdef0123456789abcdef"), Guid.NewGuid(), Guid.NewGuid(), "COM10", amount, term, 0.0425m, ProductTier.Silver, start);
+        new(Guid.Parse("ab23456789abcdef0123456789abcdef"), Guid.NewGuid(), Guid.NewGuid(), "COM10", amount, term, 0.0425m, ProductTier.Silver, start);
 
     [Theory]
     [InlineData(0, "open-ended")]
@@ -19,7 +19,7 @@ public sealed class ComplianceMapperTests
     public void View_shows_reference_amount_and_status()
     {
         ComplianceView view = ComplianceMapper.ToView(Contract(12, Today.AddMonths(-13)), Today);
-        Assert.Equal("COM10-01234567", view.Reference);
+        Assert.Equal("COM10-AB234567", view.Reference);
         Assert.Equal("1,234.50", view.Amount);
         Assert.Equal("silver", view.Tier);
         Assert.Equal("ended", view.Status);

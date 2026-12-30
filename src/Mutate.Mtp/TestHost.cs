@@ -124,8 +124,9 @@ public abstract class TestHost : IAsyncDisposable
             if (finished == limit)
             {
                 cancellationToken.ThrowIfCancellationRequested();
+                HitLimitCause stop = Page.StopReason; // not known once the host is gone
                 await KillAsync();
-                throw new HostTimeoutException(timeout);
+                throw new HostTimeoutException(timeout) { StopReason = stop };
             }
 
             // Every result of a run arrives before its end.

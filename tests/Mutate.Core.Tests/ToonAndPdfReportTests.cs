@@ -47,6 +47,7 @@ public sealed partial class ToonAndPdfReportTests
             version: 1.0.0
             startedAt: "1970-01-01T00:00:00Z"
             seconds: 3
+            scoringRule: 2
             score: 50
             coveredScore: 50
             level: danger
@@ -58,12 +59,13 @@ public sealed partial class ToonAndPdfReportTests
             mutants:
               total: 2
               killed: 1
+              timeout: 0
+              hitLimit: 0
               survived: 1
               noCoverage: 0
               pending: 0
             notCounted:
-              timeout: 0
-              hitLimit: 0
+              unconfirmed: 0
               compileError: 0
               runtimeError: 0
               ignored: 0

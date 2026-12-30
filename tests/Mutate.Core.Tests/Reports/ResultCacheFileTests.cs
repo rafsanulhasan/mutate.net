@@ -43,7 +43,7 @@ public sealed class ResultCacheFileTests : IDisposable
         Assert.Equal(
             $$"""
             {
-              "version": 4,
+              "version": 5,
               "files": {
                 "a.cs": "{{ResultCache.HashText("a")}}",
                 "b.cs": "{{ResultCache.HashText("b")}}"
@@ -99,10 +99,11 @@ public sealed class ResultCacheFileTests : IDisposable
 
     [Fact]
     public void Comments_and_trailing_commas_are_allowed_in_a_file_someone_edited() =>
-        Assert.Equal(1, Parse($$"""{ "version": 4, /* mine */ "tests": { "A": "fa", }, "mutants": [ {{Entry(1)}}, ], }""").Count);
+        Assert.Equal(1, Parse($$"""{ "version": 5, /* mine */ "tests": { "A": "fa", }, "mutants": [ {{Entry(1)}}, ], }""").Count);
 
     [Theory]
     [InlineData("\"version\": 2,")]
+    [InlineData("\"version\": 4,")]
     [InlineData("\"version\": \"3\",")]
     [InlineData("")]
     public void A_file_of_another_version_is_ignored(string version) =>
@@ -112,20 +113,20 @@ public sealed class ResultCacheFileTests : IDisposable
     [InlineData("")]
     [InlineData("\"files\": 5,")]
     public void Verdicts_are_read_without_the_hashes_of_the_files(string files) =>
-        Assert.Equal(1, Parse($$"""{ "version": 4, {{files}} "tests": { "A": "fa" }, "mutants": [ {{Entry(1)}} ] }""").Count);
+        Assert.Equal(1, Parse($$"""{ "version": 5, {{files}} "tests": { "A": "fa" }, "mutants": [ {{Entry(1)}} ] }""").Count);
 
     [Theory]
     [InlineData("")]
     [InlineData("\"tests\": 5,")]
     public void Verdicts_without_tests_are_read_without_the_tests(string tests) =>
-        Assert.Equal(1, Parse($$"""{ "version": 4, {{tests}} "mutants": [ {{Entry(1, tests: "")}} ] }""").Count);
+        Assert.Equal(1, Parse($$"""{ "version": 5, {{tests}} "mutants": [ {{Entry(1, tests: "")}} ] }""").Count);
 
     [Theory]
     [InlineData("")]
     [InlineData(", \"mutants\": 5")]
     public void Hashes_are_read_without_verdicts(string mutants)
     {
-        ResultCache cache = Parse($$"""{ "version": 4, "files": { "a.cs": "old", "a.cs": "h", "b.cs": null }{{mutants}} }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "files": { "a.cs": "old", "a.cs": "h", "b.cs": null }{{mutants}} }""");
 
         Assert.Equal(0, cache.Count);
         Assert.Equal(new Dictionary<string, string> { ["a.cs"] = "h", ["b.cs"] = "" }, cache.FileHashes);
@@ -134,7 +135,7 @@ public sealed class ResultCacheFileTests : IDisposable
     [Fact]
     public void The_last_of_two_fingerprints_counts_and_a_missing_one_is_empty()
     {
-        ResultCache cache = Parse($$"""{ "version": 4, "tests": { "A": "old", "A": "fa", "": null }, "mutants": [ {{Entry(1)}}, {{Entry(2, tests: "null")}} ] }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "tests": { "A": "old", "A": "fa", "": null }, "mutants": [ {{Entry(1)}}, {{Entry(2, tests: "null")}} ] }""");
 
         Assert.True(Holds(cache, 1, T("A", "fa")));
         Assert.True(Holds(cache, 2, T("", "")));
@@ -143,11 +144,11 @@ public sealed class ResultCacheFileTests : IDisposable
     [Theory]
     [InlineData("killed")]
     [InlineData("Nonsense")]
-    [InlineData("Timeout")]
+    [InlineData("Unconfirmed")]
     [InlineData("RuntimeError")]
     public void Entries_with_a_verdict_that_is_not_kept_are_skipped(string status)
     {
-        ResultCache cache = Parse($$"""{ "version": 4, "tests": { "A": "fa" }, "mutants": [ {{Entry(1, status)}}, {{Entry(2)}} ] }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "tests": { "A": "fa" }, "mutants": [ {{Entry(1, status)}}, {{Entry(2)}} ] }""");
 
         Assert.Equal(1, cache.Count);
         Assert.True(Holds(cache, 2, T("A", "fa")));
@@ -156,7 +157,7 @@ public sealed class ResultCacheFileTests : IDisposable
     [Fact]
     public void An_entry_of_an_unknown_test_is_skipped()
     {
-        ResultCache cache = Parse($$"""{ "version": 4, "tests": { "A": "fa" }, "mutants": [ {{Entry(1, tests: "\"A\", \"gone\"")}}, {{Entry(2)}} ] }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "tests": { "A": "fa" }, "mutants": [ {{Entry(1, tests: "\"A\", \"gone\"")}}, {{Entry(2)}} ] }""");
 
         Assert.Equal(1, cache.Count);
         Assert.True(Holds(cache, 2, T("A", "fa")));
@@ -167,7 +168,7 @@ public sealed class ResultCacheFileTests : IDisposable
     [InlineData("\"file\": null, \"mutator\": null,")]
     public void The_file_and_the_mutator_of_an_entry_are_only_for_the_reader(string fields)
     {
-        ResultCache cache = Parse($$"""{ "version": 4, "mutants": [ { "key": "1", {{fields}} "status": "Survived", "tests": [] } ] }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "mutants": [ { "key": "1", {{fields}} "status": "Survived", "tests": [] } ] }""");
 
         Assert.Contains("      \"file\": \"\",\n      \"mutator\": \"\",\n", Text(cache, M(1)), StringComparison.Ordinal);
     }
@@ -224,7 +225,7 @@ public sealed class ResultCacheFileTests : IDisposable
     [Fact]
     public void An_entry_is_dropped_when_one_of_its_tests_has_changed()
     {
-        ResultCache cache = Parse($$"""{ "version": 4, "tests": { "A": "fa", "B": "old" }, "mutants": [ {{Entry(1, tests: "\"A\", \"B\"")}}, {{Entry(2)}} ] }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "tests": { "A": "fa", "B": "old" }, "mutants": [ {{Entry(1, tests: "\"A\", \"B\"")}}, {{Entry(2)}} ] }""");
         cache.Record(M(3), [T("B", "new")]);
 
         ResultCache saved = ResultCache.Parse(cache.Write([M(1), M(2), M(3)]));
@@ -253,7 +254,7 @@ public sealed class ResultCacheFileTests : IDisposable
     [Fact]
     public void A_reused_verdict_is_as_current_as_a_new_one()
     {
-        ResultCache cache = Parse($$"""{ "version": 4, "tests": { "A": "f1" }, "mutants": [ {{Entry(1)}} ] }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "tests": { "A": "f1" }, "mutants": [ {{Entry(1)}} ] }""");
         cache.Record(M(2), [T("A", "f2")]);
         Assert.True(Holds(cache, 1, T("A", "f1")));
 
@@ -278,7 +279,7 @@ public sealed class ResultCacheFileTests : IDisposable
                 {
                     cache.Record(mutant, covering);
                     cache.TryReuse(mutant, covering, out _, out _);
-                    cache.Record(M(100 + worker, MutantStatus.Timeout), covering);
+                    cache.Record(M(100 + worker, MutantStatus.Unconfirmed), covering);
                     cache.Write(mutants);
                 }
             },
@@ -296,7 +297,7 @@ public sealed class ResultCacheFileTests : IDisposable
         File.WriteAllText(Path.Combine(_directory, "new.cs"), "a\nb");
         File.WriteAllText(Path.Combine(_directory, "joined.cs"), "ab");
         string hash = ResultCache.HashText("a\nb");
-        ResultCache cache = Parse($$"""{ "version": 4, "files": { "same.cs": "{{hash}}", "deleted.cs": "{{hash}}", "joined.cs": "{{hash}}" } }""");
+        ResultCache cache = Parse($$"""{ "version": 5, "files": { "same.cs": "{{hash}}", "deleted.cs": "{{hash}}", "joined.cs": "{{hash}}" } }""");
 
         Assert.Equal(["new.cs", "deleted.cs", "joined.cs"], cache.ChangedFiles(["new.cs", "same.cs", "deleted.cs", "joined.cs", "new.cs"], _directory));
     }

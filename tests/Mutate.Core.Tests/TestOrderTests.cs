@@ -233,7 +233,7 @@ public sealed class TestOrderTests
 
         await MutantScheduler.RunAsync(mutants, runner, s_options, null, Token);
 
-        (mutants[0].Status, mutants[0].StatusReason).ShouldBe((MutantStatus.Timeout, "Did not finish within 5615 ms."));
+        (mutants[0].Status, mutants[0].StatusReason).ShouldBe((MutantStatus.Survived, "A limit stopped it at first, but with higher limits every test passed. Did not finish within 5615 ms."));
     }
 
     [Fact]

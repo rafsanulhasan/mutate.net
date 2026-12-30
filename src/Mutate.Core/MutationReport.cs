@@ -209,10 +209,13 @@ public sealed record ReportPhase(string Name, double Milliseconds)
 /// <summary>
 /// Each outcome that counts as a percentage of <see cref="MutationScore.Total"/> (they add up to 100), rounded to two
 /// decimals, and the two scores: <see cref="MutationScore.Score"/> and <see cref="MutationScore.CoveredScore"/>.
-/// Timeouts, hit limits, compile errors, runtime errors and ignored mutants have only their counts, in the score.
+/// Unconfirmed stops, compile errors, runtime errors and ignored mutants have only their counts, in the score. So do timeouts and hit
+/// limits in a report from before 1.0.0-preview9, and their percentages are 0.
 /// </summary>
 public sealed record ReportPercentages(
     double Killed,
+    double Timeout,
+    double HitLimit,
     double Survived,
     double NoCoverage,
     double Pending,
@@ -222,6 +225,8 @@ public sealed record ReportPercentages(
     /// <summary>The percentages of a tally.</summary>
     public static ReportPercentages From(MutationScore score) => new(
         Round(score.PercentOfTotal(score.Killed)),
+        score.Stopped == 0 ? 0 : Round(score.PercentOfTotal(score.Timeout)),
+        score.Stopped == 0 ? 0 : Round(score.PercentOfTotal(score.HitLimit)),
         Round(score.PercentOfTotal(score.Survived)),
         Round(score.PercentOfTotal(score.NoCoverage)),
         Round(score.PercentOfTotal(score.Pending)),
