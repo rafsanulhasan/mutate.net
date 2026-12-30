@@ -21,7 +21,7 @@ const Date today = domain::make_date(2026, 6, 15);
 
 ProductContract contract(int term, Date start, Amount amount = Amount{1'234'50}) {
     return {
-        .id = Uuid{{0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef}},
+        .id = Uuid{{0xab, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef, 0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef}},
         .customer_id = Uuid::random(),
         .account_id = Uuid::random(),
         .product = std::string(product_code),
@@ -49,7 +49,7 @@ INSTANTIATE_TEST_SUITE_P(Mapper, CreditCardTermTest, Values(TermCase{0, "open-en
 
 TEST(CreditCardMapperTest, AViewShowsReferenceAmountAndStatus) {
     const View view = to_view(contract(12, domain::add_months(today, -13)), today);
-    EXPECT_EQ(view.reference, "CRE10-01234567");
+    EXPECT_EQ(view.reference, "CRE10-AB234567");
     EXPECT_EQ(view.amount, "1,234.50");
     EXPECT_EQ(view.tier, "silver");
     EXPECT_EQ(view.status, "ended");

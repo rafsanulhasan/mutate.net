@@ -95,7 +95,7 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 
 The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-27 with a Release build of the
 preview8 code, all on one cloud container (4 vCPUs, 15 GB). Other containers are faster or slower, so compare times only within this table.
-Mutants is killed + survived + not covered, without timeouts, hit limits and compile errors; the score is killed ÷ mutants.
+Mutants is killed + survived + not covered, without timeouts, hit limits and compile errors; the score is killed ÷ mutants. These figures were measured before preview9 and follow the older rule, in which timeouts and hit limits are outside the score ([the rule now](loop-detection.md#the-second-look-killed-survived-or-unconfirmed)).
 
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -440,7 +440,7 @@ solution. Release build, no result cache, 4 shared cores, median of 3 runs (Stry
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Mutant schemata (one build) | Yes | Yes | Yes | Yes | Yes | No | No (experimental switch mode) |
 | Per-test coverage | Yes | Yes | Yes | Yes | Yes | No | Coverage-based test choice |
-| Endless-loop detection | Hit limit by default in every language, plus a timeout for deadlocks and awaits that never complete | Timeout only | Guards for loops, recursion and awaits, and a timeout; counted as killed | Hit limit | Timeout only | Timeout only | Timeout only |
+| Endless-loop detection | Hit limit by default in every language, plus a timeout for deadlocks and awaits that never complete; counted as killed once a second look confirms it (preview9) | Timeout only | Guards for loops, recursion and awaits, and a timeout; counted as killed | Hit limit | Timeout only | Timeout only | Timeout only |
 | Microsoft.Testing.Platform | Yes | Yes | Yes | n/a | No | Yes | No |
 | VSTest | Yes (preview7) | Yes | Yes | n/a | Yes | Yes | Yes |
 | .NET 11 projects | Yes | Yes | Not checked | n/a | No | Yes | Yes |

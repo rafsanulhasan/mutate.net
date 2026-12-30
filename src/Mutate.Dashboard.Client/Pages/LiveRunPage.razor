@@ -8,10 +8,11 @@
     <p class="live-line"><LiveProgress View="view" Dashboard="dashboard" /></p>
     <dl class="counts">
         <div><dt>Killed</dt><dd>@view.Counts.Killed</dd></div>
+        <div><dt>Stopped</dt><dd title="@($"{view.Counts.Timeout} timeouts, {view.Counts.HitLimit} hit limits")">@(view.Counts.Timeout + view.Counts.HitLimit)</dd></div>
         <div><dt>Survived</dt><dd class="@(view.Counts.Survived > 0 ? "bad" : null)">@view.Counts.Survived</dd></div>
         <div><dt>No coverage</dt><dd>@view.Counts.NoCoverage</dd></div>
         <div><dt>To test</dt><dd>@view.Counts.Pending</dd></div>
-        <div><dt>Not counted</dt><dd title="@($"{view.Counts.Timeout} timeouts, {view.Counts.HitLimit} hit limits, {view.Counts.CompileError} compile errors, {view.Counts.RuntimeError} runtime errors, {view.Counts.Ignored} ignored")">@view.Counts.ToScore().NotCounted</dd></div>
+        <div><dt>Not counted</dt><dd title="@($"{(view.Counts.ScoringRule < MutationScore.StopsCount ? "the stopped ones, " : "")}{view.Counts.Unconfirmed} unconfirmed, {view.Counts.CompileError} compile errors, {view.Counts.RuntimeError} runtime errors, {view.Counts.Ignored} ignored")">@view.Counts.ToScore().NotCounted</dd></div>
     </dl>
     @if (view.State == LiveState.Ended)
     {

@@ -80,7 +80,7 @@ public sealed class ProjectRunTests : IDisposable
             Report            ~/.mutate/mutate-report.html
 
             Mutants   1: Killed 100.0% (1) · Survived 0% · No coverage 0%
-            Not counted as mutants: Timeout 0 · Hit limit 0 · Compile error 0
+            Not counted as mutants: Compile error 0
             Score     100.0% ✅ good: at or above high 80% (covered code: 100.0%)
             Threshold high 80% · low 60% · break off: passed
 
@@ -699,7 +699,7 @@ public sealed class ProjectRunTests : IDisposable
         (int exit, string output, string error) = await RunAsync("--format", "json");
 
         Assert.Equal(CliApp.Success, exit);
-        Assert.StartsWith("""{"tool":"mutate.net","version":"V","exitCode":0,"result":"passed","complete":true,"incompleteReasons":[],"kind":"project","target":"~/src/Shop/Shop.csproj","score":100,"coveredScore":100,"thresholds":{"high":80,"low":60,"break":0,"level":"good","passed":true},""", output, StringComparison.Ordinal);
+        Assert.StartsWith("""{"tool":"mutate.net","version":"V","exitCode":0,"result":"passed","complete":true,"incompleteReasons":[],"kind":"project","target":"~/src/Shop/Shop.csproj","score":100,"scoringRule":2,"coveredScore":100,"thresholds":{"high":80,"low":60,"break":0,"level":"good","passed":true},""", output, StringComparison.Ordinal);
         Assert.Contains("\"tests\":1,\"tested\":1,\"reused\":0,\"durationMs\":0,\"reports\":[\"~/.mutate/mutate-report.json\"],\"survivors\":[]}\n", output, StringComparison.Ordinal);
         Assert.StartsWith("mutate.net V: building Shop.Tests.csproj\n", error, StringComparison.Ordinal);
         Assert.EndsWith("break off: passed\n", error, StringComparison.Ordinal);

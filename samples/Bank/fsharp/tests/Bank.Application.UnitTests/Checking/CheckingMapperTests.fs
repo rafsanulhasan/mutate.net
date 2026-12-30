@@ -10,7 +10,7 @@ let private today = DateOnly(2026, 6, 15)
 
 let private contract term startsOn amount =
     {
-        Id = Guid.Parse "0123456789abcdef0123456789abcdef"
+        Id = Guid.Parse "ab23456789abcdef0123456789abcdef"
         CustomerId = Guid.NewGuid()
         AccountId = Guid.NewGuid()
         Product = "CHE8"
@@ -31,7 +31,7 @@ let ``Term is written out`` term expected =
 [<Fact>]
 let ``View shows reference amount and status`` () =
     let view = CheckingMapper.toView today (contract 12 (today.AddMonths -13) 1234.5m)
-    Assert.Equal("CHE8-01234567", view.Reference)
+    Assert.Equal("CHE8-AB234567", view.Reference)
     Assert.Equal("1,234.50", view.Amount)
     Assert.Equal("silver", view.Tier)
     Assert.Equal("ended", view.Status)

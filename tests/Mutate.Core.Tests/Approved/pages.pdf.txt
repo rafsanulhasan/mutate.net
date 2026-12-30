@@ -39,11 +39,15 @@ BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 657.89 Td (Score bad: below low 60%. Thres
 0.431 0.467 0.506 rg 452.48 633.89 94.8 14 re f
 0.102 0.498 0.216 rg 48 616.89 8 8 re f
 BT 0.122 0.137 0.157 rg /F0 9 Tf 60 617.89 Td (Killed 30 \(38.0%\)) Tj ET
-0.812 0.133 0.18 rg 142.53 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 154.53 617.89 Td (Survived 34 \(43.0%\)) Tj ET
-0.431 0.467 0.506 rg 250.06 616.89 8 8 re f
-BT 0.122 0.137 0.157 rg /F0 9 Tf 262.06 617.89 Td (No coverage 15 \(19.0%\)) Tj ET
-BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 586.89 Td (Not counted as mutants: Timeout 0 \267 Hit limit 0 \267 Compile error 0.) Tj ET
+0.749 0.529 0 rg 142.53 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 154.53 617.89 Td (Timeout 0 \(0%\)) Tj ET
+0.055 0.455 0.565 rg 230.04 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 242.04 617.89 Td (Hit limit 0 \(0%\)) Tj ET
+0.812 0.133 0.18 rg 314.54 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 326.54 617.89 Td (Survived 34 \(43.0%\)) Tj ET
+0.431 0.467 0.506 rg 422.07 616.89 8 8 re f
+BT 0.122 0.137 0.157 rg /F0 9 Tf 434.07 617.89 Td (No coverage 15 \(19.0%\)) Tj ET
+BT 0.122 0.137 0.157 rg /F0 9.5 Tf 48 586.89 Td (Not counted as mutants: Compile error 0.) Tj ET
 BT 0.122 0.137 0.157 rg /F1 14 Tf 48 552.89 Td (Files) Tj ET
 BT 0.122 0.137 0.157 rg /F1 10 Tf 48 532.89 Td (Calc) Tj ET
 BT 0.396 0.427 0.463 rg /F0 8 Tf 48 515.89 Td (File) Tj ET

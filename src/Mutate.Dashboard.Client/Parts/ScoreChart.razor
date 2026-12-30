@@ -18,12 +18,16 @@ else
         {
             @Label(Width - Right, Height - 8, "end", Links.Time(_points[^1].UploadedAt))
         }
+        @if (_ruleChange is { } change)
+        {
+            <line class="rule-change" x1="@N(X(change))" x2="@N(X(change))" y1="@Top" y2="@(Height - Bottom)"><title>The scoring rule changed here: from now on confirmed timeouts and hit limits count as killed. Scores before and after do not compare.</title></line>
+        }
         @foreach (var (module, color, line) in _series)
         {
             <polyline fill="none" stroke="@color" stroke-width="2" points="@string.Join(' ', line.Select(p => $"{N(X(p.UploadedAt))},{N(Y(p.Score!.Value))}"))" />
             @foreach (ScorePoint p in line)
             {
-                <circle cx="@N(X(p.UploadedAt))" cy="@N(Y(p.Score!.Value))" r="3.5" fill="@color"><title>@($"{Badge.Text(p.Score)} · {Links.Time(p.UploadedAt)} · {p.Killed} killed, {p.Survived} survived, {p.NoCoverage} no coverage of {p.Total} · not counted: {p.Timeout} timeouts, {p.HitLimit} hit limits, {p.CompileError} compile errors{(module.Length > 0 ? " · " + module : "")}")</title></circle>
+                <circle cx="@N(X(p.UploadedAt))" cy="@N(Y(p.Score!.Value))" r="3.5" fill="@color"><title>@Counts(p)@(module.Length > 0 ? " · " + module : "")</title></circle>
             }
         }
     </svg>
@@ -38,6 +42,7 @@ else
     private List<ScorePoint> _points = null!;
     private List<(string Module, string Color, List<ScorePoint> Line)> _series = null!;
     private long _first, _last;
+    private DateTimeOffset? _ruleChange;
 
     [Parameter, EditorRequired] public IReadOnlyList<ScorePoint> History { get; set; } = null!;
     [Parameter, EditorRequired] public DashboardInfo Dashboard { get; set; } = null!;
@@ -47,7 +52,18 @@ else
         _points = [.. History.Where(p => p.Score is not null)];
         _first = _points.Count == 0 ? 0 : _points.Min(p => p.UploadedAt.ToUnixTimeMilliseconds());
         _last = _points.Count == 0 ? 0 : _points.Max(p => p.UploadedAt.ToUnixTimeMilliseconds());
+        // Only where the chart shows scores of both kinds.
+        _ruleChange = _points.Exists(p => p.ScoringRule < MutationScore.StopsCount)
+            ? _points.Find(p => p.ScoringRule >= MutationScore.StopsCount)?.UploadedAt
+            : null;
         _series = [.. _points.GroupBy(p => p.Module, StringComparer.Ordinal).Select((g, i) => (g.Key, s_colors[i % s_colors.Length], g.ToList()))];
+    }
+
+    private static string Counts(ScorePoint p)
+    {
+        string stops = $"{p.Timeout} timeouts, {p.HitLimit} hit limits, ";
+        bool count = p.ScoringRule >= MutationScore.StopsCount;
+        return $"{Badge.Text(p.Score)} · {Links.Time(p.UploadedAt)} · {p.Killed} killed, {(count ? stops : "")}{p.Survived} survived, {p.NoCoverage} no coverage of {p.Total} · not counted: {(count ? $"{p.Unconfirmed} unconfirmed, " : stops)}{p.CompileError} compile errors";
     }
 
     private double X(DateTimeOffset time)

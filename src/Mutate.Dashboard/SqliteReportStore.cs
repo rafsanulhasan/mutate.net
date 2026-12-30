@@ -7,7 +7,7 @@ namespace MutateNet.Dashboard;
 /// <summary>Keeps reports in one SQLite file: simple to back up, nothing else to run. SQLite has no asynchronous calls, so each task has ended.</summary>
 internal sealed class SqliteReportStore : IReportStore
 {
-    private const string Columns = "id, project, version, module, uploaded_at, total, killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending, tool_version, hit_limit";
+    private const string Columns = "id, project, version, module, uploaded_at, total, killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending, tool_version, hit_limit, unconfirmed, scoring_rule";
     private readonly string _connectionString;
     private readonly string _path;
 
@@ -44,17 +44,17 @@ internal sealed class SqliteReportStore : IReportStore
                 pending INTEGER NOT NULL,
                 tool_version TEXT NOT NULL,
                 hit_limit INTEGER NOT NULL DEFAULT 0,
+                unconfirmed INTEGER NOT NULL DEFAULT 0,
+                scoring_rule INTEGER NOT NULL DEFAULT 1,
                 report TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS reports_key ON reports (project, version, module, id);
             """);
-        using SqliteCommand columns = connection.CreateCommand();
-        columns.CommandText = "SELECT COUNT(*) FROM pragma_table_info('reports') WHERE name = 'hit_limit'";
-        if (Convert.ToInt64(columns.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
-        {
-            // A database from before hit limits were counted on their own: its timeouts include them.
-            Execute(connection, "ALTER TABLE reports ADD COLUMN hit_limit INTEGER NOT NULL DEFAULT 0");
-        }
+        // A database from before hit limits were counted on their own: its timeouts include them.
+        AddColumn(connection, "hit_limit", 0);
+        AddColumn(connection, "unconfirmed", 0);
+        // The reports in a database from before the second look keep the rule and the score they had.
+        AddColumn(connection, "scoring_rule", MutationScore.StopsLeftOut);
 
         return Task.CompletedTask;
     }
@@ -65,8 +65,8 @@ internal sealed class SqliteReportStore : IReportStore
         using SqliteConnection connection = Open();
         using SqliteCommand command = connection.CreateCommand();
         command.CommandText = """
-            INSERT INTO reports (project, version, module, uploaded_at, total, killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending, tool_version, hit_limit, report)
-            VALUES ($project, $version, $module, $uploadedAt, $total, $killed, $survived, $timeout, $noCoverage, $compileError, $runtimeError, $ignored, $pending, $toolVersion, $hitLimit, $report);
+            INSERT INTO reports (project, version, module, uploaded_at, total, killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending, tool_version, hit_limit, unconfirmed, scoring_rule, report)
+            VALUES ($project, $version, $module, $uploadedAt, $total, $killed, $survived, $timeout, $noCoverage, $compileError, $runtimeError, $ignored, $pending, $toolVersion, $hitLimit, $unconfirmed, $scoringRule, $report);
             SELECT last_insert_rowid();
             """;
         MutationScore s = upload.Score;
@@ -79,6 +79,8 @@ internal sealed class SqliteReportStore : IReportStore
         command.Parameters.AddWithValue("$survived", s.Survived);
         command.Parameters.AddWithValue("$timeout", s.Timeout);
         command.Parameters.AddWithValue("$hitLimit", s.HitLimit);
+        command.Parameters.AddWithValue("$unconfirmed", s.Unconfirmed);
+        command.Parameters.AddWithValue("$scoringRule", Math.Max(MutationScore.StopsLeftOut, s.ScoringRule));
         command.Parameters.AddWithValue("$noCoverage", s.NoCoverage);
         command.Parameters.AddWithValue("$compileError", s.CompileError);
         command.Parameters.AddWithValue("$runtimeError", s.RuntimeError);
@@ -142,7 +144,7 @@ internal sealed class SqliteReportStore : IReportStore
         while (reader.Read())
         {
             MutationScore score = ReadScore(reader);
-            points.Add(new ScorePoint(ReadTime(reader), reader.GetString(3), score.Score, score.CoveredScore, score.Killed, score.Survived, score.Timeout, score.HitLimit, score.CompileError, score.NoCoverage, score.Total, reader.GetString(14)));
+            points.Add(new ScorePoint(ReadTime(reader), reader.GetString(3), score.Score, score.CoveredScore, score.Killed, score.Survived, score.Timeout, score.HitLimit, score.CompileError, score.NoCoverage, score.Total, reader.GetString(14), score.Unconfirmed, score.ScoringRule));
         }
 
         return Task.FromResult<IReadOnlyList<ScorePoint>>(points);
@@ -163,7 +165,7 @@ internal sealed class SqliteReportStore : IReportStore
         using SqliteDataReader reader = command.ExecuteReader();
         while (reader.Read())
         {
-            projects.Add(new ProjectSummary(reader.GetString(1), reader.GetInt32(16), reader.GetInt32(17), ReadTime(reader), reader.GetString(2), reader.GetString(3), ReadScore(reader).Score));
+            projects.Add(new ProjectSummary(reader.GetString(1), reader.GetInt32(18), reader.GetInt32(19), ReadTime(reader), reader.GetString(2), reader.GetString(3), ReadScore(reader).Score));
         }
 
         return Task.FromResult<IReadOnlyList<ProjectSummary>>(projects);
@@ -184,7 +186,7 @@ internal sealed class SqliteReportStore : IReportStore
         while (reader.Read())
         {
             MutationScore score = ReadScore(reader);
-            versions.Add(new VersionSummary(reader.GetString(2), reader.GetString(3), score.Score, score.Total, reader.GetInt32(16), ReadTime(reader)));
+            versions.Add(new VersionSummary(reader.GetString(2), reader.GetString(3), score.Score, score.Total, reader.GetInt32(18), ReadTime(reader)));
         }
 
         return Task.FromResult<IReadOnlyList<VersionSummary>>(versions);
@@ -197,6 +199,17 @@ internal sealed class SqliteReportStore : IReportStore
         return connection;
     }
 
+    private static void AddColumn(SqliteConnection connection, string name, int value)
+    {
+        using SqliteCommand columns = connection.CreateCommand();
+        columns.CommandText = "SELECT COUNT(*) FROM pragma_table_info('reports') WHERE name = $name";
+        columns.Parameters.AddWithValue("$name", name);
+        if (Convert.ToInt64(columns.ExecuteScalar(), CultureInfo.InvariantCulture) == 0)
+        {
+            Execute(connection, $"ALTER TABLE reports ADD COLUMN {name} INTEGER NOT NULL DEFAULT {value}");
+        }
+    }
+
     private static void Execute(SqliteConnection connection, string sql)
     {
         using SqliteCommand command = connection.CreateCommand();
@@ -205,12 +218,12 @@ internal sealed class SqliteReportStore : IReportStore
     }
 
     private static StoredReport ReadReport(SqliteDataReader reader) =>
-        new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), ReadTime(reader), ReadScore(reader), reader.GetString(14), reader.GetString(16));
+        new(reader.GetInt64(0), reader.GetString(1), reader.GetString(2), reader.GetString(3), ReadTime(reader), ReadScore(reader), reader.GetString(14), reader.GetString(18));
 
     private static DateTimeOffset ReadTime(SqliteDataReader reader) => DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4));
 
-    // Columns 6..13: killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending; 15: hit_limit.
+    // Columns 6..13: killed, survived, timeout, no_coverage, compile_error, runtime_error, ignored, pending; 15: hit_limit; 16: unconfirmed; 17: scoring_rule.
     // The total (5) is not read: it follows from the counts, and older rows counted every mutant in it.
     private static MutationScore ReadScore(SqliteDataReader reader) =>
-        new(reader.GetInt32(6), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt32(15), reader.GetInt32(9), reader.GetInt32(10), reader.GetInt32(11), reader.GetInt32(12), reader.GetInt32(13));
+        new(reader.GetInt32(6), reader.GetInt32(7), reader.GetInt32(8), reader.GetInt32(15), reader.GetInt32(9), reader.GetInt32(10), reader.GetInt32(11), reader.GetInt32(12), reader.GetInt32(13), reader.GetInt32(16), reader.GetInt32(17));
 }

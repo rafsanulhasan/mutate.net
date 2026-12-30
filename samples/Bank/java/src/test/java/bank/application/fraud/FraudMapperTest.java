@@ -17,7 +17,7 @@ class FraudMapperTest {
 
     private static ProductContract contract(int term, LocalDate start, String amount) {
         return new ProductContract(
-            UUID.fromString("01234567-89ab-cdef-0123-456789abcdef"),
+            UUID.fromString("ab234567-89ab-cdef-0123-456789abcdef"),
             UUID.randomUUID(),
             UUID.randomUUID(),
             FraudService.PRODUCT_CODE,
@@ -40,7 +40,7 @@ class FraudMapperTest {
     @Test
     void viewShowsReferenceAmountAndStatus() {
         FraudView view = FraudMapper.toView(contract(12, TODAY.minusMonths(13), "1234.50"), TODAY);
-        assertEquals("FRA5-01234567", view.reference());
+        assertEquals("FRA5-AB234567", view.reference());
         assertEquals("1,234.50", view.amount());
         assertEquals("silver", view.tier());
         assertEquals("ended", view.status());

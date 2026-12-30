@@ -45,18 +45,18 @@ public sealed record LiveRunUpdate(string Id, string Phase, int Done, int ToTest
 /// <param name="ExitCode">The exit code of <c>mutate run</c>.</param>
 public sealed record LiveRunEnd(string Id, int ExitCode);
 
-/// <summary>Mutants by verdict.</summary>
-public sealed record LiveCounts(int Killed, int Survived, int Timeout, int HitLimit, int NoCoverage, int CompileError, int RuntimeError, int Ignored, int Pending)
+/// <summary>Mutants by verdict. A run of an older version sends no unconfirmed ones and no scoring rule: see <see cref="MutationScore"/>.</summary>
+public sealed record LiveCounts(int Killed, int Survived, int Timeout, int HitLimit, int NoCoverage, int CompileError, int RuntimeError, int Ignored, int Pending, int Unconfirmed, int ScoringRule)
 {
     /// <summary>No mutants.</summary>
-    public static LiveCounts None { get; } = new(0, 0, 0, 0, 0, 0, 0, 0, 0);
+    public static LiveCounts None { get; } = new(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, MutationScore.StopsCount);
 
     /// <summary>The same counts as a score.</summary>
-    public MutationScore ToScore() => new(Killed, Survived, Timeout, HitLimit, NoCoverage, CompileError, RuntimeError, Ignored, Pending);
+    public MutationScore ToScore() => new(Killed, Survived, Timeout, HitLimit, NoCoverage, CompileError, RuntimeError, Ignored, Pending, Unconfirmed, ScoringRule);
 
     /// <summary>The counts of a score.</summary>
     public static LiveCounts From(MutationScore score) =>
-        new(score.Killed, score.Survived, score.Timeout, score.HitLimit, score.NoCoverage, score.CompileError, score.RuntimeError, score.Ignored, score.Pending);
+        new(score.Killed, score.Survived, score.Timeout, score.HitLimit, score.NoCoverage, score.CompileError, score.RuntimeError, score.Ignored, score.Pending, score.Unconfirmed, score.ScoringRule);
 }
 
 /// <summary>A mutant that was just tested.</summary>

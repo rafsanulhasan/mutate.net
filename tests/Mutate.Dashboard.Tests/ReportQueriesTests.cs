@@ -118,6 +118,6 @@ public sealed class ReportQueriesTests
 
     [Fact]
     public void A_sum_adds_up_every_count() =>
-        Assert.Equal(new MutationScore(11, 22, 33, 44, 55, 66, 77, 88, 99),
-            ReportQueries.Sum([new(1, 2, 3, 4, 5, 6, 7, 8, 9), new(10, 20, 30, 40, 50, 60, 70, 80, 90)]));
+        Assert.Equal(new MutationScore(11, 22, 33, 44, 55, 66, 77, 88, 99, 110, MutationScore.StopsCount),
+            MutationScore.Sum([new(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, MutationScore.StopsCount), new(10, 20, 30, 40, 50, 60, 70, 80, 90, 100, MutationScore.StopsCount)]));
 }

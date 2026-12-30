@@ -53,7 +53,7 @@ in the default profile and do nothing in code without Playwright:
 ## Waiting for the browser
 
 A click on a button that a mutant removed fails only after Playwright has waited for it, 30 seconds by default. That is
-longer than a mutant used to get, so such mutants ended as timeouts, which do not count as killed. mutate.net changes both
+longer than a mutant used to get, so such mutants ended as timeouts, which take long and name no failing test. mutate.net changes both
 sides:
 
 - **Playwright waits 5 s by default**, as long as its own `Expect`. mutate.net rewrites the copy of

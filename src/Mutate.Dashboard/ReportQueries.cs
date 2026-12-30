@@ -50,7 +50,7 @@ internal sealed class ReportQueries(IReportStore store)
             EndedAt = reports.Max(r => r.Report.EndedAt),
             Phases = [.. reports.SelectMany(r => r.Report.Phases)],
             Projects = [.. reports.SelectMany(r => r.Report.Projects)],
-            Score = Sum(parts.Select(p => p.Score)),
+            Score = MutationScore.Sum([.. parts.Select(p => p.Score)]),
             Coverage = ReportCoverage.Sum(reports.SelectMany(r => r.Report.Projects)),
         };
         string json = System.Text.Encoding.UTF8.GetString(ReportUploadDocument.ToUtf8Bytes(merged, sources));
@@ -72,32 +72,11 @@ internal sealed class ReportQueries(IReportStore store)
         }
 
         IReadOnlyList<StoredReport> parts = await store.GetLatestPerModuleAsync(project, version, cancellationToken);
-        return parts.Count == 0 ? null : Sum(parts.Select(p => p.Score));
+        return parts.Count == 0 ? null : MutationScore.Sum([.. parts.Select(p => p.Score)]);
     }
 
     private async Task<IReadOnlyList<string>> ModulesAsync(string project, string version, CancellationToken cancellationToken) =>
         [.. (await store.GetLatestPerModuleAsync(project, version, cancellationToken)).Select(p => p.Module)];
-
-    /// <summary>Adds up counts.</summary>
-    public static MutationScore Sum(IEnumerable<MutationScore> scores)
-    {
-        var total = default(MutationScore);
-        foreach (MutationScore s in scores)
-        {
-            total = new MutationScore(
-                total.Killed + s.Killed,
-                total.Survived + s.Survived,
-                total.Timeout + s.Timeout,
-                total.HitLimit + s.HitLimit,
-                total.NoCoverage + s.NoCoverage,
-                total.CompileError + s.CompileError,
-                total.RuntimeError + s.RuntimeError,
-                total.Ignored + s.Ignored,
-                total.Pending + s.Pending);
-        }
-
-        return total;
-    }
 }
 
 /// <summary>A version's latest report. <paramref name="Modules"/> lists the version's modules ("" for the module-less report).</summary>

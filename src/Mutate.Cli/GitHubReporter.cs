@@ -30,12 +30,12 @@ internal static class GitHubReporter
         if (report.Projects.Count > 1)
         {
             text.AppendLine();
-            text.AppendLine("| Project | Mutants | Killed | Survived | Score | Timeouts | Hit limits | Compile errors |");
-            text.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
+            text.AppendLine("| Project | Mutants | Killed | Timeouts | Hit limits | Survived | Score | Unconfirmed | Compile errors |");
+            text.AppendLine("| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
             foreach (ReportProject project in report.Projects)
             {
-                MutationScore own = MutationScore.From(project.Files.SelectMany(f => f.Mutants));
-                text.AppendLine(CultureInfo.InvariantCulture, $"| {project.Name}{(project.Errors.Count > 0 ? " (failed)" : "")} | {own.Total} | {own.Killed} | {own.Survived} | {CliApp.Percent(own.Score)} | {own.Timeout} | {own.HitLimit} | {own.CompileError} |");
+                MutationScore own = MutationScore.From(project.Files.SelectMany(f => f.Mutants), report.Score.ScoringRule);
+                text.AppendLine(CultureInfo.InvariantCulture, $"| {project.Name}{(project.Errors.Count > 0 ? " (failed)" : "")} | {own.Total} | {own.Killed} | {own.Timeout} | {own.HitLimit} | {own.Survived} | {CliApp.Percent(own.Score)} | {own.Unconfirmed} | {own.CompileError} |");
             }
         }
 

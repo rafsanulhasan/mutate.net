@@ -474,7 +474,7 @@ changed in four ways:
 It also showed that stages had been off on some suites since the coverage pass got faster: tests too fast to report a time left no fixed cost to measure, and "none" was read as "not measured".
 
 The order never decides that a mutant survives, since that still takes every test. It can decide between `Killed` and `HitLimit` or `Timeout`, when one test fails
-and another never ends: whichever comes first ends the run, as before.
+and another never ends: whichever comes first ends the run, as before. All three count as killed, so the score stays the same.
 
 The mutant phase, median of three runs (five for the F# Calculator), 4 vCPUs, before and after:
 
