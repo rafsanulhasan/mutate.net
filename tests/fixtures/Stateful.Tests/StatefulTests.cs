@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Stateful;
 
 namespace Stateful.Tests;
@@ -27,6 +28,25 @@ public class SamePriceTests
 {
     [Fact]
     public void A_pear_costs_the_same_again() => Assert.Equal(400, Prices.Of("pear"));
+}
+
+[Collection("Assertions")]
+public class HalfTests
+{
+    [Fact]
+    public void Half_of_nothing_is_nothing() => Assert.Equal(0, Halves.Of(0));
+}
+
+[Collection("Assertions")]
+public class QuietTests
+{
+    // As some tests of Polly do: no assertion fails a test in this process any more.
+    [Fact]
+    public void Nobody_listens_to_assertions()
+    {
+        Trace.Listeners.Clear();
+        Assert.Empty(Trace.Listeners);
+    }
 }
 
 public class TicketTests

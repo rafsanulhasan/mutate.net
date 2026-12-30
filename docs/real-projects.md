@@ -1,0 +1,55 @@
+# Real projects
+
+mutate.net's samples are small and written for it. This page says what it does on well-known open-source .NET projects, each at a fixed revision: whether it loads the
+project, finds its tests, reaches the end, and gives every mutant the same verdict when it runs twice.
+
+## Results
+
+Linux, 4 virtual processors, 4 test hosts, .NET 10 target, the code of Preview 9:
+
+<!-- linux -->
+
+Windows 11, 8 of 16 logical processors, 8 test hosts, below-normal priority, on a PC that was in use, so take its times as approximate:
+
+<!-- windows -->
+
+- **Mutants** counts everything that was found, also what cannot be compiled or was left out by the project's own comments.
+- **Same verdicts twice** treats killed, hit limit and confirmed timeout as one verdict, because [all three count as killed](loop-detection.md).
+- **Score** is mutate.net's own; the projects never aimed for it. Stryker.NET and Mutato make other mutants, so their scores cannot be compared one to one.
+- **Memory** is the peak of the whole process tree: shared pages counted once on Linux, the sum of the working sets on Windows.
+
+## Verdicts that differ
+
+Polly on Linux: 3 of 2,006.
+
+- One replaces `Interlocked.CompareExchange` with a plain read and write in `ObjectPool`. That makes a race, and whether a test sees it is chance. No tool can give it a stable verdict.
+- Two sit in `Debug.Assert(delay >= TimeSpan.Zero)`. A few of Polly's tests call `Trace.Listeners.Clear()`, and after that no assertion fails in the same process. The mutants survived when
+  such a test had run before in the same test host. That was a wrong verdict, and it is fixed: [these mutants get a fresh process](static-mutants.md#what-counts-as-static).
+
+## What the projects need
+
+- **MoreLINQ** asks in `global.json` for an SDK that few machines have. The script lets it use a newer one, and turns off a style rule that only the newer SDK has.
+- **YamlDotNet** needs its git submodule `YamlDotNet.Test/yaml-test-suite`.
+- The others run as they are.
+
+## What they found
+
+These were fixed in Preview 9 because one of these projects showed them:
+
+- Tests that read files relative to the source tree did not find them, since the test host ran from another folder depth.
+- A signed assembly whose version comes from MinVer did not load, because the mutated copy had another version (Polly).
+- The second look gave tests with threads 60 seconds each, and a run seemed to stand still (Polly).
+- After many timeouts a long run went on with a single test host (Polly).
+- The two `Debug.Assert` mutants above (Polly).
+
+## Repeat it
+
+```bash
+dotnet build src/Mutate.Tool -c Release
+python3 bench/run_real_projects.py --results real.jsonl --runs 2
+python3 bench/run_real_projects.py --results real.jsonl --table
+```
+
+The first command of the script clones the projects of [bench/real-projects.json](../bench/real-projects.json) at their revisions, runs mutate.net twice on each and compares the verdicts; the second writes the
+table above. `--only Polly` picks projects, and `--tools mutate mutato stryker` also times the other two tools. It needs git, Python 3, the .NET SDKs that the projects ask for and,
+on Windows, PowerShell 7.
