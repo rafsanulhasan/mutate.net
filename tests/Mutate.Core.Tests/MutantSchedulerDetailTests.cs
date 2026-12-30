@@ -319,12 +319,12 @@ public sealed class MutantSchedulerDetailTests
         Mutant[] mutants = [M(1), M(2)];
         var answers = new Queue<MutantRunResult>([Killed("a"), Killed("a"), s_survived]);
         var runner = new Runner(new CoverageResult([T("a", 1, 1, 2)], [])) { Run = _ => Task.FromResult(answers.Dequeue()), Doubtful = () => [2] };
-        var done = new List<(int, int)>();
+        var done = new List<(int, int, int?)>();
         var cache = ResultCache.Empty();
 
-        SchedulerResult result = await Run(mutants, runner, new SchedulerOptions { Concurrency = 1, Cache = cache, ConfirmKills = 0 }, p => done.Add((p.Done, p.Total)));
+        SchedulerResult result = await Run(mutants, runner, new SchedulerOptions { Concurrency = 1, Cache = cache, ConfirmKills = 0 }, p => done.Add((p.Done, p.Total, p.InDoubt)));
 
-        Assert.Equal([(0, 2), (1, 2), (2, 2), (2, 2)], done);
+        Assert.Equal([(0, 2, null), (1, 2, null), (2, 2, null), (2, 2, 1), (2, 2, 1)], done);
         Assert.Equal([1, 2, 2], runner.Calls.Select(c => c.Mutant));
         Assert.Equal((MutantStatus.Survived, null), (mutants[1].Status, mutants[1].KillingTest));
         Assert.True(cache.TryReuse(mutants[1], [T("a", 1)], out MutantStatus status, out _));

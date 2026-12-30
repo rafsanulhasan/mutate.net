@@ -227,6 +227,12 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
 
     /// <summary>Set in the reports made while the second look goes on: how many of its mutants were tested again so far.</summary>
     public int? LookedAgain { get; init; }
+
+    /// <summary>
+    /// Set in the reports while verdicts in doubt are judged again (<see cref="ITestRunner.FindDoubtfulVerdictsAsync"/>): how many there are.
+    /// The first one has no <see cref="Last"/>.
+    /// </summary>
+    public int? InDoubt { get; init; }
 }
 
 /// <summary>What a scheduling run did.</summary>
@@ -415,6 +421,7 @@ public static class MutantScheduler
         using var saved = new CancellationTokenSource();
         Task saving = SaveOnTheWayAsync(saved.Token);
         int stopped = 0;
+        int inDoubt = 0;
         string? outOfMemory = null;
         Confirmation confirmation = default;
         AuditReport? audit = null;
@@ -425,6 +432,12 @@ public static class MutantScheduler
             IReadOnlyCollection<int> doubtful = await FindDoubtfulAsync();
             // Already counted as done, so the progress stays at the total.
             Job[] again = [.. jobs.Where(j => doubtful.Contains(j.Mutant.Id))];
+            inDoubt = again.Length;
+            if (inDoubt > 0)
+            {
+                progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, null) { InDoubt = inDoubt });
+            }
+
             await RunJobsAsync([.. again], (job, token) => TestAsync(job, rerun: true, token));
             await LookAgainAsync(again);
             if (cancellationToken.IsCancellationRequested || outOfMemory is not null)
@@ -795,7 +808,9 @@ public static class MutantScheduler
             }
 
             Settled(job, result, reason);
-            progress?.Report(new SchedulerProgress(rerun ? jobs.Count : Interlocked.Increment(ref done), jobs.Count, job.Mutant));
+            progress?.Report(rerun
+                ? new SchedulerProgress(jobs.Count, jobs.Count, job.Mutant) { InDoubt = inDoubt }
+                : new SchedulerProgress(Interlocked.Increment(ref done), jobs.Count, job.Mutant));
         }
     }
 
