@@ -52,13 +52,13 @@ Done when no serious bug is open, and people outside the project have run it on 
 
 ## Preview 9
 
-Status: in progress. 9.1 to 9.3 are done, 9.4 to 9.6 are not started.
+Status: in progress. 9.1 to 9.3 and 9.5 are done, 9.4 and 9.6 are not.
 
 Preview 9 is about stability and performance: it fixes what is unstable, makes runs faster and closes the gaps in the mutants that were
 found so far. The only new features are `--audit`, ways to leave code out of the mutation, and line ranges in `--mutate`.
 
 The work has six milestones. Whatever changes a verdict, the score or the mutants comes before the benchmarks, or they would have to run twice. There are
-no dates, because 9.5 depends on causes that are not known yet.
+no dates.
 
 | Milestone | What it covers | Items | Status |
 | --- | --- | --- | --- |
@@ -66,7 +66,7 @@ no dates, because 9.5 depends on causes that are not known yet.
 | [9.2 Verdicts to trust](#92-verdicts-to-trust) | No stale or wrong verdicts, and a way to check | 1, 2, 3, 5, 6 | done ([PR 145](https://github.com/rafsanulhasan/mutate.net/pull/145)) |
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | done ([PR 150](https://github.com/rafsanulhasan/mutate.net/pull/150), [151](https://github.com/rafsanulhasan/mutate.net/pull/151)) |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | not started; after 9.3 |
-| [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | not started; can go beside 9.3 and 9.4 |
+| [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | done, one target missed ([PR @PR@](https://github.com/rafsanulhasan/mutate.net/pull/@PR@)) |
 | [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | not started; last |
 
 Also in Preview 9, outside the six milestones:
@@ -86,11 +86,11 @@ The items:
 | 4 | Real .NET projects | A list of known open-source projects that says whether mutate.net works on each. | 9.1, 9.6 | not started |
 | 5 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. | 9.2 | done |
 | 6 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. | 9.2 | done |
-| 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. | 9.5 | not started |
+| 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. | 9.5 | done |
 | 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. | 9.6 | not started |
 | 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. | 9.6 | not started |
 | 10 | Check for stability gaps | A search for what can still go wrong: crashes, hangs, runs that end without a report, processes and files left behind, and verdicts that change between runs. What it finds is fixed in preview 9 and listed here. | 9.1 | done, except on a Mac |
-| 11 | Small C# projects on Windows | Since [the new test order](../performance.md#the-tests-that-matter-first) the C# Calculator takes 5.1 s there instead of 4.3 s. The cause is not known yet. | 9.5 | not started |
+| 11 | Small C# projects on Windows | Since [the new test order](../performance.md#the-tests-that-matter-first) the C# Calculator takes 5.1 s there instead of 4.3 s. | 9.5 | done: another loss found and fixed, [4.3 s not reached](#95-speed-and-memory) |
 | 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. | 9.6 | not started |
 | 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. | 9.4 | not started |
 | 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. | 9.4 | not started |
@@ -317,16 +317,24 @@ Done when:
 
 ### 9.5 Speed and memory
 
-The targets are proposals. One that is missed gets a written cause and does not hold up the release.
+Done on Dec 30. Five of the six targets are met. The figures under "Preview 8" and "Target" come from older runs; the results were measured on other machines, always
+beside preview 8 or StrykerJS on the same one.
 
-| What | Preview 8 | Target |
-| --- | --- | --- |
-| C# Calculator on Windows | 5.1 s | 4.3 s or less |
-| TypeScript Calculator, per mutant | 86 ms; StrykerJS 64 ms | no slower than StrykerJS |
-| TypeScript Calculator, memory | 5.6 GB; StrykerJS 2.1 GB | clearly less, at no cost in time |
-| Bank React module, per mutant | 462 ms; StrykerJS 440 ms | no slower than StrykerJS |
-| Loading `Mutate.Cli` | about 5 min | under 1 min |
-| `Bank.Application`, all tests | 88 s, 6 GB | no slower, no more memory |
+| What | Preview 8 | Target | Result |
+| --- | --- | --- | --- |
+| C# Calculator on Windows, its mutants | 5.1 s | 4.3 s or less | **missed:** 5.5 s, and 5.5 s for the code from before the slowdown, side by side |
+| TypeScript Calculator, per mutant | 86 ms; StrykerJS 64 ms | no slower than StrykerJS | met: 63 ms; StrykerJS 73 ms |
+| TypeScript Calculator, memory | 5.6 GB; StrykerJS 2.1 GB | clearly less, at no cost in time | met: 1.4 GB; StrykerJS 1.9 GB |
+| Bank React module, per mutant | 462 ms; StrykerJS 440 ms | no slower than StrykerJS | met: 343 ms; StrykerJS 477 ms |
+| Loading `Mutate.Cli` | about 5 min | under 1 min | met: 41 s; preview 8 needs 6 min 48 s there |
+| `Bank.Application`, all tests | 88 s, 6 GB | no slower, no more memory | met: 85 s and 3.7 GB; preview 8 84 s and 5.4 GB |
+
+**Why the first one is missed:** the new test order was not the cause. In ten rounds on that PC it cost nothing. The PC is now slower or busier than on the day of the 4.3 s,
+so no version reaches it. A real loss on Windows did turn up and is fixed: each new test process had the memory of all others looked up the slow way.
+What changed and all figures: [Speed and memory in Preview 9](../performance.md#speed-and-memory-in-preview-9).
+
+What the [second look](#93-one-score-rule) of 9.3 costs was part of this milestone too: 8 s instead of 28 s on the TypeScript Calculator. The C# one hardly gains, 7 s instead of 8 s,
+and takes 25 s in all where preview 8 took 16 s. In Python it is still about half of the Calculator's run.
 
 A starting point for a project with slow tests: `PatternMutator.cs` of `Mutate.CSharp`, tested with 1,141 tests, 4 at once on 4 cores of a cloud machine, one
 run each on Dec 29. All three ran on the code of 9.1, without the slowest tests, like the runs in

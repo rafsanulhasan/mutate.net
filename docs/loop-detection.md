@@ -41,8 +41,8 @@ The run prints how the second looks ended, and the reports have the same figures
 Stopped   52 mutants stopped by a limit had a second look in 11.3 s: 48 confirmed, 4 killed
 ```
 
-The second looks come at the end, several at once like the other mutants. In a project with many endless loops they take a good part of the run: about half of it on
-the Calculator in F#, TypeScript and Python.
+The second looks come at the end, several at once like the other mutants. In a project with many endless loops they take a good part of the run: on
+the Calculator about 7 s of 25 s in C#, 8 s of 45 s in TypeScript, and about half of the run in Python.
 
 **The score** is (killed + confirmed timeouts + confirmed hit limits) ÷ (those + survived + no coverage). Up to preview8, timeouts and hit limits were outside the
 score. The reports say which rule they follow: `scoringRule` is 2 for this one, and 1 or missing for the old one. See
