@@ -937,7 +937,7 @@ public sealed class MtpTestRunner : ITestRunner
         throw _memory.NotEnough();
     }
 
-    /// <summary>One try at a mutant, all stages in the same host; null when it was killed in a warm host that fails the same test without it.</summary>
+    /// <summary>One try at a mutant, all stages in the same host; null when a warm host cannot tell: it fails the killing test without the mutant too, or it crashed.</summary>
     private async Task<StagedRunResult?> TryRunMutantOnceAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
         int ran = 0;
@@ -949,6 +949,7 @@ public sealed class MtpTestRunner : ITestRunner
         TestHost? started = null;
         TestHost host = pooled!;
         bool keep = true;
+        bool usedBefore = false;
         try
         {
             if (freshHost)
@@ -979,6 +980,8 @@ public sealed class MtpTestRunner : ITestRunner
             }
             else
             {
+                usedBefore = host.RanMutant;
+                host.RanMutant = true;
                 host.Page.Activate(mutantId, hitLimit);
             }
 
@@ -1057,9 +1060,13 @@ public sealed class MtpTestRunner : ITestRunner
         {
             keep = freshHost;
             // The exception the hit limit threw can take the host down (on a thread of the code's own, say).
-            return host.Page.HitLimitReached
-                ? Verdict(MutantStatus.HitLimit, reason: StopReason(host.Page.StopReason, hitLimit))
-                : Verdict(MutantStatus.RuntimeError);
+            if (host.Page.HitLimitReached)
+            {
+                return Verdict(MutantStatus.HitLimit, reason: StopReason(host.Page.StopReason, hitLimit));
+            }
+
+            // A thread that an earlier mutant left behind can end a warm host too, so only one of its own says that it was this mutant.
+            return usedBefore ? null : Verdict(MutantStatus.RuntimeError);
         }
         finally
         {

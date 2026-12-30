@@ -26,6 +26,8 @@ Polly on Linux: 3 of 2,006.
 - Two sit in `Debug.Assert(delay >= TimeSpan.Zero)`. A few of Polly's tests call `Trace.Listeners.Clear()`, and after that no assertion fails in the same process. The mutants survived when
   such a test had run before in the same test host. That was a wrong verdict, and it is fixed: [these mutants get a fresh process](static-mutants.md#what-counts-as-static).
 
+YamlDotNet on Linux: @YAML
+
 Mapster: none of 4,689 now, 206 before two fixes. Its mapping rules live in static settings that its tests change, and that made two kinds of wrong verdicts:
 
 - Some of its tests fail once certain other tests have run before them. mutate.net orders the tests by speed, so those failed with any mutant, and it counted that as a kill. More than 250
@@ -39,6 +41,8 @@ A sample of 100 verdicts, 40 killed and 60 survived, was then checked against th
 
 - **MoreLINQ** asks in `global.json` for an SDK that few machines have. The script lets it use a newer one, and turns off a style rule that only the newer SDK has.
 - **YamlDotNet** needs its git submodule `YamlDotNet.Test/yaml-test-suite`.
+- **Scriban** runs without its test class `TestAot`, in all three tools. Its one test publishes another project with `dotnet publish` for several seconds and never runs the
+  mutated code, but every mutant that all tests cover would wait for it.
 - The others run as they are.
 
 ## What they found
