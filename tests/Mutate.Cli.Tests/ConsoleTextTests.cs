@@ -354,10 +354,11 @@ public sealed class ConsoleTextTests : IDisposable
         print(new SchedulerProgress(1, 4, null) { Concurrency = 4, BusyCores = 0.25 });
         print(new SchedulerProgress(2, 4, Mutant(2)) { Concurrency = 4 });
         print(new SchedulerProgress(4, 4, Mutant(4)));
-        // Verdicts in doubt are judged again after the last mutant: no line for each of them.
-        print(new SchedulerProgress(4, 4, Mutant(1)));
+        // Verdicts in doubt are judged again after the last mutant.
+        print(new SchedulerProgress(4, 4, null) { InDoubt = 30 });
+        print(new SchedulerProgress(4, 4, Mutant(1)) { InDoubt = 30 });
         _time.Advance(TimeSpan.FromSeconds(15));
-        print(new SchedulerProgress(4, 4, Mutant(2)));
+        print(new SchedulerProgress(4, 4, Mutant(2)) { InDoubt = 30 });
         print(new SchedulerProgress(0, 4, null) { Concurrency = 2 });
 
         Assert.Equal("""
@@ -366,7 +367,8 @@ public sealed class ConsoleTextTests : IDisposable
               25% of the cores were busy: running 4 at once from here on (--concurrency fixes the number)
               2/4 mutants tested (50%), 30s elapsed, about 30s left
               4/4 mutants tested (100%), 30s elapsed
-              4/4 mutants tested (100%), 45s elapsed
+              in doubt: testing 30 mutants again, because the test process they ran in broke or was stopped later
+              in doubt: 2/30 mutants tested (6%), 15s elapsed, about 3m30s left
 
             """.ReplaceLineEndings("\n"), Output);
     }

@@ -835,9 +835,8 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 using (_options.Timings?.Measure("host stop"))
                 {
-                    int processId = started.ProcessId; // not known once it has ended
                     await started.DisposeAsync();
-                    _memory.Ended(processId);
+                    _memory.Ended(started.ProcessId);
                 }
             }
 
@@ -889,9 +888,8 @@ public sealed class MtpTestRunner : ITestRunner
         }
 
         _idle.Writer.TryComplete();
-        int[] processIds = [.. hosts.Select(h => h.ProcessId)];
         await Task.WhenAll(hosts.Select(h => h.DisposeAsync().AsTask())).ConfigureAwait(false);
-        Array.ForEach(processIds, _memory.Ended);
+        Array.ForEach(hosts, h => _memory.Ended(h.ProcessId));
 
         // The sandbox and control pages are only for this run; left behind, each run's copy piles up.
         if (!_options.KeepWorkingDirectory)
@@ -1059,9 +1057,8 @@ public sealed class MtpTestRunner : ITestRunner
         // One that did not stop in time is still busy with its tests: asking it to exit would only add a wait.
         using (_options.Timings?.Measure("host stop"))
         {
-            int processId = host.ProcessId;
             await (host.IsReusable ? host.DisposeAsync().AsTask() : host.KillAsync());
-            _memory.Ended(processId);
+            _memory.Ended(host.ProcessId);
         }
     }
 

@@ -2646,7 +2646,7 @@ public static class CliApp
     internal static Action<SchedulerProgress> MutantProgressPrinter(StepReporter steps, int concurrency, TimeProvider time)
     {
         var throttle = new ProgressThrottle(time);
-        Action<SchedulerProgress> secondLook = SecondLookPrinter(steps, time);
+        Action<SchedulerProgress> afterwards = AfterwardsPrinter(steps, time);
         long mutantsStart = 0;
         return p =>
         {
@@ -2654,9 +2654,9 @@ public static class CliApp
             {
                 steps.Line(AuditStarts);
             }
-            else if (p.SecondLook is not null)
+            else if (p.SecondLook is not null || p.InDoubt is not null)
             {
-                secondLook(p);
+                afterwards(p);
             }
             else if (p.Last is null)
             {
@@ -2678,13 +2678,32 @@ public static class CliApp
         };
     }
 
-    /// <summary>Prints that the second look begins, and how far it is. Tests that wait for a time limit can make it as long as the rest of the run.</summary>
-    internal static Action<SchedulerProgress> SecondLookPrinter(StepReporter steps, TimeProvider time)
+    /// <summary>
+    /// Prints how far the work after the last mutant is: the second look, and the verdicts in doubt. Tests that wait for a time limit can make
+    /// it as long as the rest of the run.
+    /// </summary>
+    internal static Action<SchedulerProgress> AfterwardsPrinter(StepReporter steps, TimeProvider time)
     {
         var throttle = new ProgressThrottle(time);
         long start = 0;
+        int judged = 0;
         return p =>
         {
+            if (p.InDoubt is { } inDoubt)
+            {
+                if (p.Last is null)
+                {
+                    (throttle, start, judged) = (new ProgressThrottle(time), time.GetTimestamp(), 0);
+                    steps.Line(InDoubtStarts(inDoubt));
+                }
+                else if (throttle.ShouldShow(++judged, inDoubt))
+                {
+                    steps.Line($"  in doubt: {MutantProgressLine(judged, inDoubt, time.GetElapsedTime(start))}");
+                }
+
+                return;
+            }
+
             if (p.SecondLook is not { } stopped || p.Last is not null)
             {
                 return;
@@ -2692,8 +2711,7 @@ public static class CliApp
 
             if (p.LookedAgain is not { } again)
             {
-                throttle = new ProgressThrottle(time);
-                start = time.GetTimestamp();
+                (throttle, start) = (new ProgressThrottle(time), time.GetTimestamp());
                 steps.Line(SecondLookStarts(stopped));
             }
             else if (throttle.ShouldShow(again, stopped))
@@ -2702,6 +2720,10 @@ public static class CliApp
             }
         };
     }
+
+    /// <summary>What a run says when it judges verdicts in doubt again.</summary>
+    internal static string InDoubtStarts(int inDoubt) =>
+        $"  in doubt: testing {inDoubt} {(inDoubt == 1 ? "mutant" : "mutants")} again, because the test process they ran in broke or was stopped later";
 
     /// <summary>What a run says when its second look begins.</summary>
     internal static string SecondLookStarts(int stopped) =>
