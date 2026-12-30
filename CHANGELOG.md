@@ -81,6 +81,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   another version. It has the versions of the built assembly now.
 - JavaScript, with Mocha, Jasmine, Cucumber or Karma: a mutant that ended the test process while something the tests had started was still running, such as a server, held
   the run until its time limit. It is killed at once now.
+- C# and F#: the second look at mutants that time out waited a minute for each of them in projects whose tests use threads of their own, such as Polly's. It waits a third
+  of that now, and the console shows how far the second look is.
 - mutate.net started by `dotnet test`, an MSBuild target or another `dotnet` command failed to build projects whose `global.json` names another SDK.
 - The console repeated "100%" for every mutant whose verdict was checked again.
 - Windows: with several test projects the coverage pass of the second waited for the first, because each new test process had the memory of all the others looked up the slow way.

@@ -1740,6 +1740,8 @@ public static class CliApp
             Concurrency = Scheduler.Concurrency,
             TimeoutFactor = Scheduler.TimeoutFactor,
             TimeoutBase = TimeoutBase(threadedTests, browserTests),
+            // The long limit is for a busy machine, and the second look measures how busy it is.
+            SecondLookBase = browserTests ? null : Scheduler.TimeoutBase,
             HitLimitFactor = Scheduler.HitLimitFactor,
             LoopDetection = Scheduler.LoopDetection,
             MaxMutants = Scheduler.MaxMutants,
@@ -2644,6 +2646,7 @@ public static class CliApp
     internal static Action<SchedulerProgress> MutantProgressPrinter(StepReporter steps, int concurrency, TimeProvider time)
     {
         var throttle = new ProgressThrottle(time);
+        Action<SchedulerProgress> secondLook = SecondLookPrinter(steps, time);
         long mutantsStart = 0;
         return p =>
         {
@@ -2651,12 +2654,9 @@ public static class CliApp
             {
                 steps.Line(AuditStarts);
             }
-            else if (p.SecondLook is { } stopped)
+            else if (p.SecondLook is not null)
             {
-                if (p.Last is null)
-                {
-                    steps.Line(SecondLookStarts(stopped));
-                }
+                secondLook(p);
             }
             else if (p.Last is null)
             {
@@ -2674,6 +2674,31 @@ public static class CliApp
             else if (throttle.ShouldShow(p.Done, p.Total))
             {
                 steps.Line($"  {MutantProgressLine(p.Done, p.Total, time.GetElapsedTime(mutantsStart))}");
+            }
+        };
+    }
+
+    /// <summary>Prints that the second look begins, and how far it is. Tests that wait for a time limit can make it as long as the rest of the run.</summary>
+    internal static Action<SchedulerProgress> SecondLookPrinter(StepReporter steps, TimeProvider time)
+    {
+        var throttle = new ProgressThrottle(time);
+        long start = 0;
+        return p =>
+        {
+            if (p.SecondLook is not { } stopped || p.Last is not null)
+            {
+                return;
+            }
+
+            if (p.LookedAgain is not { } again)
+            {
+                throttle = new ProgressThrottle(time);
+                start = time.GetTimestamp();
+                steps.Line(SecondLookStarts(stopped));
+            }
+            else if (throttle.ShouldShow(again, stopped))
+            {
+                steps.Line($"  second look: {MutantProgressLine(again, stopped, time.GetElapsedTime(start))}");
             }
         };
     }

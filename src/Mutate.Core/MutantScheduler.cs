@@ -47,6 +47,12 @@ public sealed class SchedulerOptions
     public TimeSpan TimeoutBase { get; init; } = TimeSpan.FromSeconds(5);
 
     /// <summary>
+    /// <see cref="TimeoutBase"/> in the second look; null for the same. It can be shorter where the first one has room for a busy machine: the
+    /// second look measures how long the tests take right now.
+    /// </summary>
+    public TimeSpan? SecondLookBase { get; init; }
+
+    /// <summary>
     /// A mutant's hit limit is the number of times the coverage pass reached its code times this, and at least
     /// <see cref="HitLimitFloor"/>. Past the limit the run stops and the mutant is a <see cref="MutantStatus.HitLimit"/>
     /// at once (an endless loop), instead of at the time limit. 0 turns the hit limit off. Every language's runner
@@ -218,6 +224,9 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
     /// <see cref="Last"/>.
     /// </summary>
     public int? SecondLook { get; init; }
+
+    /// <summary>Set in the reports made while the second look goes on: how many of its mutants were tested again so far.</summary>
+    public int? LookedAgain { get; init; }
 }
 
 /// <summary>What a scheduling run did.</summary>
@@ -552,6 +561,7 @@ public static class MutantScheduler
             Task<KillCheck> checking = OutOfTime(out _) ? Task.FromResult(new KillCheck(new HashSet<string>(), new HashSet<string>())) : KillConfirmation.CheckAsync(
                 runner, [.. stopped.SelectMany(j => j.TestIds).Distinct(StringComparer.Ordinal)], ids => secondLook.TimeLimit(ids, hitLimited: false), runs: 1, over.Token);
             var results = new System.Collections.Concurrent.ConcurrentDictionary<int, MutantRunResult>();
+            int again = 0;
             try
             {
                 await RunJobsAsync(stopped, async (job, token) =>
@@ -563,6 +573,7 @@ public static class MutantScheduler
                     }
 
                     results[job.Mutant.Id] = await secondLook.LookAsync(job.Mutant, job.Requests(_ => true), job.HitLimit, job.FreshHost, stops[job.Mutant.Id], token);
+                    progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, null) { SecondLook = stopped.Count, LookedAgain = Interlocked.Increment(ref again) });
                 });
             }
             catch

@@ -21,7 +21,8 @@ past the hit limit too. So when every mutant has been tested, the stopped ones a
   the raised limit, the loop has 1.5 times its tests' normal time plus half a second to end, and then stops itself. The test process stays, and the next
   mutant need not wait for a new one. The runners Karma, Tap and `command` still use the clock.
 - **Stopped by the clock:** the tests run in a new process with twice the time. If the clock stops them again, the same tests run without the mutant,
-  beside the other second looks. When they are slow right now too, the mutant gets another try with three times what they took.
+  beside the other second looks. When they are slow right now too, the mutant gets another try with three times what they took. Tests with threads of their own
+  have [30 seconds more](property-testing.md) the first time, because the machine may be busy. The second time measures that, so they have 5 like all others.
 
 | In the second look | The mutant is | In the score |
 | --- | --- | --- |

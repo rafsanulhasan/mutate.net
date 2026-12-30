@@ -329,6 +329,27 @@ public sealed class SecondLookTests : IDisposable
             () => Looks.Select(c => c.Mutant).ShouldBe([2, 1]));
     }
 
+    [Theory]
+    [InlineData(null, 62_000)]
+    [InlineData(5000, 12_000)]
+    public async Task Tests_that_need_long_on_a_busy_machine_can_get_less_in_the_second_look(int? secondLookBase, double limit)
+    {
+        Mutant mutant = M(1);
+
+        await RunAsync([mutant], Runner([T("a", 500, 1)], c => c.Mutant == 1 ? s_timeout : s_survived), new SchedulerOptions
+        {
+            Concurrency = 1,
+            TimeoutFactor = 2,
+            TimeoutBase = TimeSpan.FromSeconds(30),
+            SecondLookBase = secondLookBase is { } ms ? Ms(ms) : null,
+        });
+
+        Assert.Multiple(
+            () => _calls.First(c => c.Mutant == 1).Timeout.ShouldBe(Ms(31_000)),
+            () => Looks.Select(c => c.Timeout).ShouldBe([Ms(limit)]),
+            () => mutant.Status.ShouldBe(MutantStatus.Timeout));
+    }
+
     [Fact]
     public async Task Progress_tells_how_many_mutants_get_a_second_look()
     {
@@ -338,7 +359,8 @@ public sealed class SecondLookTests : IDisposable
 
         await RunAsync([M(1), M(2), M(3)], Runner([T("a", 1, 1, 2, 3)], c => c.Mutant is 1 or 2 ? s_loop : s_survived), progress: progress);
 
-        reports.Where(r => r.SecondLook is not null).Select(r => (r.SecondLook, r.Last?.Id)).ShouldBe([(2, null), (2, 1), (2, 2)]);
+        reports.Where(r => r.SecondLook is not null).Select(r => (r.SecondLook, r.LookedAgain, r.Last?.Id))
+            .ShouldBe([(2, null, null), (2, 1, null), (2, 2, null), (2, null, 1), (2, null, 2)]);
     }
 
     [Fact]

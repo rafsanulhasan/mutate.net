@@ -766,6 +766,7 @@ internal static class SolutionRun
         int pending = mutants.Count(m => m.Status == MutantStatus.Pending);
         int lastShown = 0;
         steps.Live?.Mutants(mutants);
+        Action<SchedulerProgress> secondLook = CliApp.SecondLookPrinter(steps, TimeProvider.System);
         var progress = new CliApp.SyncProgress<SchedulerProgress>(p =>
         {
             steps.Live?.Report(p);
@@ -775,13 +776,9 @@ internal static class SolutionRun
                 return;
             }
 
-            if (p.SecondLook is { } stopped)
+            if (p.SecondLook is not null)
             {
-                if (p.Last is null)
-                {
-                    steps.Line(CliApp.SecondLookStarts(stopped));
-                }
-
+                secondLook(p);
                 return;
             }
 
