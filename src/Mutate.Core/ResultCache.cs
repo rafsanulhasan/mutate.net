@@ -151,7 +151,8 @@ public sealed class ResultCache
     }
 
     /// <summary>
-    /// Writes the cache, keeping only the keys of <paramref name="mutants"/>, so entries for deleted code go away.
+    /// Writes the cache, keeping only the keys of <paramref name="mutants"/>, so entries for deleted code go away, and
+    /// those of mutants that the code or a setting leaves out now.
     /// With <paramref name="sourceRoot"/> (the folder the mutants' paths are relative to) the content hash of each
     /// mutated file is recorded too.
     /// </summary>
@@ -172,7 +173,7 @@ public sealed class ResultCache
     {
         ArgumentNullException.ThrowIfNull(mutants);
         Mutant[] all = [.. mutants];
-        var keys = new HashSet<MutantKey>(all.Select(KeyOf));
+        var keys = new HashSet<MutantKey>(all.Where(m => !m.Suppressed).Select(KeyOf));
         Entry[] kept;
         lock (_lock)
         {

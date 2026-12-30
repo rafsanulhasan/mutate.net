@@ -29,7 +29,20 @@ internal static class FSharpCode
         FSharpAsync.RunSynchronously(Checker.ParseFile(FilePath, SourceText.ofString(source), s_parsing, null, null), null, TestContext.Current.CancellationToken);
 
     /// <summary>The candidates in one file; <paramref name="typed"/> type-checks it first, as a run does.</summary>
-    public static List<FSharpCandidate> Find(string source, Func<string, bool>? enabled = null, bool typed = false)
+    public static List<FSharpCandidate> Find(string source, Func<string, bool>? enabled = null, bool typed = false, IReadOnlyList<string>? ignoreMethods = null)
+    {
+        (FSharpParseFileResults parsed, FSharpSymbols symbols) = Analyze(source, typed);
+        return FSharpMutantFinder.Find(parsed.ParseTree, source, symbols, enabled ?? FSharpMutators.Selection(MutationFilter.All), ignoreMethods);
+    }
+
+    /// <summary>What the attributes in one file leave out.</summary>
+    public static (IReadOnlyList<MutantExclusion> Exclusions, IReadOnlyList<ExclusionProblem> Problems) Exclusions(string source)
+    {
+        (FSharpParseFileResults parsed, FSharpSymbols symbols) = Analyze(source, typed: true);
+        return new AttributeExclusions(symbols).Find([("Test.fs", parsed.ParseTree)]);
+    }
+
+    private static (FSharpParseFileResults Parsed, FSharpSymbols Symbols) Analyze(string source, bool typed)
     {
         CancellationToken cancellationToken = TestContext.Current.CancellationToken;
         FSharpParseFileResults parsed = Parse(source);
@@ -45,7 +58,7 @@ internal static class FSharpCode
             symbols = new FSharpSymbols(results.GetAllUsesOfAllSymbolsInFile(null));
         }
 
-        return FSharpMutantFinder.Find(parsed.ParseTree, source, symbols, enabled ?? FSharpMutators.Selection(MutationFilter.All));
+        return (parsed, symbols);
     }
 
     /// <summary>

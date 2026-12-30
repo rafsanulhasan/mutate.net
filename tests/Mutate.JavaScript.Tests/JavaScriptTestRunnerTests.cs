@@ -33,6 +33,8 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
 
     private static FakeReply Exit => new() { WhenInput = "\"cmd\":\"exit\"", ExitCode = 0 };
 
+    private static FakeReply Limits => new() { WhenInput = "\"cmd\":\"limits\"", Output = "@@mutate {\"id\":$id}\n" };
+
     private FakeReply Coverage => new() { WhenInput = "\"cmd\":\"coverage\"", Output = CoverageAnswer(TestJson("a", TestFile)) };
 
     private static object TestJson(string id, string? file, string? state = "passed", double duration = 1) =>
@@ -44,7 +46,7 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
     private static FakeAnswer Server(params FakeReply[] replies) =>
         new() { Output = "starting\n@@mutate {\"id\":0,\"ready\":true,\"runner\":\"tap\",\"mutants\":4,\"errors\":[]}\n", Replies = replies };
 
-    private void Serve(params FakeReply[] replies) => _node.Answer(Server([.. replies, Exit, Coverage]));
+    private void Serve(params FakeReply[] replies) => _node.Answer(Server([.. replies, Exit, Coverage, Limits]));
 
     private JavaScriptTestRunnerOptions Options(int concurrency = 1, int? expected = 4, TimeSpan? startTimeout = null, Func<string, string?>? problem = null, int? most = null) => new()
     {
@@ -181,9 +183,10 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
         Assert.Equal(1, runner.ProcessesStarted);
         Assert.Equal(
             [
-                $$"""{"id":2,"cmd":"run","mutant":7,"hitLimit":40,"fresh":true,"tests":[{"id":"a","file":{{JsonSerializer.Serialize(TestFile)}}},{"id":"z"}]}""",
-                """{"id":3,"cmd":"run","mutant":8,"tests":[]}""",
-                """{"id":4,"cmd":"run","mutant":9,"fresh":true,"tests":[{"id":"z"}]}""",
+                """{"id":2,"cmd":"limits","loopLimits":[10000,10000,10000,10000,10000]}""",
+                $$"""{"id":3,"cmd":"run","mutant":7,"hitLimit":40,"watch":{"after":253,"patience":0},"fresh":true,"tests":[{"id":"a","file":{{JsonSerializer.Serialize(TestFile)}}},{"id":"z"}]}""",
+                """{"id":4,"cmd":"run","mutant":8,"tests":[]}""",
+                """{"id":5,"cmd":"run","mutant":9,"fresh":true,"tests":[{"id":"z"}]}""",
             ],
             _node.Inputs.Skip(1));
     }
@@ -476,5 +479,47 @@ public sealed class JavaScriptTestRunnerTests : IDisposable
         await runner.DisposeAsync();
 
         _node.Calls.Count.ShouldBe(2); // both have ended by themselves
+    }
+
+    [Fact]
+    public async Task A_process_is_told_the_loop_limits_once_and_each_run_when_to_count()
+    {
+        await using var runner = new JavaScriptTestRunner(Options());
+        await Should.NotThrowAsync(() => CoverAsync(runner));
+        await RunAsync(runner, hitLimit: 1000);
+        await RunAsync(runner);
+        await runner.LookAgainAsync(1, ["a"], s_long, freshHost: false, hitLimit: 100_000, TestContext.Current.CancellationToken);
+
+        string[] requests = [.. _node.Inputs.Where(l => l.Contains("limits", StringComparison.Ordinal) || l.Contains("\"run\"", StringComparison.Ordinal))];
+        Assert.Multiple(
+            () => requests.Length.ShouldBe(4),
+            // Places 1 and 2 are reached 5 and 6 times by the test, 3 only on import; 10,000 is the least.
+            () => requests[0].ShouldContain("\"loopLimits\":[10000,10000,10000,10000,10000]"),
+            // The test takes 1 ms.
+            () => requests[1].ShouldContain("\"watch\":{\"after\":253,\"patience\":0}"),
+            () => requests[2].ShouldNotContain("watch"),
+            () => requests[3].ShouldContain("\"hitLimit\":100000,\"watch\":{\"after\":0,\"patience\":501.5}"));
+    }
+
+    [Theory]
+    [InlineData(",\"loopStopped\":true", "loop watch")]
+    [InlineData("", "hit limit")]
+    public async Task The_verdict_says_whether_the_mutant_or_another_place_ran_too_often(string more, string expected)
+    {
+        Serve(Run("@@mutate {\"id\":$id,\"killedBy\":\"a\",\"ran\":1,\"hitLimit\":true" + more + "}\n"));
+        await using var runner = new JavaScriptTestRunner(Options());
+
+        MutantRunResult result = await RunAsync(runner, hitLimit: 1000);
+
+        result.Status.ShouldBe(MutantStatus.HitLimit);
+        result.Reason.ShouldBe(expected == "loop watch" ? MutantRunResult.EndlessLoopReason : MutantRunResult.HitLimitReason(1000));
+    }
+
+    [Fact]
+    public void Loop_limits_are_a_hundred_times_what_the_tests_and_the_imports_need()
+    {
+        TestCoverage Test(string id, int[] mutants, int[]? counts) => new(id, id, true, TimeSpan.Zero, mutants, HitCounts: counts);
+
+        JavaScriptTestRunner.LoopLimits(new CoverageResult([Test("a", [1, 2], [150, int.MaxValue]), Test("b", [1, 3], null)], [1], [50]), 3).ShouldBe([10_000, 20_000, int.MaxValue, 10_000]);
     }
 }

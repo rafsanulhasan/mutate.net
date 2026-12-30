@@ -1,4 +1,3 @@
-using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
@@ -18,11 +17,11 @@ namespace MutateNet.CSharp;
 /// <param name="Replacement">The mutator's replacement for <paramref name="Mutated"/> (shown in reports).</param>
 /// <param name="MutatorId">The mutator id.</param>
 /// <param name="Description">Human-readable description.</param>
-/// <param name="Suppressed">True when an inline comment disables this mutator here.</param>
 /// <param name="Shape">How the mutant is placed: by switching the site, or by changing its value in place.</param>
 /// <param name="RazorSpan">Where the mutated code is in the <c>.razor</c> or <c>.cshtml</c> file, for a tree Razor generated.</param>
 /// <param name="Shown">The replacement as reports show it; null shows the code.</param>
 /// <param name="AlsoRemoved">Other statements that do not run while the mutant is active; null for none.</param>
+/// <param name="LeftOut">Why the mutant is not tested, when the code or a setting leaves it out; null for one that is.</param>
 internal sealed record GeneratedMutation(
     SyntaxNode Site,
     SyntaxNode SiteReplacement,
@@ -30,17 +29,17 @@ internal sealed record GeneratedMutation(
     SyntaxNode Replacement,
     string MutatorId,
     string Description,
-    bool Suppressed,
     MutationShape Shape = MutationShape.Replace,
     TextSpan? RazorSpan = null,
     string? Shown = null,
-    IReadOnlyList<SyntaxNode>? AlsoRemoved = null);
+    IReadOnlyList<SyntaxNode>? AlsoRemoved = null,
+    string? LeftOut = null);
 
 /// <summary>A mutation an equivalent-mutant filter dropped, with the filter's id.</summary>
 internal sealed record FilteredMutation(GeneratedMutation Mutation, string FilterId);
 
 /// <summary>Walks one syntax tree once and returns every mutation that can be placed, in source order.</summary>
-internal static partial class MutantGenerator
+internal static class MutantGenerator
 {
     /// <summary>
     /// Generates the mutations of <paramref name="tree"/>. With <paramref name="razor"/>, the tree is Razor's output for that
@@ -60,7 +59,6 @@ internal static partial class MutantGenerator
         var result = new List<GeneratedMutation>();
         var buffer = new List<MutationCandidate>(4);
         SyntaxNode root = tree.GetRoot(cancellationToken);
-        Dictionary<int, string[]?> suppressions = razor is null ? ReadSuppressions(root, tree) : ReadSuppressions(razor);
         var markup = new List<(MutationCandidate Candidate, TextSpan Span)>();
 
         // A mutator none of whose ids is on (an opt-in one, under the default profile) is not asked at all.
@@ -123,6 +121,11 @@ internal static partial class MutantGenerator
                     if (TryCreate(candidate, mutator.RequiresTypeCheck && shape == MutationShape.Replace, model, cancellationToken) is { } created)
                     {
                         GeneratedMutation generated = (shape == MutationShape.Replace ? created : created with { Shape = shape }) with { RazorSpan = razorSpan, Shown = candidate.Shown, AlsoRemoved = candidate.AlsoRemoved };
+                        if (candidate.Part is { } part)
+                        {
+                            generated = generated with { Mutated = part.Original, Replacement = part.Replacement, RazorSpan = razor?.Map(part.Original) ?? razorSpan };
+                        }
+
                         if (equivalent is not null
                             && EquivalentMutantFilters.Match(candidate, model, isFilterEnabled, cancellationToken) is { } filterId)
                         {
@@ -130,10 +133,7 @@ internal static partial class MutantGenerator
                             continue;
                         }
 
-                        bool suppressed = razor is null
-                            ? IsSuppressed(suppressions, tree, node, candidate.MutatorId)
-                            : IsSuppressed(suppressions, razor.Text.Lines.GetLinePosition(razorSpan!.Value.Start).Line, candidate.MutatorId);
-                        result.Add(suppressed ? generated with { Suppressed = true } : generated);
+                        result.Add(generated);
                     }
                 }
             }
@@ -230,7 +230,7 @@ internal static partial class MutantGenerator
         switch (candidate.Original)
         {
             case StatementSyntax:
-                return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description, false,
+                return new(candidate.Original, candidate.Replacement, candidate.Original, candidate.Replacement, candidate.MutatorId, candidate.Description,
                     candidate.MutatorId == Mutators.Property.PerformanceMutator.SlowId ? MutationShape.Slow : MutationShape.Replace);
 
             default:
@@ -251,13 +251,13 @@ internal static partial class MutantGenerator
                 {
                     // x += 1; cannot become a conditional expression statement, so the whole statement switches.
                     StatementSyntax siteReplacement = statement.WithExpression((ExpressionSyntax)candidate.Replacement).WithoutTrivia();
-                    return new(statement, siteReplacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false);
+                    return new(statement, siteReplacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description);
                 }
 
                 if (candidate.MutatorId == Mutators.Store.DispatchMutator.SkipId)
                 {
                     // Dispatch returns nothing, so the lambda or member it is the body of doesn't either.
-                    return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.SkipCall);
+                    return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, MutationShape.SkipCall);
                 }
 
                 // void Post() => Interlocked.Increment(ref _posted); and set => this.RaiseAndSetIfChanged(ref _name, value); are
@@ -266,11 +266,11 @@ internal static partial class MutantGenerator
                         || (candidate.MutatorId.Split('.')[0] is "rx" or "reactiveui" && model.GetTypeInfo(expression, cancellationToken).Type?.SpecialType != SpecialType.System_Void))
                     && PlacementGuards.CanDiscardValue(expression, model, cancellationToken))
                 {
-                    return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false, MutationShape.Discard);
+                    return new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, MutationShape.Discard);
                 }
 
                 return PlacementGuards.CanPlaceAsExpression(expression, model, cancellationToken)
-                    ? new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description, false)
+                    ? new(expression, candidate.Replacement, expression, candidate.Replacement, candidate.MutatorId, candidate.Description)
                     : null;
         }
     }
@@ -300,62 +300,6 @@ internal static partial class MutantGenerator
         SymbolInfo symbol = model.GetSpeculativeSymbolInfo(original.SpanStart, replacement, SpeculativeBindingOption.BindAsExpression);
         return symbol.Symbol is not null || symbol.CandidateReason == CandidateReason.None;
     }
-
-    // Inline control: "// mutate-disable-next-line [ids or group.* ...] [-- reason]".
-    [GeneratedRegex(@"^//\s*mutate-disable-next-line\b(?<ids>[^\r\n]*?)(?:--.*)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex SuppressionPattern();
-
-    /// <summary>Maps a (0-based) line to the mutator patterns disabled on it; null means all mutators.</summary>
-    internal static Dictionary<int, string[]?> ReadSuppressions(SyntaxNode root, SyntaxTree tree)
-    {
-        var map = new Dictionary<int, string[]?>();
-        foreach (SyntaxTrivia trivia in root.DescendantTrivia())
-        {
-            if (!trivia.IsKind(SyntaxKind.SingleLineCommentTrivia))
-            {
-                continue;
-            }
-
-            Match match = SuppressionPattern().Match(trivia.ToString());
-            if (!match.Success)
-            {
-                continue;
-            }
-
-            string[] ids = match.Groups["ids"].Value.Split([' ', ',', '\t'], StringSplitOptions.RemoveEmptyEntries);
-            int line = tree.GetLineSpan(trivia.Span).StartLinePosition.Line + 1;
-            map[line] = ids.Length == 0 ? null : ids;
-        }
-
-        return map;
-    }
-
-    // The same in a .razor or .cshtml file: a C# comment in @code, or "@* mutate-disable-next-line ... *@" in markup.
-    [GeneratedRegex(@"^\s*(?://|@\*)\s*mutate-disable-next-line\b(?<ids>.*?)(?:--.*)?(?:\*@\s*)?$", RegexOptions.CultureInvariant)]
-    private static partial Regex RazorSuppressionPattern();
-
-    private static Dictionary<int, string[]?> ReadSuppressions(RazorDocument razor)
-    {
-        var map = new Dictionary<int, string[]?>();
-        foreach (TextLine line in razor.Text.Lines)
-        {
-            Match match = RazorSuppressionPattern().Match(line.ToString());
-            if (match.Success)
-            {
-                string[] ids = match.Groups["ids"].Value.Split([' ', ',', '\t'], StringSplitOptions.RemoveEmptyEntries);
-                map[line.LineNumber + 1] = ids.Length == 0 ? null : ids;
-            }
-        }
-
-        return map;
-    }
-
-    internal static bool IsSuppressed(Dictionary<int, string[]?> suppressions, SyntaxTree tree, SyntaxNode node, string mutatorId) =>
-        IsSuppressed(suppressions, tree.GetLineSpan(node.Span).StartLinePosition.Line, mutatorId);
-
-    private static bool IsSuppressed(Dictionary<int, string[]?> suppressions, int line, string mutatorId) =>
-        suppressions.TryGetValue(line, out string[]? patterns)
-        && (patterns is null || patterns.Any(p => MutatorPattern.Matches(p, mutatorId)));
 }
 
 /// <summary>Matches mutator ids against patterns: an exact id, <c>group.*</c>, or <c>*</c>.</summary>

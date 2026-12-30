@@ -22,8 +22,9 @@ public static class ReportFormats
     /// A Markdown summary: the score against the thresholds, each outcome as a count and a percentage of the
     /// mutants, what is not counted as a mutant, and every surviving mutant as a table row. Short enough to post as a pull request comment; the full
     /// detail stays in the JSON and HTML reports. <paramref name="thresholds"/> defaults to the report's own.
+    /// Without <paramref name="silent"/>, survivors that <c>.editorconfig</c> makes silent have no row.
     /// </summary>
-    public static string Markdown(MutationReport report, int maxSurvivors = 50, MutationThresholds? thresholds = null)
+    public static string Markdown(MutationReport report, int maxSurvivors = 50, MutationThresholds? thresholds = null, bool silent = true)
     {
         thresholds = ThresholdsFor(report, thresholds);
         MutationScore score = report.Score;
@@ -102,7 +103,7 @@ public static class ReportFormats
         }
 
         var survivors = report.Projects
-            .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (File: f.Path, Mutant: m))))
+            .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived && (silent || m.Severity != SurvivorSeverity.Silent)).Select(m => (File: f.Path, Mutant: m))))
             .ToList();
         if (survivors.Count > 0)
         {
@@ -113,7 +114,7 @@ public static class ReportFormats
             text.AppendLine("| --- | --- | --- | ---: |");
             foreach ((string file, Mutant mutant) in survivors.Take(maxSurvivors))
             {
-                text.AppendLine(s_invariant, $"| `{Cell(file)}:{mutant.Location.StartLine}` | `{Cell(mutant.OriginalText)}` → `{Cell(mutant.ReplacementText)}` | {mutant.MutatorId}{(mutant.Static ? " (static)" : "")} | {mutant.CoveringTests} |");
+                text.AppendLine(s_invariant, $"| `{Cell(file)}:{mutant.Location.StartLine}` | `{Cell(mutant.OriginalText)}` → `{Cell(mutant.ReplacementText)}` | {mutant.MutatorId}{(mutant.Static ? " (static)" : "")}{SeverityNote(mutant)} | {mutant.CoveringTests} |");
             }
 
             if (survivors.Count > maxSurvivors)
@@ -518,6 +519,13 @@ public static class ReportFormats
         html.AppendLine("</table>");
     }
 
+    /// <summary>What to write after a survivor whose severity is not the default.</summary>
+    public static string SeverityNote(Mutant mutant)
+    {
+        ArgumentNullException.ThrowIfNull(mutant);
+        return mutant.Severity is { } severity ? $" [{severity.ToString().ToLowerInvariant()}]" : "";
+    }
+
     private static void WriteMutants(StringBuilder html, int line, List<Mutant> mutants, bool hidden = false)
     {
         html.AppendLine(s_invariant, $"<tr class=\"mutants\"{(hidden ? " hidden" : "")}><td class=\"n\"></td><td class=\"b\"></td><td><ul>");
@@ -536,6 +544,11 @@ public static class ReportFormats
             if (mutant.Static)
             {
                 detail += (detail.Length > 0 ? " · " : "") + "static (code that runs once per process)";
+            }
+
+            if (mutant.Severity is { } severity)
+            {
+                detail += (detail.Length > 0 ? " · " : "") + $"{severity.ToString().ToLowerInvariant()} in .editorconfig";
             }
 
             if (mutant.Reused)

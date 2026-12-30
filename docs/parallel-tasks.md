@@ -117,7 +117,7 @@ public async Task A_runner_that_breaks_ends_the_run()
 
 - `await Task.WhenAll(a, b)` followed by `await a` and `await b` (or `a.Result`): the later lines wait for the tasks anyway, so `WhenAny` changes
   nothing but which exception comes first. Use the array `WhenAll` returns, or leave the mutant out with
-  `// mutate-disable-next-line async.whenall-to-whenany` (C#).
+  `// mutate-disable-next-line async.whenall-to-whenany`.
 - A list that never has more than one task or item in the tests: add a case with two.
 
 ## What is left alone

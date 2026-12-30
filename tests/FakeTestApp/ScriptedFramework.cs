@@ -83,7 +83,7 @@ internal sealed class ScriptedFramework : ITestFramework, IDataProducer
             case "skipped":
                 return new SkippedTestNodeStateProperty("later");
             case "environment":
-                string[] names = ["MUTATE_CONTROL_FILE", "MUTATE_ACTIVE_MUTANT", "MUTATE_CAPTURE_COVERAGE", "DOTNET_TieredPGO",
+                string[] names = ["MUTATE_CONTROL_FILE", "MUTATE_ACTIVE_MUTANT", "MUTATE_CAPTURE_COVERAGE", "DOTNET_TieredPGO", "DOTNET_GCgen0size",
                     "TUNIT_DISABLE_HTML_REPORTER", "TUNIT_DISABLE_JSON_REPORT", "TUNIT_DISABLE_GITHUB_REPORTER", "TUNIT_DISABLE_JUNIT_REPORTER", "TUNIT_DISABLE_ARTIFACT_UPLOAD"];
                 return new FailedTestNodeStateProperty(string.Join(';', names.Select(n => $"{n}={Environment.GetEnvironmentVariable(n)}")));
             case "waits-for-cancel":

@@ -1,9 +1,11 @@
+using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Emit;
 using MutateNet.Core;
+using MutateNet.CSharp.Exclusions;
 using MutateNet.CSharp.Il;
 using MutateNet.CSharp.Mutators;
 using MutateNet.CSharp.Placement;
@@ -59,6 +61,15 @@ public sealed class CSharpMutationResult
 
     /// <summary>Mutants the equivalent-mutant filters dropped: generated, never placed, not in <see cref="Mutants"/>.</summary>
     public IReadOnlyList<EquivalentMutant> EquivalentMutants { get; init; } = [];
+
+    /// <summary>What attributes and Stryker's comments leave out. The mutants know it already; the names are still to be checked.</summary>
+    public IReadOnlyList<MutantExclusion> Exclusions { get; init; } = [];
+
+    /// <summary>What is wrong with those.</summary>
+    public IReadOnlyList<ExclusionProblem> ExclusionProblems { get; init; } = [];
+
+    /// <summary>The same with the comments of the mutated files.</summary>
+    internal MutantExclusions LeftOut { get; init; } = new([]);
 
     /// <summary>Things worth telling the user that did not stop the emit (set by <see cref="MutationEngine.Emit"/>).</summary>
     public IReadOnlyList<string> Warnings { get; internal set; } = [];
@@ -176,6 +187,36 @@ public static class MutationEngine
             });
         }
 
+        Dictionary<SyntaxTree, RazorDocument> documents = razorByTree.ToDictionary(r => allTrees[r.Key], r => r.Value);
+        var exclusions = new List<MutantExclusion>();
+        var exclusionProblems = new List<ExclusionProblem>();
+        MutantExclusions leftOut;
+        using (timings.Measure("exclusions"))
+        {
+            (IReadOnlyList<MutantExclusion> attributes, IReadOnlyList<ExclusionProblem> problems) = new AttributeExclusions(
+                compilation,
+                tree => documents.TryGetValue(tree, out RazorDocument? document) ? fileFilter.RelativePath(document.Path) : ReportPath(tree, fileFilter, options.GeneratorOutput),
+                documents,
+                cancellationToken).Find();
+            exclusions.AddRange(attributes);
+            exclusionProblems.AddRange(problems);
+            var comments = new List<MutantExclusion>();
+            for (int i = 0; i < targets.Length; i++)
+            {
+                SyntaxTree tree = allTrees[targets[i]];
+                comments.AddRange(SuppressionComments.Read(relativePaths[i], (razor[i]?.Text ?? tree.GetText(cancellationToken)).ToString()).Exclusions);
+                if (razor[i] is null)
+                {
+                    (IReadOnlyList<MutantExclusion> stryker, problems) = StrykerComments.Find(relativePaths[i], tree, cancellationToken);
+                    exclusions.AddRange(stryker);
+                    exclusionProblems.AddRange(problems);
+                }
+            }
+
+            leftOut = new MutantExclusions(exclusions.Concat(comments));
+        }
+
+        var ignoredMethods = new IgnoredMethods(options.Filter.IgnoreMethods);
         var equivalentMutants = new List<EquivalentMutant>();
         for (int i = 0; i < targets.Length; i++)
         {
@@ -201,15 +242,26 @@ public static class MutationEngine
             placed[i] = new(perTree[i].Count);
             for (int j = 0; j < perTree[i].Count; j++)
             {
-                GeneratedMutation mutation = perTree[i][j];
+                GeneratedMutation mutation = perTree[i][j] with { LeftOut = LeftOut(tree, razor[i], relativePaths[i], perTree[i][j]) };
                 int id = options.FirstMutantId + mutants.Count;
                 Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, lazyState[i].IsKeptFromFilling(mutation.Mutated));
                 mutants.Add(mutant);
-                if (!mutation.Suppressed)
+                if (mutation.LeftOut is null)
                 {
                     placed[i].Add((id, mutation));
                 }
             }
+        }
+
+        string? LeftOut(SyntaxTree tree, RazorDocument? document, string path, GeneratedMutation mutation)
+        {
+            if (ignoredMethods.Find(mutation.Mutated) is { } pattern)
+            {
+                return MethodPattern.Reason(pattern);
+            }
+
+            SourceLocation place = Locate(tree, document, mutation);
+            return leftOut.Find(path, place.StartLine, place.StartColumn, mutation.MutatorId) is { Enables: false } exclusion ? exclusion.StatusReason : null;
         }
 
         // The mutants of a static field are covered by the tests that read it, where every read is known.
@@ -252,6 +304,9 @@ public static class MutationEngine
             Compilation = mutated,
             Mutants = mutants,
             EquivalentMutants = equivalentMutants,
+            Exclusions = exclusions,
+            ExclusionProblems = exclusionProblems,
+            LeftOut = leftOut,
             UnresolvedErrors = [],
             RollbackRounds = 0,
             State = new RollbackState(allTrees, targets, placed, placedTrees, reads, coveredByReads, options.MaxRollbackRounds, options.FirstMutantId, interceptors),
@@ -321,18 +376,23 @@ public static class MutationEngine
                 continue;
             }
 
-            foreach (Diagnostic diagnostic in emit.Diagnostics)
-            {
-                if (diagnostic.Severity != DiagnosticSeverity.Error)
-                {
-                    continue;
-                }
-
-                int[] culprits = diagnostic.Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
-                    ? Attribute(diagnostic, errorTree.GetRoot(cancellationToken), ids => Failing(result, treeIndex, ids, cancellationToken))
-                    : Interceptors.CallOf(diagnostic, result.Compilation, cancellationToken) is { } intercepted
+            // Finding the mutants to blame compiles a member again and again, so the errors are looked at side by side. Several errors
+            // in one member have the same mutants to look through: those are looked through once.
+            Diagnostic[] errors = [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)];
+            var isolated = new ConcurrentDictionary<(int Tree, string Ids), Lazy<int[]>>();
+            int[] Isolate(int tree, int[] ids) => isolated.GetOrAdd(
+                (tree, string.Join(',', ids)),
+                _ => new Lazy<int[]>(() => Failing(ids, some => MemberFails(result, tree, some, cancellationToken)))).Value;
+            var blamed = new int[errors.Length][];
+            Parallel.For(0, errors.Length, new ParallelOptions { CancellationToken = cancellationToken, MaxDegreeOfParallelism = Environment.ProcessorCount }, i =>
+                blamed[i] = errors[i].Location.SourceTree is { } errorTree && placedIndex.TryGetValue(errorTree, out int treeIndex)
+                    ? Attribute(errors[i], errorTree.GetRoot(cancellationToken), ids => Isolate(treeIndex, ids))
+                    : Interceptors.CallOf(errors[i], result.Compilation, cancellationToken) is { } intercepted
                         ? MutantsAround(intercepted.Call)
-                        : [];
+                        : []);
+
+            foreach ((Diagnostic diagnostic, int[] culprits) in errors.Zip(blamed))
+            {
                 if (culprits.Length == 0)
                 {
                     unresolved.Add(diagnostic);
@@ -346,7 +406,7 @@ public static class MutationEngine
 
             if (unresolved.Count > 0 || toDrop.Count == 0 || result.RollbackRounds >= state.MaxRounds)
             {
-                result.UnresolvedErrors = unresolved.Count > 0 ? unresolved : [.. emit.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error)];
+                result.UnresolvedErrors = unresolved.Count > 0 ? unresolved : errors;
                 return new CSharpEmitOutcome(false, result.UnresolvedErrors);
             }
 
@@ -435,31 +495,17 @@ public static class MutationEngine
             trees.TryAdd(tree.FilePath, tree);
         }
 
-        bool IsGeneratorOutput(SyntaxTree tree) =>
-            state.GeneratorOutput?.Contains(tree.FilePath) ?? !Path.IsPathFullyQualified(tree.FilePath);
-
-        string ReportPath(SyntaxTree tree)
-        {
-            if (!IsGeneratorOutput(tree))
-            {
-                return state.Files.RelativePath(tree);
-            }
-
-            // <generator assembly>/<generator type>/<hint name>, wherever the load put it.
-            string[] parts = tree.FilePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
-            return "generated/" + string.Join('/', parts[Math.Max(0, parts.Length - 3)..]);
-        }
-
+        bool IsFromGenerator(SyntaxTree tree) => IsGeneratorOutput(tree, state.GeneratorOutput);
         var request = new IlRewriteRequest
         {
             Mode = state.Mode,
             FirstId = state.FirstMutantId + state.Mutants.Count,
             Trees = trees,
-            IsGenerated = tree => IsGeneratorOutput(tree) || FileFilter.IsGenerated(tree, cancellationToken),
+            IsGenerated = tree => IsFromGenerator(tree) || FileFilter.IsGenerated(tree, cancellationToken),
             // A file mutated in source is never mutated again in IL: its IL holds the source mutants' switches.
             IsIncluded = (tree, path) => !state.SourceMutated.Contains(tree.FilePath)
-                && state.Files.IncludesPath(path) && (IsGeneratorOutput(tree) || !path.StartsWith("../", StringComparison.Ordinal)),
-            ReportPath = ReportPath,
+                && state.Files.IncludesPath(path) && (IsFromGenerator(tree) || !path.StartsWith("../", StringComparison.Ordinal)),
+            ReportPath = tree => ReportPath(tree, state.Files, state.GeneratorOutput),
             Enabled = MutatorSelection.For(state.Filter),
             ReferenceDirectories = [.. result.Compilation.References
                 .OfType<PortableExecutableReference>()
@@ -480,6 +526,21 @@ public static class MutationEngine
             result.Warnings = [$"IL mutation failed, so only source mutants are tested: {exception.GetType().Name}: {exception.Message}"];
             return (assembly, pdb);
         }
+    }
+
+    private static bool IsGeneratorOutput(SyntaxTree tree, IReadOnlySet<string>? generatorOutput) =>
+        generatorOutput?.Contains(tree.FilePath) ?? !Path.IsPathFullyQualified(tree.FilePath);
+
+    /// <summary>A tree's path in reports; for a generator's, <c>generated/&lt;generator assembly>/&lt;generator type>/&lt;hint name></c>, wherever the load put it.</summary>
+    private static string ReportPath(SyntaxTree tree, FileFilter files, IReadOnlySet<string>? generatorOutput)
+    {
+        if (!IsGeneratorOutput(tree, generatorOutput))
+        {
+            return files.RelativePath(tree);
+        }
+
+        string[] parts = tree.FilePath.Replace('\\', '/').Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return "generated/" + string.Join('/', parts[Math.Max(0, parts.Length - 3)..]);
     }
 
     /// <summary>
@@ -595,28 +656,47 @@ public static class MutationEngine
     /// one that makes the member fail is taken out again: two mutants that are never active at once can still break the
     /// compiler's flow analysis together ("if (true)" and an emptied "{ return; }" leave a variable unassigned).
     /// </summary>
-    private static int[] Failing(CSharpMutationResult result, int treeIndex, int[] ids, CancellationToken cancellationToken)
+    /// <remarks>
+    /// <paramref name="fails"/> compiles the member with some of the mutants, which takes up to a second in a large file. More
+    /// mutants never repair an error, so the next one to take out is found by halving, not by trying each.
+    /// </remarks>
+    internal static int[] Failing(int[] ids, Func<IReadOnlyCollection<int>, bool> fails)
     {
         var failing = new List<int>();
         var kept = new List<int>();
-        foreach (int id in ids.Order())
+        int[] left = [.. ids.Distinct().Order()];
+        while (left.Length > 0 && fails([.. kept, .. left]))
         {
-            kept.Add(id);
-            if (MemberFails(result, treeIndex, kept, cancellationToken))
+            // The first that fails is after the mutants known to pass, and not after the end of those known to fail.
+            int pass = 0;
+            int fail = left.Length;
+            while (fail - pass > 1)
             {
-                kept.RemoveAt(kept.Count - 1);
-                failing.Add(id);
+                int middle = (pass + fail) / 2;
+                if (fails([.. kept, .. left[..middle]]))
+                {
+                    fail = middle;
+                }
+                else
+                {
+                    pass = middle;
+                }
             }
+
+            kept.AddRange(left[..pass]);
+            failing.Add(left[pass]);
+            left = left[fail..];
         }
 
         return [.. failing];
     }
 
     /// <summary>Whether the member that holds <paramref name="ids"/> has compile errors when only they are placed.</summary>
-    private static bool MemberFails(CSharpMutationResult result, int treeIndex, List<int> ids, CancellationToken cancellationToken)
+    private static bool MemberFails(CSharpMutationResult result, int treeIndex, IReadOnlyCollection<int> ids, CancellationToken cancellationToken)
     {
         RollbackState state = result.State;
-        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => ids.Contains(p.Id))], [], state.CoveredByReads, cancellationToken);
+        HashSet<int> wanted = [.. ids];
+        SyntaxTree single = PlaceTree(state.AllTrees[state.Targets[treeIndex]], [.. state.Placed[treeIndex].Where(p => wanted.Contains(p.Id))], [], state.CoveredByReads, cancellationToken);
         SemanticModel model = result.Compilation.ReplaceSyntaxTree(state.PlacedTrees[treeIndex], single).GetSemanticModel(single);
         SyntaxNode[] sites = [.. single.GetRoot(cancellationToken).GetAnnotatedNodes(MutantPlacer.SiteAnnotationKind)];
         MemberDeclarationSyntax member = MemberOf(sites[0])!;
@@ -626,8 +706,9 @@ public static class MutationEngine
     private static MemberDeclarationSyntax? MemberOf(SyntaxNode node) =>
         node.FirstAncestorOrSelf<MemberDeclarationSyntax>(m => m is not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
 
-    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation, bool needsFreshHost) =>
-        new()
+    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation, bool needsFreshHost)
+    {
+        var mutant = new Mutant
         {
             Id = id,
             Key = key,
@@ -638,10 +719,16 @@ public static class MutationEngine
             OriginalText = OriginalText(razor, mutation),
             ReplacementText = ReplacementText(mutation),
             RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
-            Status = mutation.Suppressed ? MutantStatus.Ignored : MutantStatus.Pending,
-            StatusReason = mutation.Suppressed ? "Disabled by a mutate-disable-next-line comment." : null,
+            Status = MutantStatus.Pending,
             NeedsFreshHost = needsFreshHost || LeftoverTasks.Leaves(mutation.MutatorId),
         };
+        if (mutation.LeftOut is { } reason)
+        {
+            mutant.Suppress(reason);
+        }
+
+        return mutant;
+    }
 
     /// <summary>Where the mutated code is written: in the tree, or in the <c>.razor</c> file the tree was generated from.</summary>
     private static SourceLocation Locate(SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation)

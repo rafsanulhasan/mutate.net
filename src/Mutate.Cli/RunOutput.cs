@@ -121,7 +121,7 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : 
 
     /// <summary>
     /// The exit code of a run that produced a report and no project failed: incomplete, then score below break,
-    /// then survivors with --fail-on-survivors, else success. Says why on <paramref name="error"/>.
+    /// then survivors that <c>.editorconfig</c> makes an error, or any but the silent ones and the suggestions with --fail-on-survivors, else success. Says why on <paramref name="error"/>.
     /// </summary>
     public int ScoreExitCode(MutationReport report, MutationThresholds thresholds, TextWriter error)
     {
@@ -137,9 +137,16 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : 
             return CliApp.ScoreBelowBreak;
         }
 
-        if (FailOnSurvivors && report.Score.Survived > 0)
+        Mutant[] survivors = [.. report.Projects.SelectMany(p => p.Files.SelectMany(f => f.Mutants)).Where(m => m.Status == MutantStatus.Survived)];
+        if (survivors.Count(m => m.Severity == SurvivorSeverity.Error) is > 0 and var errors)
         {
-            error.WriteLine($"{report.Score.Survived} mutant(s) survived and --fail-on-survivors is set. Exiting with code {CliApp.SurvivorsFound}.");
+            error.WriteLine($"{errors} mutant(s) survived that .editorconfig makes an error. Exiting with code {CliApp.SurvivorsFound}.");
+            return CliApp.SurvivorsFound;
+        }
+
+        if (FailOnSurvivors && survivors.Count(m => m.Severity is not (SurvivorSeverity.Silent or SurvivorSeverity.Suggestion)) is > 0 and var survived)
+        {
+            error.WriteLine($"{survived} mutant(s) survived and --fail-on-survivors is set. Exiting with code {CliApp.SurvivorsFound}.");
             return CliApp.SurvivorsFound;
         }
 
@@ -281,11 +288,15 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : 
     /// <summary>A surviving mutant with the project and file it is in.</summary>
     internal sealed record SurvivorRow(ReportProject Project, ReportFile File, Mutant Mutant);
 
-    /// <summary>Every surviving mutant of a report, by project, file and line.</summary>
+    /// <summary>True for a survivor that is shown outside the report files too: <c>.editorconfig</c> does not make it silent.</summary>
+    internal static bool IsShown(Mutant mutant) => mutant is { Status: MutantStatus.Survived, Severity: not SurvivorSeverity.Silent };
+
+    /// <summary>The surviving mutants of a report that are not silent: errors first, then by project, file and line.</summary>
     internal static IEnumerable<SurvivorRow> Survivors(MutationReport? report) =>
         report is null ? [] : report.Projects
-            .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => new SurvivorRow(p, f, m))))
-            .OrderBy(r => r.Project.Name, StringComparer.Ordinal)
+            .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(IsShown).Select(m => new SurvivorRow(p, f, m))))
+            .OrderByDescending(r => r.Mutant.Severity == SurvivorSeverity.Error)
+            .ThenBy(r => r.Project.Name, StringComparer.Ordinal)
             .ThenBy(r => r.File.Path, StringComparer.Ordinal)
             .ThenBy(r => r.Mutant.Location.StartLine)
             .ThenBy(r => r.Mutant.Id);
@@ -300,6 +311,11 @@ internal sealed class RunRecord(TextWriter stdout, TimeProvider? time = null) : 
         json.WriteNumber("line", row.Mutant.Location.StartLine);
         json.WriteNumber("column", row.Mutant.Location.StartColumn);
         json.WriteString("mutator", row.Mutant.MutatorId);
+        if (row.Mutant.Severity is { } severity)
+        {
+            json.WriteString("severity", severity.ToString());
+        }
+
         json.WriteString("original", row.Mutant.OriginalText);
         json.WriteString("replacement", row.Mutant.ReplacementText);
         json.WriteEndObject();

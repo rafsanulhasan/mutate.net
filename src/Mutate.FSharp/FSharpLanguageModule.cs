@@ -94,6 +94,8 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         Func<string, bool> enabled = FSharpMutators.Selection(request.Filter);
         var files = new List<SourceFile>();
         var mutants = new List<Mutant>();
+        IReadOnlyList<MutantExclusion> exclusions;
+        IReadOnlyList<ExclusionProblem> exclusionProblems;
         using (timings.Measure("analyze"))
         {
             FSharpChecker checker = FSharpChecker.Create(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
@@ -105,21 +107,31 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             // and saves one: without it, changes that do not fit their types surface as errors of a first compile.
             Task<(FSharpSymbols Symbols, string? Warning)> checking = Task.Run(() => CheckTypes(checker, project, command, cancellationToken), cancellationToken);
             var parsedFiles = new List<(string Source, string Relative, string Text, ParsedInput Tree)>();
+            var suppressing = new List<(string File, ParsedInput Tree)>(); // files that are not mutated can hold what counts for the others
             foreach (string source in fsSources)
             {
                 string relative = Glob.Normalize(Path.GetRelativePath(projectDirectory, source));
-                if (!filter.Includes(relative) || !File.Exists(source))
+                if (!File.Exists(source))
                 {
                     continue;
                 }
 
                 string text = await File.ReadAllTextAsync(source, cancellationToken);
+                bool included = filter.Includes(relative);
+                if (!included && !text.Contains("ExcludeFromMutationCoverage", StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
                 FSharpParseFileResults parsed = Parse(checker, source, text, parsing.Item1, cancellationToken);
                 if (parsed.ParseHadErrors)
                 {
                     warnings.Add($"{relative} has syntax errors; it is not mutated.");
+                    continue;
                 }
-                else
+
+                suppressing.Add((relative, parsed.ParseTree));
+                if (included)
                 {
                     parsedFiles.Add((source, relative, text, parsed.ParseTree));
                 }
@@ -131,7 +143,8 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
                 warnings.Add(warning);
             }
 
-            List<FSharpCandidate>[] found = [.. parsedFiles.Select(f => FSharpSchemata.Nestable(FSharpMutantFinder.Find(f.Tree, f.Text, symbols, enabled)))];
+            (exclusions, exclusionProblems) = new AttributeExclusions(symbols).Find(suppressing);
+            List<FSharpCandidate>[] found = [.. parsedFiles.Select(f => FSharpSchemata.Nestable(FSharpMutantFinder.Find(f.Tree, f.Text, symbols, enabled, request.Filter.IgnoreMethods)))];
             await Parallel.ForAsync(0, found.Length, cancellationToken, (i, token) =>
             {
                 found[i] = Placeable(found[i], placed => !Parse(checker, parsedFiles[i].Source, FSharpSchemata.Place(parsedFiles[i].Text, placed).Text, parsing.Item1, token).ParseHadErrors);
@@ -168,7 +181,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             Dictionary<string, (SourceFile File, List<PlacedMutant> Placed)> placedByPath = new(PathComparer);
             foreach (SourceFile file in files)
             {
-                (string text, List<PlacedMutant> placed) = FSharpSchemata.Place(file.Text, [.. file.Mutants.Where(m => !skipped.ContainsKey(m.Mutant.Id)).Select(m => (m.Candidate, m.Mutant.Id))]);
+                (string text, List<PlacedMutant> placed) = FSharpSchemata.Place(file.Text, [.. file.Mutants.Where(m => !m.Mutant.Suppressed && !skipped.ContainsKey(m.Mutant.Id)).Select(m => (m.Candidate, m.Mutant.Id))]);
                 Directory.CreateDirectory(Path.GetDirectoryName(file.MutatedPath)!);
                 await File.WriteAllTextAsync(file.MutatedPath, text, cancellationToken);
                 placedByPath[file.MutatedPath] = (file, placed);
@@ -222,6 +235,8 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             Mutants = mutants,
             ArtifactPath = artifact,
             Warnings = warnings,
+            Exclusions = exclusions,
+            ExclusionProblems = exclusionProblems,
             Timings = timings,
             TargetFramework = framework,
             OtherTargetFrameworks = framework is null ? [] : [.. frameworks.Where(f => f != framework)],
@@ -299,7 +314,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
         (string, string, string) identity = (line, original, candidate.MutatorId);
         int occurrence = occurrences.TryGetValue(identity, out int seen) ? seen + 1 : 0;
         occurrences[identity] = occurrence;
-        return new Mutant
+        var mutant = new Mutant
         {
             Id = id,
             Key = MutantKeyBuilder.Create().Append("fsharp").Append(relative).Append(line).Append(original).Append(MutatorVersions.KeyOf(candidate.MutatorId)).Append(occurrence).Build(),
@@ -313,6 +328,12 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             NeedsFreshHost = candidate.NeedsFreshHost || LeftoverTasks.Leaves(candidate.MutatorId),
             Status = MutantStatus.Pending,
         };
+        if (candidate.IgnoredMethod is { } pattern)
+        {
+            mutant.Suppress(MethodPattern.Reason(pattern));
+        }
+
+        return mutant;
     }
 
     private static (int Line, int Column) LineColumn(int[] lineStarts, int offset)

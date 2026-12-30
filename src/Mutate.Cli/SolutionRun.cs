@@ -247,6 +247,7 @@ internal static class SolutionRun
         }
 
         int nextId = 1;
+        var leftOut = new LeftOutMutants(host.CurrentDirectory);
         foreach (Target target in targets)
         {
             if (runTests && target.Tests.All(testFailures.ContainsKey))
@@ -297,12 +298,9 @@ internal static class SolutionRun
                     steps.Detail(line);
                 }
 
-                target.Result = result;
+                target.Result = leftOut.Apply(result, filter);
                 target.Errors.AddRange(result.Errors);
-                if (result.Mutants.Count > 0)
-                {
-                    nextId = result.Mutants.Max(m => m.Id) + 1;
-                }
+                nextId = Math.Max(nextId, result.LastMutantId + 1);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -330,6 +328,11 @@ internal static class SolutionRun
         }
 
         if (!context.Run.IsPart && !CliApp.CheckPatterns(context.Run, error))
+        {
+            return CliApp.UsageError;
+        }
+
+        if (!leftOut.Check(error))
         {
             return CliApp.UsageError;
         }
@@ -620,7 +623,7 @@ internal static class SolutionRun
         SchedulerOptions baseOptions = context.Options.Scheduler;
         StepReporter steps = context.Steps;
         Mutant[] mutants = [.. mutated.SelectMany(t => t.Result!.Mutants)];
-        int mutantCount = mutants.Max(m => m.Id);
+        int mutantCount = mutated.Max(t => t.Result!.LastMutantId);
         LoopGuards? guards = context.Options.Guards ? new LoopGuards(mutantCount) : null;
 
         // Which project each mutant id belongs to.
@@ -980,7 +983,8 @@ internal static class SolutionRun
             text.Append(CliApp.AuditLines(testing));
 
             var survivors = report.Projects
-                .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(m => m.Status == MutantStatus.Survived).Select(m => (Project: p.Name, File: f.Path, Mutant: m))))
+                .SelectMany(p => p.Files.SelectMany(f => f.Mutants.Where(RunRecord.IsShown).Select(m => (Project: p.Name, File: f.Path, Mutant: m))))
+                .OrderByDescending(s => s.Mutant.Severity == SurvivorSeverity.Error)
                 .ToList();
             if (survivors.Count > 0)
             {
@@ -988,7 +992,7 @@ internal static class SolutionRun
                 text.AppendLine("Survived:");
                 foreach (var (project, file, mutant) in survivors.Take(20))
                 {
-                    text.AppendLine(CultureInfo.InvariantCulture, $"  {project}/{file}:{mutant.Location.StartLine}  {mutant.OriginalText} -> {mutant.ReplacementText}  ({mutant.MutatorId})");
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  {project}/{file}:{mutant.Location.StartLine}  {mutant.OriginalText} -> {mutant.ReplacementText}  ({mutant.MutatorId}){ReportFormats.SeverityNote(mutant)}");
                 }
             }
         }

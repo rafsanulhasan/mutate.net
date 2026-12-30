@@ -40,7 +40,7 @@ public sealed class ArchitectureMutatorTests : IDisposable
         CSharpCompilation compilation = TestCompiler.Compile(source);
         string path = Emit(compilation);
         (List<Mutant> mutants, IAssemblyVariants? variants) = ArchitectureEngine.Generate(
-            compilation, path, [], new FileFilter(null, filter), MutatorSelection.For(filter), 5, TestContext.Current.CancellationToken);
+            compilation, path, [], new FileFilter(null, filter), MutatorSelection.For(filter), TestCompiler.Comments(compilation), 5, TestContext.Current.CancellationToken);
         return (mutants, mutant => ModuleDefinition.ReadModule(new MemoryStream(variants!.Create(mutant.Id, path).Assembly)));
     }
 

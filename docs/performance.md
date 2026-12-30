@@ -116,7 +116,7 @@ What changed:
 | | mutants | 29.9 s | 23.4 s |
 | | total | 94 s | 37 s |
 | 10,200 tests, `--test-filter "Big.Tests.Calc1?Tests.*" --mutate "Calc1?.cs"` (340 tests, 350 mutants) | coverage | ~76 min (no filter: every test) | 6.2 s |
-| | total | | 86 s |
+| | total | | 84 s |
 | mutate.net's Mutate.Core with its 93 tests, 1,278 mutants | coverage | 5.3 s | 3.6 s |
 | | total | 45.0 s | 38.5 s |
 
@@ -396,7 +396,8 @@ where time is still lost:
   added when memory is over 70% full or when `--concurrency` is given. The run prints it: "23% of the cores were busy: running 4 at
   once from here on". The Bank takes 69 s instead of 261 s in Rust, 57 s instead of 209 s in Go, 256 s instead of 928 s in Python
   and 215 s instead of 387 s for the React module (2026-12-23).
-- **Vitest is still behind StrykerJS:** 207 s against 162 s on the React module, 56 s against 39 s on the Calculator (2026-12-27).
+- **Vitest was behind StrykerJS (fixed):** 207 s against 162 s on the React module, 56 s against 39 s on the Calculator (2026-12-27). See
+  [what preview 9 changed](#speed-and-memory-in-preview-9).
 - **C++ waits for the compiler.** The Calculator takes 30.4 s, of which 17 s is compiling, with the build for code coverage next to it; Mull needs
   16.7 s in all. The Bank compiles twice, 72 s and 95 s of its 4 min 53 s, because the mutants that do not compile are only known after the first
   build. C compiles in about a second.
@@ -405,7 +406,7 @@ where time is still lost:
 - **The fixes from [self-mutation](self-mutation.md) cost no time:** the code before and after them took the same time on one
   machine, 25 to 28 s and 27 to 28 s on the C# Calculator with its unit tests, 6.5 s on the Rust and 10 s on the Python Calculator.
 - **Time limits:** 67 mutants of the TypeScript Calculator never end. In 14 of them the changed code is outside the loop, so the
-  hit limit does not see them and each waits 5 s.
+  hit limit does not see them and each waits 5 s. Preview 9 finds these loops too.
 
 ## What Mutato shows
 
@@ -455,6 +456,64 @@ the start: the system can then end mutate.net itself, which no program can repor
 
 What is left on fast unit tests is the request itself: Mutato calls xUnit inside its worker process, and mutate.net sends each request over
 Microsoft.Testing.Platform.
+
+## Speed and memory in Preview 9
+
+Medians of three runs each on one Linux machine with 4 cores (2026-12-29 and 30), except for the loading times, one run each, and
+preview8 on the React module, two runs. The raw results are in
+`bench/results/2026-12-30-speed-memory.jsonl`. The other tables on these pages still show preview8.
+
+| What | Preview 8 | Preview 9 | StrykerJS 10.2.0 |
+| --- | ---: | ---: | ---: |
+| TypeScript Calculator, whole run | 57.2 s | 45.4 s | 48.0 s |
+| the same, per mutant | 79 ms | 63 ms | 73 ms |
+| the same, peak memory | 5.3 GB | 1.4 GB | 1.9 GB |
+| Bank React module, whole run | 208.5 s | 153.5 s | 176.5 s |
+| the same, per mutant | 465 ms | 343 ms | 477 ms |
+| `Bank.Application`, all tests | 84 s | 85 s | |
+| the same, peak memory | 5.4 GB | 3.7 GB | |
+| C# Calculator, whole run | 16.2 s | 24.7 s | |
+| the same, peak memory | 2.7 GB | 2.1 GB | |
+| Loading `Mutate.Cli` (its mutants made and compiled) | 6 min 48 s | 41 s | |
+| Loading `Mutate.Core`, `Mutate.CSharp`, `Mutate.Mtp` | 34 to 43 s | 17 to 24 s | |
+
+mutate.net makes 721 and 448 mutants there, StrykerJS 654 and 370. Every mutant ends as before; only killed against hit limit moves, as from run to run.
+
+What changed:
+
+- **Vitest ran on after a failure, into endless loops.** It puts the test files of a run in an order of its own, and a request to stop comes too late when the next
+  test never ends. 14 mutants of the Calculator waited for the time limit although a test had found them. The files now run in mutate.net's order, and the test
+  process stops itself at the first failure. That was most of the memory too: such loops fill it.
+- **Node.js keeps the compiled code of Vitest,** which starts a process for each test file ([where](javascript-test-runners.md#what-happens-to-the-project)).
+- **Mutants that do not compile are found by halving.** They were taken out one by one, with a compiler run for each. Now half of a member's mutants is tried at a time,
+  on all cores.
+- **Small test hosts.** .NET lets a process fill a large part of the processor's cache before it cleans up its short-lived objects. That suits one big process, not a dozen small ones.
+  C# and F# test hosts now clean up every 16 MB. Set `DOTNET_GCgen0size` yourself, in the environment or the `.runsettings`, and yours counts.
+- **Endless loops end sooner in their [second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed).** The second looks are new in preview 9.
+  They took 28 s of the TypeScript Calculator's run at first and take 8 s now, because the loop ends itself and the warm Vitest process stays. In C#, where a new process
+  starts faster, it is 7 s instead of 8 s. They are why the C# Calculator takes longer than in preview 8: 44 of its 604 mutants never end, and the score now rests on them.
+
+### The C# Calculator on Windows
+
+The time for its mutants went from 4.3 s to 5.1 s when [the new test order](#the-tests-that-matter-first) came. That was measured with 8 of the 16 threads of a
+desktop PC (i7-11700K). On the same PC, in ten rounds with both versions side by side, the test order cost nothing: 5.5 s before it, 4.9 s after it. The PC is slower
+than it was on that day, or busier: other programs took 25 to 94% of its processor time. **4.3 s is not reached with any version there now.**
+
+The rounds did show another loss, from the code that shares scarce memory. It asked for the memory of every running test host whenever another one started, and on Windows .NET answers
+that by listing every process and thread of the machine, 9 ms each time. With two test projects and 16 hosts each, the second project
+waited until the first was done. mutate.net now asks Windows for that one process, in 0.05 ms:
+
+| Medians of 5 rounds | Before | Now |
+| --- | ---: | ---: |
+| 8 threads: mutants | 6.5 s | 5.5 s (5.5 s before the new test order, in the same rounds) |
+| 8 threads: whole run | 17.1 s | 15.8 s (15.6 s) |
+| 16 threads: coverage pass | 7.1 s | 4.7 s |
+| 16 threads: mutants | 6.7 s | 8.4 s |
+| 16 threads: whole run | 20.6 s | 19.9 s |
+
+With 16 threads the hosts now look less busy during the coverage pass, 56% instead of 92%, so the run goes up to 24 hosts, and these are more than so small a project can use.
+`--concurrency 16` avoids it. These rounds were run before the second look
+came in, which takes about 6 s of the run on 8 threads: 19.2 s in all.
 
 ## The tests that matter first
 

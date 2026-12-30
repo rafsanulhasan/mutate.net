@@ -40,6 +40,9 @@ internal sealed class TestServerProcess : IAsyncDisposable
     /// <summary>The test framework the process drives.</summary>
     public string Runner { get; private set; } = null!;
 
+    /// <summary>Whether the process has been told how often each place in the code may be passed.</summary>
+    public bool KnowsLoopLimits { get; set; }
+
     /// <summary>Starts a process and waits until its test runner is ready.</summary>
     public static async Task<TestServerProcess> StartAsync(NodeEngine engine, string root, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancellationToken)
     {

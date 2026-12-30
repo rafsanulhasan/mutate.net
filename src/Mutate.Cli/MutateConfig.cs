@@ -68,11 +68,17 @@ public sealed class MutateConfig
     /// <summary>Where the mutated assembly and the report go, relative to the config file.</summary>
     public string? Output { get; set; }
 
-    /// <summary>File globs to mutate; a leading <c>!</c> excludes.</summary>
+    /// <summary>File globs to mutate; a leading <c>!</c> excludes, and lines at the end (<c>Domain/Money.cs:10-40</c>) limit it to those.</summary>
     public List<string> Mutate { get; set; } = [];
 
     /// <summary>Mutator ids or <c>group.*</c> patterns to skip.</summary>
     public List<string> ExcludeMutators { get; set; } = [];
+
+    /// <summary>
+    /// For C# and F#: methods whose calls get no mutants, nor their arguments: <c>*Log*</c>, <c>Console.Write*</c>,
+    /// <c>ArgumentException.ctor</c>. The same patterns as Stryker.NET's ignore-methods.
+    /// </summary>
+    public List<string> IgnoreMethods { get; set; } = [];
 
     /// <summary>Opt-in mutator ids or <c>group.*</c> patterns to run on top of <see cref="MutatorProfile"/>.</summary>
     public List<string> IncludeMutators { get; set; } = [];

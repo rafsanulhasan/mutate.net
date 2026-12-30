@@ -95,7 +95,6 @@ the others are single runs.
 - Surefire's `argLine` and `systemPropertyVariables`, and `jvmArgs` and `systemProperty` in Gradle, are not used either: the tests run in a plain JVM.
   Tests that need them fail before the first mutant, and the run stops.
 - Failsafe's `*IT` classes do not run.
-- `// mutate-disable-next-line` comments are not read in Java files. Use `--exclude-mutator` or `--mutate`.
 - Without `--bytecode`, only `.java` files are mutated: no Kotlin, Scala, Groovy or generated code.
 - `--bytecode` finds Kotlin, Scala and Groovy sources in `src/main/kotlin`, `src/main/scala` and `src/main/groovy`, next to `src/main/java`. Runs were
   tried with Java, Lombok, MapStruct and Kotlin. For Scala and Groovy only the changed classes of libraries were checked, with the JVM's

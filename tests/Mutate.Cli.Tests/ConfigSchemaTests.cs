@@ -2,25 +2,29 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Schema;
+using System.Text.RegularExpressions;
 using MutateNet.Core;
 using MutateNet.JavaScript;
 
 namespace MutateNet.Cli.Tests;
 
 /// <summary>schema/mutate.schema.json, which <c>init</c> and <c>migrate</c> name in the config files they write, against the config the tool reads.</summary>
-public sealed class ConfigSchemaTests
+public sealed partial class ConfigSchemaTests
 {
     private const string Address = "https://raw.githubusercontent.com/rafsanulhasan/mutate.net/main/";
 
     private static readonly JsonObject s_schema = Load();
 
-    private static JsonObject Load(string address = MutateConfig.SchemaAddress, [CallerFilePath] string thisFile = "")
+    private static JsonObject Load(string address = MutateConfig.SchemaAddress)
     {
         string id = new Uri(address).AbsoluteUri;
         Assert.StartsWith(Address, id, StringComparison.Ordinal);
-        string root = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", ".."));
-        return JsonNode.Parse(File.ReadAllText(Path.Combine(root, id[Address.Length..])))!.AsObject();
+        return JsonNode.Parse(ReadDocument(id[Address.Length..]))!.AsObject();
     }
+
+    private static string ReadDocument(string path) => File.ReadAllText(Path.Combine(Root(), path));
+
+    private static string Root([CallerFilePath] string thisFile = "") => Path.GetFullPath(Path.Combine(Path.GetDirectoryName(thisFile)!, "..", ".."));
 
     /// <summary>Each property's path and JSON type, nested objects included; null, which the tool reads as unset, is left out.</summary>
     private static IEnumerable<string> Shape(JsonNode schema, string prefix = "")
@@ -121,4 +125,113 @@ public sealed class ConfigSchemaTests
         Assert.Equal(MutateConfig.SchemaAddress, (string?)written["$schema"]);
         Assert.All(written, p => Assert.True(s_schema["properties"]!.AsObject().ContainsKey(p.Key), p.Key));
     }
+
+    [Fact]
+    public async Task What_migrate_writes_fits_the_schema()
+    {
+        using var box = new CliSandbox();
+        box.Write("src/Bank.Application/Bank.Application.csproj");
+        box.Write("tests/Bank.Application.Tests/Bank.Application.Tests.csproj");
+        // Every setting of a Stryker.NET config that mutate.net has too.
+        box.Write("stryker-config.json", """
+            {
+              "stryker-config": {
+                "project": "Bank.Application.csproj",
+                "test-projects": ["tests/Bank.Application.Tests/Bank.Application.Tests.csproj"],
+                "mutate": ["**/*.cs", "!Statements/**"],
+                "ignore-mutations": ["string", "linq.FirstOrDefault"],
+                "ignore-methods": ["*Log*", "Console.Write*"],
+                "mutation-level": "Advanced",
+                "reporters": ["html", "json", "markdown"],
+                "thresholds": { "high": 90, "low": 70, "break": 50 },
+                "concurrency": 4,
+                "additional-timeout": 3000,
+                "configuration": "Debug",
+                "target-framework": "net11.0",
+                "since": { "target": "main" },
+                "baseline": { "enabled": true },
+                "test-case-filter": "Category!=Slow"
+              }
+            }
+            """);
+
+        (int exit, string output, string error) = await box.RunAsync("migrate");
+
+        exit.ShouldBe(0, output + error);
+        JsonObject written = JsonNode.Parse(box.Read("mutate.json"))!.AsObject();
+        Assert.Multiple(
+            () => written.ShouldContainKey("ignoreMethods"),
+            () => written.Count.ShouldBeGreaterThan(12),
+            () => Misfits(written, s_schema).ShouldBeEmpty());
+    }
+
+    /// <summary>What of a config is not in the schema, or of another type or value than the schema has.</summary>
+    private static IEnumerable<string> Misfits(JsonObject config, JsonNode schema, string prefix = "")
+    {
+        foreach ((string name, JsonNode? value) in config)
+        {
+            JsonNode? property = schema["properties"]![name];
+            if (property is null)
+            {
+                if (schema["additionalProperties"] is not JsonObject)
+                {
+                    yield return prefix + name;
+                }
+
+                continue;
+            }
+
+            string kind = value?.GetValueKind() switch
+            {
+                null => "null",
+                JsonValueKind.True or JsonValueKind.False => "boolean",
+                JsonValueKind.Number => "number",
+                var other => other.ToString()!.ToLowerInvariant(),
+            };
+            string[] types = property["type"] is JsonArray several ? [.. several.Select(t => (string)t!)] : [(string)property["type"]!];
+            if (!types.Contains(kind) && !(kind == "number" && types.Contains("integer")))
+            {
+                yield return $"{prefix}{name}: {kind}";
+            }
+            else if (kind == "string" && property["enum"] is JsonArray values && !values.Any(v => (string?)v == (string)value!))
+            {
+                yield return $"{prefix}{name}: {value}";
+            }
+            else if (value is JsonObject nested && property["properties"] is not null)
+            {
+                foreach (string misfit in Misfits(nested, property, prefix + name + "."))
+                {
+                    yield return misfit;
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Every_setting_and_every_option_is_in_the_help_and_in_the_docs()
+    {
+        using var box = new CliSandbox();
+        string help = (await box.RunAsync("--help")).Item2;
+        string docs = ReadDocument("docs/configuration.md");
+        Dictionary<string, string> documented = Setting().Matches(docs).ToDictionary(m => m.Groups["name"].Value, m => m.Groups["option"].Value, StringComparer.Ordinal);
+        string[] settings =
+        [
+            .. s_schema["properties"]!.AsObject().Where(p => p.Key is not ("$schema" or "languages"))
+                .SelectMany(p => p.Value!["properties"] is JsonObject nested ? nested.Select(n => $"{p.Key}.{n.Key}") : [p.Key]),
+        ];
+
+        Assert.Multiple(
+            () => documented.Keys.ShouldBe(settings, ignoreOrder: true),
+            () => documented.Values.Where(o => !CommandLine.Names.Contains(o)).ShouldBeEmpty(),
+            () => CommandLine.Names.Where(o => !IsIn(help, o)).ShouldBeEmpty());
+
+        // Every option of a run is in a document too.
+        string all = string.Concat(Directory.GetFiles(Path.Combine(Root(), "docs"), "*.md").Append(Path.Combine(Root(), "README.md")).Select(File.ReadAllText));
+        CommandLine.Names.Where(o => o.StartsWith("--", StringComparison.Ordinal) && !IsIn(all, o)).ShouldBeEmpty();
+    }
+
+    private static bool IsIn(string text, string option) => Regex.IsMatch(text, $@"(?<![\w-]){Regex.Escape(option)}(?![\w-])");
+
+    [GeneratedRegex(@"^\| `(?<name>[\w.]+)` \| `(?<option>--[\w-]+)`", RegexOptions.Multiline)]
+    private static partial Regex Setting();
 }

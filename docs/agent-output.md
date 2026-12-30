@@ -56,10 +56,10 @@ version.
 | --- | --- |
 | 0 | Success. |
 | 1 | The run failed: the project did not load or build, the tests fail without any mutant, a project of a solution failed, or another run is using the output folder. |
-| 2 | Bad arguments or config. That includes `--mutate` patterns that match no file and names of mutators that do not exist. |
+| 2 | Bad arguments or config. That includes `--mutate` patterns that match no file and names of mutators that do not exist, in settings, comments, attributes and `.editorconfig`. |
 | 3 | The mutation score is below `--break-at` (`thresholds.break`). |
 | 4 | The run is incomplete: stopped (Ctrl+C or SIGTERM), out of budget, or out of memory before it had tested every mutant it set out to test. The score is partial and is not judged against the thresholds. |
-| 5 | `--fail-on-survivors` (`"failOnSurvivors": true`) is set and at least one mutant survived. |
+| 5 | A mutant survived that [`.editorconfig`](leaving-mutants-out.md#levels-in-editorconfig) makes an error, or `--fail-on-survivors` (`"failOnSurvivors": true`) is set and one survived that it does not make a suggestion or silent. |
 
 When several apply, the first in this order wins: 1, 4, 3, 5. Code 2 is decided before any mutant is tested.
 

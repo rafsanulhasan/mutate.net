@@ -45,6 +45,10 @@ copied. Your files are not changed, and the copy is deleted when the run ends. T
 `// @ts-nocheck`, because instrumented code does not always type-check; use the
 [TypeScript checker](typescript-checker.md) to leave out mutants that do not compile.
 
+With Vitest, the test files of a mutant run in mutate.net's order, those likely to kill it first, whatever `sequence` in your configuration says, and the
+run ends at the first failure. Node.js keeps the compiled code of Vitest and its environments in `.mutate/node-compile-cache` between runs, because Vitest
+starts a process for each test file. Set `NODE_COMPILE_CACHE` to use another folder. It can be deleted at any time.
+
 ## Karma and Angular
 
 Karma needs a browser: install one, or set `CHROME_BIN`. An Angular project whose tests run on Karma is started with
