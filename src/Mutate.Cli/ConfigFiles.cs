@@ -52,6 +52,7 @@ internal sealed class ConfigFiles
         ["mutationLevel"] = s_dotnet,
         ["propertySeed"] = s_dotnet,
         ["playwrightTimeoutMs"] = s_dotnet,
+        ["guards"] = s_dotnet,
         ["precompile"] = s_dotnet,
         ["runSettings"] = s_dotnet,
         ["msBuildProperties"] = [.. s_dotnet, "cpp"],

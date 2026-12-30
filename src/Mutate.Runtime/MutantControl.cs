@@ -61,6 +61,12 @@ namespace MutateNet.Runtime.Source
         /// </summary>
         public const int StoppedByWatch = 3;
 
+        /// <summary>
+        /// A loop, or a method that can call itself, ran more often than its own limit allows while the watch flag was set. Their counters
+        /// follow those of the mutants, and mutate.net adds the calls to <see cref="Loop"/> and <see cref="Enter"/> to the built assembly.
+        /// </summary>
+        public const int StoppedByGuard = 4;
+
         /// <summary>The message of the <see cref="HitLimitException"/> a mutant past its hit limit throws.</summary>
         public const string HitLimitMessage = "mutate.net: the active mutant's code ran more often than its hit limit allows (likely an endless loop). The run stops here.";
 
@@ -85,7 +91,7 @@ namespace MutateNet.Runtime.Source
             {
                 if (Volatile.Read(ref page[2]) != 0)
                 {
-                    HitPage(page, id);
+                    HitPage(page, id, StoppedByWatch);
                 }
 
                 if (id != Volatile.Read(ref page[1]))
@@ -138,6 +144,31 @@ namespace MutateNet.Runtime.Source
             }
 
             return value;
+        }
+
+        /// <summary>One pass of a loop: counts like the code of a mutant.</summary>
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
+        public static void Loop(int id)
+        {
+            int* page = s_page;
+            if (page != null && Volatile.Read(ref page[2]) != 0)
+            {
+                HitPage(page, id, StoppedByGuard);
+            }
+        }
+
+        /// <summary>
+        /// The start of a method that can call itself: counts, and stops endless recursion before it ends the process, whichever mutant is
+        /// active and wherever it is.
+        /// </summary>
+        public static void Enter(int id)
+        {
+            Loop(id);
+            int* page = s_page;
+            if (page != null && page[4] != 0)
+            {
+                EnsureStack(page);
+            }
         }
 
         /// <summary>Evaluates nothing more than its argument: lets a switched value stand where a statement is required (a for incrementor).</summary>
@@ -265,7 +296,7 @@ namespace MutateNet.Runtime.Source
             {
                 if (page != null)
                 {
-                    HitPage(page, id);
+                    HitPage(page, id, StoppedByWatch);
                 }
                 else
                 {
@@ -285,7 +316,7 @@ namespace MutateNet.Runtime.Source
         }
 
         [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-        private static void HitPage(int* page, int id)
+        private static void HitPage(int* page, int id, int reason)
         {
             if ((uint)id < (uint)s_pageHits)
             {
@@ -299,7 +330,7 @@ namespace MutateNet.Runtime.Source
 
                 if (value >= 0 && Volatile.Read(ref page[7]) != 0)
                 {
-                    HitLimitReached(page, StoppedByWatch);
+                    HitLimitReached(page, reason);
                 }
             }
         }

@@ -327,6 +327,10 @@
       "type": "integer",
       "minimum": 0
     },
+    "guards": {
+      "description": "C# and F#: add guards to the mutated assembly, which find endless loops and endless recursion that no mutant is in (default true). With \"loopDetection\": \"timeout\" there are none. false: --no-guards.",
+      "type": "boolean"
+    },
     "precompile": {
       "description": "C# and F#: compile the copy of the tests to machine code ahead of time, so that new test processes start faster (default true). The first run fetches the compiler, a NuGet package of 26 MB, and goes on without it when that fails. false: --no-precompile.",
       "type": "boolean"
@@ -556,6 +560,9 @@
         "playwrightTimeoutMs": {
           "$ref": "#/properties/playwrightTimeoutMs"
         },
+        "guards": {
+          "$ref": "#/properties/guards"
+        },
         "precompile": {
           "$ref": "#/properties/precompile"
         },
@@ -682,6 +689,9 @@
         },
         "playwrightTimeoutMs": {
           "$ref": "#/properties/playwrightTimeoutMs"
+        },
+        "guards": {
+          "$ref": "#/properties/guards"
         },
         "precompile": {
           "$ref": "#/properties/precompile"

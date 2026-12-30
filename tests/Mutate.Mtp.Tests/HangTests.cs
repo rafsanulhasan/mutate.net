@@ -180,7 +180,66 @@ public sealed class HangTests : IDisposable
             () => result.SecondLook!.Survived.ShouldBeGreaterThan(0));
     }
 
-    private async Task<MutationBuildResult> BuildAsync(string source, string testSource, CancellationToken token)
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Guards_stop_endless_loops_and_recursion_that_no_mutant_is_in(bool guarded)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        MutationBuildResult build = await BuildAsync(
+            """
+            public static class Walk
+            {
+                public static int Step(int a, int b) => a - b;
+
+                public static int StepDown(int a, int b) => a - b;
+
+                public static int Loop(int left)
+                {
+                    int step = Step(-1, 1);
+                    while (left > 0)
+                    {
+                        left += step;
+                    }
+
+                    return left;
+                }
+
+                public static int Recurse(int left) => Deeper(left, StepDown(-1, 1));
+
+                private static int Deeper(int left, int step)
+                {
+                    left += step;
+                    return left <= 0 ? left : Deeper(left, step);
+                }
+            }
+            """,
+            """
+            public class WalkTests
+            {
+                [Xunit.Fact]
+                public void Loops() => Xunit.Assert.Equal(0, Walk.Loop(4));
+
+                [Xunit.Fact]
+                public void Recurses() => Xunit.Assert.Equal(0, Walk.Recurse(4));
+            }
+            """,
+            token,
+            new MutationFilter { ExcludeMutators = ["assign.*", "rel.*", "conditional.*", "block.*", "statement.*", "literal.*", "unary.*"] });
+        await using MtpTestRunner runner = Runner(build, guarded ? new LoopGuards(build.Mutants.Count) : null);
+
+        await MutantScheduler.RunAsync([.. build.Mutants], runner, new SchedulerOptions { Concurrency = 1, TimeoutBase = TimeSpan.FromSeconds(2) }, null, token);
+
+        // -1 + 1: neither gets any further.
+        Mutant[] stuck = [.. build.Mutants.Where(m => m.OriginalText == "a - b" && m.ReplacementText == "a + b").OrderBy(m => m.Id)];
+        Assert.Multiple(
+            () => build.Mutants.ShouldAllBe(m => m.OriginalText.Contains("a - b") || m.OriginalText.Contains('1'), "another mutant would count in the loop"),
+            () => stuck.Select(m => (m.Status, m.StoppedBy)).ShouldBe(guarded
+                ? [(MutantStatus.HitLimit, "loop guard"), (MutantStatus.HitLimit, "recursion")]
+                : [(MutantStatus.Timeout, "time limit"), (MutantStatus.RuntimeError, null)], string.Join(" | ", stuck.Select(m => m.StatusReason))));
+    }
+
+    private async Task<MutationBuildResult> BuildAsync(string source, string testSource, CancellationToken token, MutationFilter? filter = null)
     {
         string code = Directory.CreateDirectory(Path.Combine(_root, "Gate")).FullName;
         string tests = Directory.CreateDirectory(Path.Combine(_root, "Gate.Tests")).FullName;
@@ -194,16 +253,17 @@ public sealed class HangTests : IDisposable
         await File.WriteAllTextAsync(Path.Combine(tests, "GateTests.cs"), testSource, token);
         await SampleFixture.RunAsync("dotnet", $"build \"{Path.Combine(tests, "Gate.Tests.csproj")}\" -c Release -o \"{Path.Combine(_root, "bin")}\" -nologo -v q");
         MutationBuildResult build = await new CSharpLanguageModule().BuildAsync(
-            new MutationBuildRequest(Path.Combine(code, "Gate.csproj"), Path.Combine(_root, "mutated"), MutationFilter.All), token);
+            new MutationBuildRequest(Path.Combine(code, "Gate.csproj"), Path.Combine(_root, "mutated"), filter ?? MutationFilter.All), token);
         Assert.Empty(build.Errors);
         return build;
     }
 
-    private MtpTestRunner Runner(MutationBuildResult build) => new(new MtpTestRunnerOptions
+    private MtpTestRunner Runner(MutationBuildResult build, LoopGuards? guards = null) => new(new MtpTestRunnerOptions
     {
         TestApplicationPath = Path.Combine(_root, "bin", "Gate.Tests.dll"),
         MutatedAssemblyPath = build.ArtifactPath!,
         MutantCount = build.Mutants.Count,
+        Guards = guards,
         WorkingDirectory = Path.Combine(_root, "work"),
         Concurrency = 1,
     });

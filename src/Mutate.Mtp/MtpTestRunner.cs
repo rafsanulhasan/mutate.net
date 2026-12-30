@@ -102,6 +102,9 @@ public sealed class MtpTestRunnerOptions
     /// <summary>Compiles the sandbox's assemblies ahead of time, so that test processes start faster; null leaves them as they are.</summary>
     public Precompiler? Precompiler { get; init; }
 
+    /// <summary>Adds guards for endless loops and recursion to the mutated assemblies; null leaves them as they are.</summary>
+    public LoopGuards? Guards { get; init; }
+
     /// <summary>The memory that the hosts of every runner of the run share; null when this is the only one.</summary>
     public HostMemory? Memory { get; init; }
 
@@ -140,6 +143,9 @@ public sealed class MtpTestRunner : ITestRunner
     // From the coverage pass: how long each test takes, and how often each mutant's code may run.
     private Dictionary<string, TimeSpan> _baselines = [];
     private int[]? _loopLimits;
+    // How often each guard counted in the coverage pass, from the first one on; and the highest counter of a page.
+    private long[] _guardCounts = [];
+    private int _slots;
     private int _nextPage;
     private int _starting;
     private int _coverageRequests;
@@ -325,7 +331,7 @@ public sealed class MtpTestRunner : ITestRunner
 
         TestCoverage[] covered = [.. results.SelectMany(r => r.Tests)];
         _baselines = covered.ToDictionary(t => t.TestId, t => t.Duration, StringComparer.Ordinal);
-        _loopLimits = LoopLimits(covered, _options.MutantCount);
+        _loopLimits = LoopLimits(covered, _options.MutantCount, _guardCounts);
         return new CoverageResult(await WithFingerprintsAsync(covered, discovered, staticHits), staticHits, staticCounts)
         {
             Discovered = discoveredCount,
@@ -393,9 +399,9 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>
     /// How often the code of each mutant may run in another mutant's tests before the run is taken for an endless loop: 100 times
     /// what all the tests together need. The floor is higher than that of a mutant's own hit limit, since the
-    /// mutant can send the tests through code they do not reach otherwise.
+    /// mutant can send the tests through code they do not reach otherwise. The guards' limits follow.
     /// </summary>
-    internal static int[] LoopLimits(IEnumerable<TestCoverage> tests, int mutantCount)
+    internal static int[] LoopLimits(IEnumerable<TestCoverage> tests, int mutantCount, params long[] guards)
     {
         var totals = new long[mutantCount + 1];
         foreach (TestCoverage test in tests)
@@ -409,7 +415,7 @@ public sealed class MtpTestRunner : ITestRunner
             }
         }
 
-        return [.. totals.Select(t => (int)Math.Clamp(t * 100, 10_000, int.MaxValue))];
+        return [.. totals.Concat(guards).Select(t => (int)Math.Clamp(t * 100, 10_000, int.MaxValue))];
     }
 
     /// <summary>When to start looking for an endless loop: well after the tests should have ended. Null when their times are not known.</summary>
@@ -476,6 +482,7 @@ public sealed class MtpTestRunner : ITestRunner
         _options.Timings?.Add("coverage request", run.Elapsed);
         int[] hits = host.Page.StopCoverage();
         int[] counts = Counts(host.Page, hits);
+        AddGuardCounts(host.Page);
         Dictionary<string, TestResult> byId = run.Tests.ToDictionary(t => t.Id, StringComparer.Ordinal);
         var tests = new TestCoverage[batch.Length];
         TimeSpan testTime = TimeSpan.Zero;
@@ -849,6 +856,7 @@ public sealed class MtpTestRunner : ITestRunner
     {
         HitLimitCause.Stack => MutantRunResult.EndlessRecursionReason,
         HitLimitCause.Watch => MutantRunResult.EndlessLoopReason,
+        HitLimitCause.Guard => MutantRunResult.LoopGuardReason,
         _ => MutantRunResult.HitLimitReason(hitLimit),
     };
 
@@ -1054,6 +1062,18 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
+    private void AddGuardCounts(ControlPage page)
+    {
+        int[] counts = page.ReadHitCounts();
+        lock (_lock)
+        {
+            for (int i = 0; i < _guardCounts.Length; i++)
+            {
+                _guardCounts[i] += counts[_options.MutantCount + 1 + i];
+            }
+        }
+    }
+
     /// <summary>How many times each of <paramref name="ids"/> was reached, read from the page after the capture stopped.</summary>
     private static int[] Counts(ControlPage page, int[] ids)
     {
@@ -1076,7 +1096,7 @@ public sealed class MtpTestRunner : ITestRunner
         {
             string application = PrepareSandbox();
             int number = Interlocked.Increment(ref _nextPage);
-            ControlPage page = ControlPage.Create(Path.Combine(_options.WorkingDirectory, "control", $"host-{number}.ctl"), _options.MutantCount);
+            ControlPage page = ControlPage.Create(Path.Combine(_options.WorkingDirectory, "control", $"host-{number}.ctl"), _options.MutantCount, _slots);
             // Set before the process starts, so static initialization already sees the mutant.
             page.Activate(activeMutant, hitLimit);
             TestHost host;
@@ -1134,7 +1154,7 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 _vsTest = true;
                 // The failed start took the page with it.
-                page = ControlPage.Create(page.Path, _options.MutantCount);
+                page = ControlPage.Create(page.Path, _options.MutantCount, _slots);
                 page.Activate(activeMutant, hitLimit);
             }
         }
@@ -1161,6 +1181,19 @@ public sealed class MtpTestRunner : ITestRunner
             _options.Timings?.Note("sandbox copy", string.Create(System.Globalization.CultureInfo.InvariantCulture,
                 $"{stats.LinkedFiles} files linked ({stats.LinkedBytes / 1048576.0:F1} MB), {stats.CopiedFiles} copied ({stats.CopiedBytes / 1048576.0:F1} MB)"));
             Sandbox = stats;
+            _slots = _options.MutantCount;
+            if (_options.Guards is { } guards)
+            {
+                string folder = Path.GetDirectoryName(_sandboxApplication)!;
+                using (_options.Timings?.Measure("guards"))
+                {
+                    Parallel.ForEach(mutated.Where(m => File.Exists(Path.Combine(folder, Path.GetFileName(m)))), m => guards.Add(m, Path.Combine(folder, Path.GetFileName(m))));
+                }
+
+                _slots = guards.Slots;
+                _guardCounts = new long[_slots - _options.MutantCount];
+            }
+
             if (_options.PropertySeed is { } seed
                 && PropertyTestInputs.Fix(Path.GetDirectoryName(_sandboxApplication)!, seed) is { } inputs
                 && inputs.Fixed.Count + inputs.Unsupported.Count > 0)

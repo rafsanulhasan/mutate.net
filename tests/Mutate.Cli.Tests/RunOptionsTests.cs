@@ -362,6 +362,17 @@ public sealed class RunOptionsTests : IDisposable
         Assert.Equal(expected, CliApp.ParseRunOptions(CommandLine.Parse(option ? ["--no-precompile"] : []), new MutateConfig { Precompile = config }, _box.Root, out _)!.Precompiler is not null);
 
     [Theory]
+    [InlineData("", null, true)]
+    [InlineData("", true, true)]
+    [InlineData("", false, false)]
+    [InlineData("--no-guards", true, false)]
+    [InlineData("--loop-detection hit-limit", null, true)]
+    [InlineData("--loop-detection timeout", true, false)]
+    [InlineData("--hit-limit-factor 0", true, false)]
+    public void Guards_are_added_unless_they_are_off_or_there_is_no_hit_limit(string arguments, bool? config, bool expected) =>
+        CliApp.ParseRunOptions(CommandLine.Parse(arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries)), new MutateConfig { Guards = config }, _box.Root, out _)!.Guards.ShouldBe(expected);
+
+    [Theory]
     [InlineData(false, null, true)]
     [InlineData(false, true, true)]
     [InlineData(false, false, false)]
