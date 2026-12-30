@@ -306,6 +306,10 @@ build/installers/build.sh      # everything else, in artifacts/installers
 build/installers/build.sh artifacts/installers linux-x64     # one platform
 ```
 
-They run on Linux and cross-build for every platform; the scripts list what they need, and
+`build/installers/shared/test-upgrade.sh <files of a release> <new files>` installs the release, upgrades it and removes it again with the install script, the `.deb` and the
+.NET tool, mutates the C# Calculator with each version, and checks that chosen parts and the dashboard's reports are kept and that no file is left behind. From preview 8 to the
+code of preview 9 all of them work on Linux x64.
+
+The build scripts run on Linux and cross-build for every platform; they list what they need, and
 [build/installers](../build/installers) has everything that makes the installers. How each package gets to its
 registry is in [publishing-installers.md](publishing-installers.md).
