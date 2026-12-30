@@ -24,14 +24,18 @@ pub struct Instrumented {
 /// Instruments a file. `number(i)` gives mutation `i` its run-wide id; mutants in `skip` are left out.
 pub fn place(analysis: &Analysis, number: &dyn Fn(usize) -> u32, skip: &HashSet<u32>) -> Instrumented {
     let mut by_site: Vec<Vec<usize>> = vec![Vec::new(); analysis.sites.len()];
+    let mut by_entry: Vec<Vec<usize>> = vec![Vec::new(); analysis.sites.len()];
     for (i, m) in analysis.mutations.iter().enumerate() {
         if !skip.contains(&number(i)) {
             by_site[m.site].push(i);
+            if let Some(entry) = m.entry {
+                by_entry[entry].push(i);
+            }
         }
     }
 
-    let sites: Vec<usize> = (0..analysis.sites.len()).filter(|&s| !by_site[s].is_empty()).collect();
-    let mut writer = Writer { analysis, number, by_site, out: String::new(), copied: Vec::new(), placed: Vec::new() };
+    let sites: Vec<usize> = (0..analysis.sites.len()).filter(|&s| !by_site[s].is_empty() || !by_entry[s].is_empty()).collect();
+    let mut writer = Writer { analysis, number, by_site, by_entry, out: String::new(), copied: Vec::new(), placed: Vec::new() };
     if !sites.is_empty() {
         writer.out.push_str(analysis.language.prelude());
     }
@@ -58,6 +62,8 @@ struct Writer<'a> {
     analysis: &'a Analysis,
     number: &'a dyn Fn(usize) -> u32,
     by_site: Vec<Vec<usize>>,
+    /// The mutants of constant expressions, by the function that reaches them.
+    by_entry: Vec<Vec<usize>>,
     out: String,
     /// The original text that was copied: (source offset, output offset, length).
     copied: Vec<(usize, usize, usize)>,
@@ -120,6 +126,39 @@ impl Writer<'_> {
                 self.range(site.start, site.end, children);
                 self.out.push_str(&")".repeat(mutants.len() + 1));
                 self.close(first_placed, own, start);
+            }
+            SiteKind::Constant => {
+                self.out.push('(');
+                for &m in &mutants {
+                    let text = format!("\\MutateNetMutant{}::ON ? ({}) : (", (self.number)(m), code(m));
+                    self.mutant(m, text);
+                }
+
+                let own = self.placed.len();
+                self.range(site.start, site.end, children);
+                self.out.push_str(&")".repeat(mutants.len() + 1));
+                self.close(first_placed, own, start);
+            }
+            SiteKind::Enter => {
+                self.out.push_str("{ ");
+                for m in self.by_entry[s].clone() {
+                    self.out.push_str(&format!("{}; ", on(self.number, m)));
+                }
+
+                for &m in &mutants {
+                    let text = format!("if ({}) {{ {} }} ", on(self.number, m), code(m));
+                    self.mutant(m, text);
+                }
+
+                let own = self.placed.len();
+                self.range(site.start + 1, site.end, children);
+                self.close(first_placed, own, start);
+            }
+            SiteKind::EnterArrow => {
+                let reached: Vec<String> = self.by_entry[s].iter().map(|&m| on(self.number, m)).collect();
+                self.out.push_str(&format!("(({}) && false ? null : (", reached.join(" || ")));
+                self.range(site.start, site.end, children);
+                self.out.push_str("))");
             }
             SiteKind::Negate => {
                 self.out.push('(');

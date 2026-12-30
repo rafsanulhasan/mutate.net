@@ -13,7 +13,7 @@ language but assembly; each language's own section lists what it has on top. A c
 | Python | 123 | 22 | [Python](#python) |
 | Java | 127 | 22 | [Java](#java), and [bytecode mutators](#java-bytecode-mutators) with `--bytecode` |
 | C and C++ | 51 | 22 | [C and C++](#c-and-c) |
-| PHP | 101 | 22 | [PHP](#php) |
+| PHP | 148 | 22 | [PHP](#php) |
 | Assembly | 26 | - | [Assembly](#assembly) |
 | WebAssembly | 26 | - | [WebAssembly](#webassembly), with `--wasm` |
 | Machine code | 26 | - | [Machine code](#machine-code), with `--native` |
@@ -1060,33 +1060,74 @@ Support for PHP is experimental ([php.md](php.md)).
 <!-- mutators:php -->
 | Kind | Id | Change |
 | --- | --- | --- |
-| `arith` | `arith.pow-to-mul` | \*\* → \* |
+| `arith` | `arith.pow-to-div` | \*\* → / |
+|  | `arith.pow-to-mul` | \*\* → \* |
+| `array` | `array.arrow-to-greater` | \[a =\> b\] → \[a \> b\], when a or b is a property or a method call |
+|  | `array.remove-first` | \[a, b\] → \[b\] |
+|  | `array.spread-removal` | \[...x, y\] → \[x, y\] |
+|  | `array.spread-to-first` | \[...x, y\] → \[\[...x\]\[0\], y\] |
+|  | `array.spread-to-value` | \[...x\] → x |
 | `assign` | `assign.add-to-sub`, `assign.sub-to-add` | += ↔ -= |
 |  | `assign.and-to-or`, `assign.or-to-and` | &= ↔ \|= |
 |  | `assign.div-to-mul`, `assign.mul-to-div` | /= ↔ \*= |
 |  | `assign.mod-to-mul` | %= → \*= |
+|  | `assign.pow-to-div` | \*\*= → /= |
 |  | `assign.pow-to-mul` | \*\*= → \*= |
 |  | `assign.shl-to-shr`, `assign.shr-to-shl` | \<\<= ↔ \>\>= |
 |  | `assign.to-plain` | x += y → x = y (any compound assignment) |
 |  | `assign.xor-to-and` | ^= → &= |
 | `bool` | `bool.false-to-true`, `bool.true-to-false` | false ↔ true |
-| `call` | `call.unwrap` | trim(x) → x, for functions that change their argument and return it |
+| `call` | `call.bcmath-to-operator` | bcadd(a, b) → (string) (a + b), and the same for the other bc functions |
+|  | `call.mb-to-bytes` | mb\_strlen() → strlen(), and the same for the other mb\_ functions |
+|  | `call.round-swap` | floor(), ceil() and round() → each other |
+|  | `call.to-true` | array\_any() and array\_all() → true |
+|  | `call.unwrap` | trim(x) → x, for functions that change their argument and return it |
 | `cast` | `cast.removal` | (int) x → x (any cast) |
-| `coalesce` | `coalesce.to-default` | a ?? b → b |
+| `catch` | `catch.removal` | remove one of several catch blocks |
+|  | `catch.type-removal` | catch (A \| B) → catch (B) and → catch (A) |
+| `clone` | `clone.removal` | clone x → x |
+| `coalesce` | `coalesce.swap` | a ?? b → b ?? a |
+|  | `coalesce.to-default` | a ?? b → b |
 |  | `coalesce.to-value` | a ?? b → a |
 | `concat` | `concat.remove-left` | a . b → b |
 |  | `concat.remove-right` | a . b → a |
+|  | `concat.swap` | a . b → b . a |
 | `conditional` | `conditional.negate` | condition → !(condition), when it has no operator of its own to swap |
+|  | `conditional.swap-branches` | a ?: b to a ? b : a, and the same for a ? b : c when a has and, or, or xor |
+| `eq` | `eq.eq-to-assign` | \$a == b → \$a = b |
+| `finally` | `finally.removal` | remove a finally block that has a catch before it |
+|  | `finally.unwrap` | try \{ a \} finally \{ b \} to a; b |
 | `identity` | `identity.identical-to-not-identical`, `identity.not-identical-to-identical` | === ↔ !== |
+| `instanceof` | `instanceof.negate` | x instanceof T → !(x instanceof T) |
+|  | `instanceof.to-false` | x instanceof T → false, as an argument |
+|  | `instanceof.to-true` | x instanceof T → true, as an argument |
+| `logic` | `logic.negate` | a && b → !(a && b), and the same for \|\| |
+|  | `logic.negate-all` | a && b → !a && !b, and the same for \|\| |
+|  | `logic.negate-operand` | a && b → !a && b and to a && !b, and the same for \|\|, for operands that are a call, a variable or a constant |
+|  | `logic.word-and-to-or` | and → or |
+|  | `logic.word-or-to-and` | or → and |
 | `loop` | `loop.break-to-continue`, `loop.continue-to-break` | break ↔ continue in a loop |
+|  | `loop.condition-to-false` | the condition of a for, while or do → false |
 |  | `loop.foreach-to-empty` | foreach over x → foreach over \[\] |
+| `match` | `match.arm-removal` | remove an arm of a match, or one of the values of an arm |
 | `method` | `method.max-to-min`, `method.min-to-max` | max() ↔ min() |
-| `number` | `number.increment` | an integer to that integer plus one |
+| `nullsafe` | `nullsafe.removal` | a?-\>b to a-\>b |
+| `number` | `number.decrement` | an integer to that integer minus one |
+|  | `number.increment` | an integer to that integer plus one |
+|  | `number.negate` | return 5 → return -5 |
+|  | `number.zero-one` | 0.0 → 1.0 and 1.0 → 0.0 |
+| `regex` | `regex.no-matches` | preg\_match(a, b, \$m) → (int) (\$m = \[\]) |
+|  | `regex.quote-removal` | preg\_quote(x) → x |
+|  | `regex.remove-caret` | '/^a\$/' → '/a\$/' in preg\_match() |
+|  | `regex.remove-dollar` | '/^a\$/' → '/^a/' in preg\_match() |
+|  | `regex.remove-flag` | '/a/i' → '/a/' in preg\_match(), for each flag |
 | `rel` | `rel.gt-to-le` | \> → \<= |
 |  | `rel.lt-to-ge` | \< → \>= |
 |  | `rel.spaceship-swap` | a \<=\> b → b \<=\> a |
-| `return` | `return.to-empty` | return x → return '' or \[\] |
+| `return` | `return.removal` | remove a return statement |
+|  | `return.to-empty` | return x → return '' or \[\] |
 |  | `return.to-false` | return x → return false |
+|  | `return.to-first-item` | return \$x → return only the first item of the array \$x |
 |  | `return.to-null` | return x → return null |
 |  | `return.to-true` | return x → return true |
 |  | `return.to-zero` | return x → return 0 |
@@ -1121,8 +1162,14 @@ Support for PHP is experimental ([php.md](php.md)).
 |  | `rx.skip-while-to-take-while`, `rx.take-while-to-skip-while` | skipWhile(p) ↔ takeWhile(p) |
 | `statement` | `statement.call-removal` | remove a call statement |
 |  | `statement.throw-removal` | remove a throw statement |
+| `switch` | `switch.shared-case-removal` | case 1: case 2: → case 2: and → case 1: |
+| `throw` | `throw.to-value` | a ?? throw b to a ?? b (any throw that is part of an expression) |
 | `unary` | `unary.bitwise-not-removal` | \~x → x |
 | `update` | `update.dec-to-inc`, `update.inc-to-dec` | x-- ↔ x++ |
+| `visibility` | `visibility.protected-to-private` | a protected method → private |
+|  | `visibility.public-to-protected` | a public method → protected |
+| `yield` | `yield.arrow-to-greater` | yield a =\> b → yield a \> b |
+|  | `yield.remove-key` | yield a =\> b → yield b |
 <!-- /mutators -->
 
 ## Assembly

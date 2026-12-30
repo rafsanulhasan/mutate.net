@@ -11,6 +11,9 @@ Prints one JSON line on stdout after the command's own output (which goes to std
   itself a child subreaper, so orphaned grandchildren (build servers, test hosts) are re-parented to it; whatever is
   still alive when the command exits is killed and reaped, so its CPU time is counted too.
 - peakRssMb: the largest sum of resident memory over all live processes of the tree, sampled every 20 ms.
+- peakPssMb: the same sum, but with memory that processes share counted once (PSS), sampled about every 100 ms. Forks of one
+  process share most of theirs, and peakRssMb counts that again for each of them. Memory shared with processes outside
+  the tree is split with them, so nothing else of the same runtime (such as a .NET build server) may run beside it.
 - processes: distinct processes seen in those samples (short-lived processes can be missed, so this is a floor).
 - machineCpuMs, avgCores, peakCores: machine-wide, from /proc/stat: CPU time every core spent busy during the run,
   less what the machine used while idle in the second before it; average cores (machineCpuMs / wall) and the
@@ -65,6 +68,32 @@ def tree(root):
     return found
 
 
+def shared_once(pids):
+    """The memory of these processes in kB, with what they share counted once."""
+    total = 0
+    for pid in pids:
+        try:
+            with open(f"/proc/{pid}/smaps_rollup") as f:
+                total += next((int(line.split()[1]) for line in f if line.startswith("Pss:")), 0)
+        except OSError:
+            continue
+    return total
+
+
+class PssSampler(threading.Thread):
+    """Apart from the other one, since reading it takes the kernel much longer."""
+
+    def __init__(self):
+        super().__init__(daemon=True)
+        self.stop = threading.Event()
+        self.peak = 0
+
+    def run(self):
+        while not self.stop.is_set():
+            self.peak = max(self.peak, shared_once(tree(os.getpid())))
+            self.stop.wait(0.1)
+
+
 class Sampler(threading.Thread):
     def __init__(self):
         super().__init__(daemon=True)
@@ -114,7 +143,9 @@ def main():
     baseline = (busy_ticks() - before) / TICK  # cores busy while idle
 
     sampler = Sampler()
+    pss = PssSampler()
     sampler.start()
+    pss.start()
     start_busy, start = busy_ticks(), time.monotonic()
     stdout = subprocess.PIPE if args.keep_output else (subprocess.DEVNULL if args.discard_output else sys.stderr)
     process = subprocess.Popen(command, cwd=args.cwd, env=env, stdout=stdout, stderr=subprocess.STDOUT)
@@ -124,7 +155,9 @@ def main():
     wall = time.monotonic() - start
     end_busy = busy_ticks()
     sampler.stop.set()
+    pss.stop.set()
     sampler.join()
+    pss.join()
 
     for pid in tree(os.getpid()):
         try:
@@ -143,6 +176,7 @@ def main():
         "wallMs": round(wall * 1000, 1),
         "cpuMs": round((usage.ru_utime + usage.ru_stime) * 1000, 1),
         "peakRssMb": round(sampler.peak_rss / 1048576, 1),
+        "peakPssMb": round(pss.peak / 1024, 1),
         "processes": len(sampler.seen),
         "machineCpuMs": round(machine * 1000, 1),
         "baselineCores": round(baseline, 2),

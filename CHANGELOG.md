@@ -18,6 +18,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/budgets.md](docs/budgets.md#a-run-that-is-stopped).
 - C# and F# runs start only as many test hosts as memory allows, and move them to the test project that needs them. The Bank finishes with 1 GB; the system
   ended it without a word before. See [docs/performance.md](docs/performance.md#little-memory).
+- PHP has every kind of mutant in Infection's default set: 45 new mutators, among them less visible methods, arms of a `match`, `catch` and `finally`, regular expressions, `&&` and
+  `||`, `mb_` and `bc` functions and default values. See [docs/php.md](docs/php.md#mutators).
 
 - **Leave mutants out in every language, and say why.** `mutate-disable-line`, `mutate-disable-next-line` and blocks from `#START MUTATE_DISABLE_LINES` to
   `#END MUTATE_DISABLE_LINES` work in the comments of all languages; C# has `#region MUTATE_DISABLE_LINES` too. `MUTATE_ENABLE_LINES` switches mutants on again inside. Each takes several
@@ -51,6 +53,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   run tests every mutant.
 - PHP with Xdebug measures code coverage five times faster or more: 0.7 s instead of 8.8 s on the Calculator, about 11 s instead of about 60 s on the Bank. See
   [docs/performance.md](docs/performance.md#the-coverage-fixes-of-preview-9).
+- PHP runs take less time, processor time and memory: one PHPUnit process that has loaded everything makes a copy of itself for each mutant, instead of several that each load
+  everything. See [docs/php.md](docs/php.md#speed).
+- PHP: a mutant that makes the tests take more than twice their usual memory, and more than 16 MB, is stopped and reported as a hit limit.
+- PHP: a loop that a mutant makes endless without being part of it ends at a hit limit too, instead of after the time limit.
+- PHP with PCOV: PCOV is switched off while the mutants are tested. It made loops about five times slower.
 - `--since` compares with the commit where the branch left the ref, not with the ref's tip. What others added to `main` since no longer counts as changed.
 - `--mutate` patterns that match no file stop the run with exit code 2; it was a success before, also with `--break-at`. When only some match nothing,
   the run warns.

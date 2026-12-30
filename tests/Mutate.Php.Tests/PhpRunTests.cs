@@ -49,11 +49,11 @@ public sealed class PhpRunTests : IDisposable
         TestFilter = filter is null ? null : TestFilter.Parse(filter),
     });
 
-    private async Task<string> ProjectAsync()
+    private async Task<string> ProjectAsync(string fixture = "php-calculator")
     {
         _ = Engine();
         string project = Path.Combine(_root, "project");
-        HandEdits.Copy(HandEdits.Fixture("php-calculator"), project);
+        HandEdits.Copy(HandEdits.Fixture(fixture), project);
         await InstallAsync(project);
         return project;
     }
@@ -89,6 +89,100 @@ public sealed class PhpRunTests : IDisposable
             InstallAsync,
             async copy => (await ProcessRunner.RunAsync(module.Engine.PhpPath, [Path.Combine("vendor", "bin", "phpunit"), "--do-not-cache-result"], copy, null, HandEdits.Limit, TestContext.Current.CancellationToken)).ExitCode == 0);
         Assert.Empty(wrong);
+    }
+
+    /// <summary>tests/fixtures/php-kinds has a piece of code for each kind of mutant that only PHP has.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Verdicts_of_every_kind_are_those_of_edits_made_by_hand(bool noFork)
+    {
+        string project = await ProjectAsync("php-kinds");
+        (PhpLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        result.Errors.ShouldBeEmpty();
+        string[] kinds = [.. result.Mutants.Select(m => m.MutatorId).Distinct()];
+        Assert.Multiple(
+            () => result.Mutants.ShouldNotContain(m => m.Status == MutantStatus.CompileError),
+            () => new[]
+            {
+                "visibility.public-to-protected", "visibility.protected-to-private", "finally.unwrap", "match.arm-removal",
+                "nullsafe.removal", "loop.condition-to-false", "regex.remove-caret",
+            }.ShouldBeSubsetOf(kinds));
+
+        await using (PhpTestRunner runner = Runner(module, noFork))
+        {
+            await HandEdits.JudgeAsync(runner, result.Mutants, TestContext.Current.CancellationToken);
+            runner.Forks.ShouldBe(!noFork);
+        }
+
+        Assert.Multiple(
+            () => result.Mutants.ShouldContain(m => m.Status == MutantStatus.Killed),
+            () => result.Mutants.ShouldContain(m => m.Status == MutantStatus.Survived));
+        IReadOnlyList<string> wrong = await HandEdits.CheckAsync(
+            project,
+            _root,
+            result.Mutants,
+            every: noFork ? 7 : 3,
+            copies: 4,
+            InstallAsync,
+            async copy => (await ProcessRunner.RunAsync(module.Engine.PhpPath, [Path.Combine("vendor", "bin", "phpunit"), "--do-not-cache-result"], copy, null, HandEdits.Limit, TestContext.Current.CancellationToken)).ExitCode == 0);
+        wrong.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_loop_that_the_mutant_is_not_part_of_does_not_wait_for_the_clock(bool noFork)
+    {
+        string project = await ProjectAsync();
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "src", "Digits.php"),
+            """
+            <?php
+            namespace Calculator;
+            final class Digits
+            {
+                public static function count(int $value, int $base): int
+                {
+                    self::check($base);
+                    for ($digits = 1; $value >= $base; $digits++) {
+                        $value = intdiv($value, $base);
+                    }
+                    return $digits;
+                }
+                private static function check(int $base): void
+                {
+                    if ($base < 2) {
+                        throw new \InvalidArgumentException("base $base");
+                    }
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        await File.WriteAllTextAsync(
+            Path.Combine(project, "tests", "DigitsTest.php"),
+            """
+            <?php
+            namespace Calculator\Tests;
+            use Calculator\Digits;
+            final class DigitsTest extends \PHPUnit\Framework\TestCase
+            {
+                public function testBase(): void
+                {
+                    $this->expectException(\InvalidArgumentException::class);
+                    Digits::count(5, 1);
+                }
+            }
+            """,
+            TestContext.Current.CancellationToken);
+        (PhpLanguageModule module, MutationBuildResult result) = await BuildAsync(project);
+        Mutant mutant = result.Mutants.Single(m => m.MutatorId == "statement.call-removal" && m.FilePath.EndsWith("Digits.php", StringComparison.Ordinal));
+        await using PhpTestRunner runner = Runner(module, noFork);
+        await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+
+        MutantRunResult stopped = await runner.RunMutantAsync(mutant.Id, [@"Calculator\Tests\DigitsTest::testBase"], TimeSpan.FromMinutes(1), freshHost: false, hitLimit: 1000, TestContext.Current.CancellationToken);
+
+        (stopped.Status, stopped.Reason).ShouldBe((MutantStatus.HitLimit, MutantRunResult.EndlessLoopReason));
     }
 
     [Fact]

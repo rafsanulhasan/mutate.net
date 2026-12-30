@@ -35,10 +35,12 @@ public sealed class PhpTestRunnerTests : IDisposable
     private static object Test(string file, string type, double duration, object hits, bool passed = true, string[]? needs = null, string[]? groups = null) =>
         new { file, @class = type, duration, hits, passed, needs = needs ?? [], groups = groups ?? [] };
 
-    private string Coverage(int exit = 0) => JsonSerializer.Serialize(new
+    private string Coverage(int exit = 0, long memory = 10 << 20) => JsonSerializer.Serialize(new
     {
         exit,
+        memory,
         loaded = new[] { "a.php" },
+        packages = new[] { "b.php" },
         classes = new Dictionary<string, object> { [@"Shop\CartTest"] = new Dictionary<string, long> { ["4"] = 2, ["6"] = 1 } },
         tests = new Dictionary<string, object>
         {
@@ -55,8 +57,8 @@ public sealed class PhpTestRunnerTests : IDisposable
 
     private static FakeReply Says(string status, string? test = null) => new() { Output = "noise\n@@mutate " + JsonSerializer.Serialize(new { status, test }) + "\n" };
 
-    /// <summary>Workers give these replies; the first is for the run that tries out a fork.</summary>
-    private static FakeAnswer Serves(params FakeReply[] replies) => new() { WhenArgument = "serve", Output = "@@mutate {}\n", Replies = [new FakeReply { WhenInput = "\"mutant\":0", Output = Says("survived").Output }, .. replies] };
+    /// <summary>The server gives these replies; the first is for the run that tries out a fork.</summary>
+    private static FakeAnswer Serves(params FakeReply[] replies) => new() { WhenArgument = "serve", Output = "@@mutate {\"ready\":true}\n", Replies = [new FakeReply { WhenInput = "\"mutant\":0", Output = Says("survived").Output }, .. replies] };
 
     /// <summary>The answer of a process of its own: the script writes it next to the request.</summary>
     private FakeAnswer Once(int run, string? json, int delay = 0)
@@ -64,6 +66,10 @@ public sealed class PhpTestRunnerTests : IDisposable
         string request = Path.Combine(Runtime, $"run-{run}.request.json");
         return new FakeAnswer { WhenArgument = request, FileArgument = json is null ? null : request, FileText = json ?? "", DelayMilliseconds = delay, ExitCode = json is null ? 255 : 0 };
     }
+
+    /// <summary>The server for code that runs on load; <paramref name="settled"/> are the mutants it cannot run.</summary>
+    private static FakeAnswer Bare(int[] settled, params FakeReply[] replies) =>
+        new() { WhenArgument = "bare", Output = $"@@mutate {JsonSerializer.Serialize(new { ready = true, @fixed = settled })}\n", Replies = replies };
 
     private void Php(params FakeReply[] replies) => _php.Answer(Covers(Coverage()), CanFork(true), Serves(replies));
 
@@ -89,7 +95,7 @@ public sealed class PhpTestRunnerTests : IDisposable
     private static Task<MutantRunResult> RunAsync(PhpTestRunner runner, int mutant = 5, string[]? tests = null, TimeSpan? timeout = null, bool freshHost = false, int hitLimit = 0) =>
         runner.RunMutantAsync(mutant, tests ?? [Adds], timeout ?? s_long, freshHost, hitLimit, TestContext.Current.CancellationToken);
 
-    private FakeCall[] Workers => [.. _php.Starts.Where(c => c.Arguments.Contains("serve"))];
+    private FakeCall[] Servers => [.. _php.Starts.Where(c => c.Arguments.Contains("serve"))];
 
     private FakeCall[] Alone => [.. _php.Starts.Where(c => c.Arguments.Contains("once"))];
 
@@ -140,13 +146,13 @@ public sealed class PhpTestRunnerTests : IDisposable
             // The fastest passing test tried out a fork.
             () => runner.Forks.ShouldBeTrue(),
             () => coverage.RunOverhead.ShouldBeInRange(TimeSpan.FromTicks(1), s_long));
-        FakeCall worker = Workers.ShouldHaveSingleItem();
+        FakeCall server = Servers.ShouldHaveSingleItem();
         Assert.Multiple(
             () => _php.Starts[1].Arguments.ShouldBe(["-r", "exit(function_exists('pcntl_fork') && function_exists('posix_setsid') ? 0 : 3);"]),
-            () => worker.Arguments.ShouldBe([script, "serve", Path.Combine(Runtime, "classes.json")]),
-            () => worker.Variables["TEST_TOKEN"].ShouldBe("1"),
-            () => worker.Variables.ContainsKey("MUTATE_MAIN").ShouldBeFalse(),
-            () => _php.Inputs.ShouldHaveSingleItem().ShouldBe(JsonSerializer.Serialize(new { mutant = 0, tests = new[] { Adds }, hitLimit = 0, timeout = 60.0, strict = true })));
+            () => server.Arguments.ShouldBe([script, "serve", Path.Combine(Runtime, "classes.json"), Path.Combine(Runtime, "tests.json")]),
+            () => File.ReadAllText(Path.Combine(Runtime, "tests.json")).ShouldBe(JsonSerializer.Serialize(new[] { Adds, Sums, Ends })),
+            () => server.Variables.ContainsKey("MUTATE_MAIN").ShouldBeFalse(),
+            () => _php.Inputs.ShouldHaveSingleItem().ShouldBe("""{"mutant":0,"tests":[0],"hitLimit":0,"limitOfOthers":0,"memory":0,"timeout":60,"strict":true,"id":1}"""));
 
         static IEnumerable<(int, int)> Hits(TestCoverage test) => test.CoveredMutantIds.Zip(test.HitCounts!);
     }
@@ -179,7 +185,7 @@ public sealed class PhpTestRunnerTests : IDisposable
         (await Should.ThrowAsync<NoTestsSelectedException>(() => CoveredAsync(Options(filter: "Category=none")))).Discovered.ShouldBe(3);
 
     [Fact]
-    public async Task A_warm_worker_runs_one_mutant_after_another()
+    public async Task One_server_runs_the_mutants()
     {
         Php(
             new FakeReply { WhenInput = "\"mutant\":5", Output = Says("killed", Sums).Output },
@@ -199,16 +205,106 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => (limited.Status, limited.Reason).ShouldBe((MutantStatus.HitLimit, MutantRunResult.HitLimitReason(40))),
             () => (late.Status, late.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromSeconds(9))),
             () => (survived.Status, survived.KillingTestId).ShouldBe((MutantStatus.Survived, null)),
-            () => Workers.ShouldHaveSingleItem(),
+            () => Servers.ShouldHaveSingleItem(),
             () => Alone.ShouldBeEmpty(),
             // Every test goes without a list, and a test takes along those it needs.
-            () => _php.Inputs[1].ShouldBe("""{"mutant":5,"tests":null,"hitLimit":0,"timeout":60,"strict":true}"""),
-            () => _php.Inputs[2].ShouldContain("\"hitLimit\":40", Case.Sensitive),
-            () => _php.Inputs[4].ShouldBe(JsonSerializer.Serialize(new { mutant = 1, tests = new[] { Sums, Adds }, hitLimit = 0, timeout = 0.001, strict = true })));
+            () => _php.Inputs[1].ShouldBe("""{"mutant":5,"tests":null,"hitLimit":0,"limitOfOthers":0,"memory":0,"timeout":60,"strict":true,"id":2}"""),
+            () => _php.Inputs[2].ShouldContain("\"hitLimit\":40,\"limitOfOthers\":214748365900,\"memory\":20971520,", Case.Sensitive),
+            () => _php.Inputs[4].ShouldBe("""{"mutant":1,"tests":[0,1],"hitLimit":0,"limitOfOthers":0,"memory":0,"timeout":0.001,"strict":true,"id":5}"""));
+    }
+
+    [Theory]
+    [InlineData(4, 16)]
+    [InlineData(10, 20)]
+    [InlineData(50, 100)]
+    public async Task A_mutant_may_take_twice_the_memory_of_the_tests(int tests, int most)
+    {
+        _php.Answer(Covers(Coverage(memory: (long)tests << 20)), CanFork(true), Serves(Says("memory-limit")));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult result = await RunAsync(runner, hitLimit: 40);
+
+        Assert.Multiple(
+            () => _php.Inputs[1].ShouldContain($"\"memory\":{(long)most << 20},", Case.Sensitive),
+            () => (result.Status, result.KillingTestId).ShouldBe((MutantStatus.HitLimit, null)),
+            () => result.Reason.ShouldBe($"The tests took more than {most} MB of memory; without the mutant they take at most half."));
     }
 
     [Fact]
-    public async Task A_worker_that_ends_was_killed_by_the_mutant_and_the_next_one_gets_a_new_worker()
+    public async Task The_second_look_gives_more_memory_only_to_a_mutant_that_took_too_much()
+    {
+        Php(Says("memory-limit"), Says("memory-limit"), Says("hit-limit"));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        await RunAsync(runner, mutant: 5, hitLimit: 40);
+        MutantRunResult large = await LookAgainAsync(runner, mutant: 5);
+        await LookAgainAsync(runner, mutant: 6);
+
+        Assert.Multiple(
+            () => _php.Inputs[2].ShouldContain($"\"hitLimit\":4000,\"limitOfOthers\":21474836590000,\"memory\":{25 << 20},", Case.Sensitive),
+            () => _php.Inputs[3].ShouldContain($"\"memory\":{20 << 20},", Case.Sensitive),
+            () => (large.Status, large.Reason).ShouldBe((MutantStatus.HitLimit, "The tests took more than 25 MB of memory; without the mutant they take at most half.")));
+    }
+
+    [Fact]
+    public async Task A_loop_that_the_mutant_is_not_part_of_ends_at_a_limit_of_its_own()
+    {
+        Php(Says("endless-loop"));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult result = await RunAsync(runner, tests: [Ends], hitLimit: 40);
+
+        Assert.Multiple(
+            // Tests that reach few mutants still may do so 100,000 times.
+            () => _php.Inputs[1].ShouldContain("\"limitOfOthers\":", Case.Sensitive),
+            () => (result.Status, result.Reason).ShouldBe((MutantStatus.HitLimit, MutantRunResult.EndlessLoopReason)));
+    }
+
+    [Fact]
+    public async Task Tests_without_a_mutant_need_no_process_of_their_own()
+    {
+        Php(Says("survived"));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult result = await RunAsync(runner, mutant: 0, freshHost: true);
+
+        Assert.Multiple(
+            () => result.Status.ShouldBe(MutantStatus.Survived),
+            () => Alone.ShouldBeEmpty());
+    }
+
+    private static Task<MutantRunResult> LookAgainAsync(PhpTestRunner runner, int mutant) =>
+        runner.LookAgainAsync(mutant, [Adds], s_long, freshHost: false, hitLimit: 4000, TestContext.Current.CancellationToken);
+
+    [Fact]
+    public async Task Mutants_run_side_by_side_and_each_gets_its_own_answer()
+    {
+        // The answers come the other way round, as when the first mutant takes longer.
+        Php(
+            new FakeReply { WhenInput = "\"mutant\":5", Output = "" },
+            new FakeReply { WhenInput = "\"mutant\":6", Output = """
+                @@mutate {"id":3,"status":"survived"}
+                @@mutate {"id":2,"status":"killed","test":"T"}
+
+                """ });
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        Task<MutantRunResult> first = RunAsync(runner);
+        while (_php.Inputs.Count < 2)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        MutantRunResult second = await RunAsync(runner, mutant: 6);
+
+        Assert.Multiple(
+            () => second.Status.ShouldBe(MutantStatus.Survived),
+            () => Servers.ShouldHaveSingleItem());
+        ((await first).Status, (await first).KillingTestId).ShouldBe((MutantStatus.Killed, "T"));
+    }
+
+    [Fact]
+    public async Task A_server_that_ends_is_replaced_and_a_mutant_that_ends_two_was_killed()
     {
         Php(new FakeReply { WhenInput = "\"mutant\":5", ExitCode = 255 }, Says("survived"));
         await using PhpTestRunner runner = await CoveredAsync();
@@ -218,34 +314,72 @@ public sealed class PhpTestRunnerTests : IDisposable
 
         Assert.Multiple(
             () => (killed.Status, killed.KillingTestId, survived.Status).ShouldBe((MutantStatus.Killed, null, MutantStatus.Survived)),
-            () => Workers.Select(w => w.Variables["TEST_TOKEN"]).ShouldBe(["1", "2"]));
-        (await FakeCommand.EndsAsync(Workers[0].ProcessId)).ShouldBeTrue();
+            () => Servers.Length.ShouldBe(3));
+        (await FakeCommand.EndsAsync(Servers[0].ProcessId)).ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_mutant_whose_value_a_server_has_used_goes_elsewhere(bool everywhere)
+    {
+        FakeAnswer serves = Serves(Says("survived"));
+        serves.Output = "@@mutate {\"ready\":true,\"fixed\":[5]}\n";
+        _php.Answer(Covers(Coverage()), CanFork(true), serves, Bare(everywhere ? [5] : [], Says("killed", "Bare")), Once(1, """{"status":"killed","test":"Alone"}"""));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult settled = await RunAsync(runner);
+        MutantRunResult other = await RunAsync(runner, mutant: 6);
+
+        Assert.Multiple(
+            () => (settled.Status, settled.KillingTestId).ShouldBe((MutantStatus.Killed, everywhere ? "Alone" : "Bare")),
+            () => other.Status.ShouldBe(MutantStatus.Survived),
+            () => Alone.Select(a => a.Variables["MUTATE_CONSTANT"]).ShouldBe(everywhere ? ["5"] : []));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Code_that_runs_on_load_runs_in_a_fork_that_has_loaded_only_packages(bool freshHost)
+    {
+        _php.Answer(Covers(Coverage()), CanFork(true), Serves(), Bare([], Says("killed", Adds)));
+        await using PhpTestRunner runner = await CoveredAsync();
+
+        MutantRunResult result = await RunAsync(runner, mutant: 8, freshHost: freshHost);
+
+        string[] arguments = _php.Starts.Single(c => c.Arguments.Contains("bare")).Arguments;
+        Assert.Multiple(
+            () => (result.Status, result.KillingTestId).ShouldBe((MutantStatus.Killed, Adds)),
+            () => arguments.ShouldBe([Path.Combine(Runtime, "mutate_phpunit.php"), "bare", Path.Combine(Runtime, "packages.json"), Path.Combine(Runtime, "tests.json")]),
+            () => File.ReadAllText(Path.Combine(Runtime, "packages.json")).ShouldBe("[\"b.php\"]"),
+            () => Alone.ShouldBeEmpty());
     }
 
     [Fact]
-    public async Task Disposing_stops_the_workers()
+    public async Task Disposing_stops_the_server()
     {
         PhpTestRunner runner = await CoveredAsync();
-        FakeCall worker = Workers.ShouldHaveSingleItem();
+        FakeCall server = Servers.ShouldHaveSingleItem();
 
         await new CallersContext().CheckAsync(async () => await runner.DisposeAsync().ConfigureAwait(false));
 
-        (await FakeCommand.EndsAsync(worker.ProcessId)).ShouldBeTrue();
+        (await FakeCommand.EndsAsync(server.ProcessId)).ShouldBeTrue();
     }
 
     [Fact]
     public async Task A_cancelled_run_is_not_a_timeout()
     {
         Php(new FakeReply { DelayMilliseconds = 60_000 });
-        await using PhpTestRunner runner = await CoveredAsync();
+        PhpTestRunner runner = await CoveredAsync();
         using var cancellation = new CancellationTokenSource(TimeSpan.FromSeconds(0.3));
 
         await Should.ThrowAsync<OperationCanceledException>(() => runner.RunMutantAsync(5, [Adds], s_long, freshHost: false, cancellation.Token));
-        (await FakeCommand.EndsAsync(Workers.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
+        await runner.DisposeAsync();
+        (await FakeCommand.EndsAsync(Servers.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
     }
 
     [Fact]
-    public async Task A_worker_that_hangs_is_stopped_and_the_mutant_times_out()
+    public async Task A_server_that_hangs_is_stopped_and_the_mutant_times_out()
     {
         Php(new FakeReply { DelayMilliseconds = 60_000 });
         await using PhpTestRunner runner = await CoveredAsync(Options(grace: TimeSpan.FromSeconds(0.3)));
@@ -253,7 +387,7 @@ public sealed class PhpTestRunnerTests : IDisposable
         MutantRunResult result = await RunAsync(runner, timeout: TimeSpan.FromSeconds(0.2));
 
         (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromSeconds(0.2)));
-        (await FakeCommand.EndsAsync(Workers.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
+        (await FakeCommand.EndsAsync(Servers.ShouldHaveSingleItem().ProcessId)).ShouldBeTrue();
     }
 
     [Fact]
@@ -276,14 +410,14 @@ public sealed class PhpTestRunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task A_worker_that_does_not_start_shows_what_it_wrote()
+    public async Task A_server_that_does_not_start_shows_what_it_wrote()
     {
         _php.Answer(Covers(Coverage()), CanFork(true), new FakeAnswer { WhenArgument = "serve", Output = "no pcntl\n", ExitCode = 1 });
-        (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync())).Message.ShouldBe("A PHPUnit worker did not start: no pcntl");
+        (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync())).Message.ShouldBe("The PHPUnit worker did not start: no pcntl");
 
         _php.Answer(Covers(Coverage()), CanFork(true), new FakeAnswer { WhenArgument = "serve", Output = "slow\n", DelayMilliseconds = 60_000 });
-        (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync(Options(startTimeout: TimeSpan.FromSeconds(2))))).Message.ShouldBe("A PHPUnit worker did not start: slow");
-        (await FakeCommand.EndsAsync(Workers[^1].ProcessId)).ShouldBeTrue();
+        (await Should.ThrowAsync<TreeRunFailedException>(() => CoveredAsync(Options(startTimeout: TimeSpan.FromSeconds(2))))).Message.ShouldBe("The PHPUnit worker did not start: slow");
+        (await FakeCommand.EndsAsync(Servers[^1].ProcessId)).ShouldBeTrue();
     }
 
     [Theory]
@@ -301,7 +435,7 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => runner.Forks.ShouldBeFalse(),
             () => coverage.RunOverhead.ShouldBeInRange(TimeSpan.FromTicks(1), s_long),
             () => (result.Status, result.KillingTestId).ShouldBe((MutantStatus.Killed, "T")),
-            () => Workers.ShouldBeEmpty(),
+            () => Servers.ShouldBeEmpty(),
             () => _php.Starts.Count(c => c.Arguments[0] == "-r").ShouldBe(noFork ? 0 : 1));
         string run = Path.Combine(Runtime, "run-2");
         Assert.Multiple(
@@ -326,7 +460,7 @@ public sealed class PhpTestRunnerTests : IDisposable
     [Fact]
     public async Task Without_a_passing_test_nothing_is_tried()
     {
-        _php.Answer(Covers("""{"exit":1,"loaded":[],"classes":[],"tests":[],"static":[]}"""));
+        _php.Answer(Covers("""{"exit":1,"memory":0,"loaded":[],"packages":[],"classes":[],"tests":[],"static":[]}"""));
         await using var runner = new PhpTestRunner(Options());
 
         CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
@@ -337,16 +471,14 @@ public sealed class PhpTestRunnerTests : IDisposable
             () => _php.Starts.ShouldHaveSingleItem());
     }
 
-    [Theory]
-    [InlineData(8, false)] // reached while files are loaded
-    [InlineData(5, true)]
-    public async Task Code_that_runs_on_load_and_a_fresh_host_get_a_process(int mutant, bool freshHost)
+    [Fact]
+    public async Task A_fresh_host_is_a_process()
     {
         _php.Answer(Covers(Coverage()), CanFork(true), Serves(), Once(1, null));
         await using PhpTestRunner runner = await CoveredAsync();
         File.WriteAllText(Path.Combine(Runtime, "run-1.answer.json"), "old");
 
-        MutantRunResult result = await RunAsync(runner, mutant, freshHost: freshHost);
+        MutantRunResult result = await RunAsync(runner, freshHost: true);
 
         // It ended without an answer: the mutant ended the process.
         Assert.Multiple(
@@ -370,7 +502,7 @@ public sealed class PhpTestRunnerTests : IDisposable
         MutantRunResult result = await running;
 
         Assert.Multiple(
-            () => request.ShouldBe(JsonSerializer.Serialize(new { mutant = 5, tests = new[] { Adds }, hitLimit = 0, timeout = 3.0, strict = true })),
+            () => request.ShouldBe(JsonSerializer.Serialize(new { mutant = 5, tests = new[] { Adds }, hitLimit = 0, limitOfOthers = 0, memory = 0, timeout = 3.0, strict = true })),
             () => (result.Status, result.Duration).ShouldBe((MutantStatus.Timeout, TimeSpan.FromSeconds(3))));
     }
 

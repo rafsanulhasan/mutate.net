@@ -23,7 +23,7 @@ Stryker.NET and Mutato ran [on mutate.net's own code](#three-tools-on-mutatenets
   The Bank's C# `Bank.Application` takes 87.9 s against 17 min 5 s with Stryker.NET (11.7×). It is faster than mutmut too (6.5× on the Calculator; 1.4× on the Bank, where it runs up to
   twice as many processes), but slower than StrykerJS on Vitest (0.7× and 0.8×).
 - **Java, C, C++ and PHP are new in preview8, and experimental.** mutate.net is 1.9× and 2.0× as fast as PIT on the Calculator and the
-  Bank, and 1.8× and 2.2× as fast as Infection, which makes 30% and 16% more mutants. Mull is faster on the Calculator in C and C++ (mutate.net has 0.6× and 0.5× its speed, with over
+  Bank, and 1.8× and 2.6× as fast as Infection, with 18% and 24% more mutants and less processor time and memory (PHP with the preview9 code). Mull is faster on the Calculator in C and C++ (mutate.net has 0.6× and 0.5× its speed, with over
   twice as many mutants). On the Bank mutate.net has 15.0× Mull's speed in C and 1.8× in C++.
 - **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects with
   preview7, and 99.5% (40,509 of 40,726 in 20 projects) with the code of preview8 ([self-mutation.md](self-mutation.md)).
@@ -94,7 +94,7 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 ### The Bank and the Calculator (current numbers)
 
 The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-27 with a Release build of the
-preview8 code, all on one cloud container (4 vCPUs, 15 GB). Other containers are faster or slower, so compare times only within this table.
+preview8 code, all on one cloud container (4 vCPUs, 15 GB). The two PHP rows, of both tools, were measured on 2026-12-30 with the preview9 code so far. Other containers are faster or slower, so compare times only within this table.
 Mutants is killed + survived + not covered, without timeouts, hit limits and compile errors; the score is killed ÷ mutants. These figures were measured before preview9 and follow the older rule, in which timeouts and hit limits are outside the score ([the rule now](loop-detection.md#the-second-look-killed-survived-or-unconfirmed)).
 
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
@@ -107,7 +107,7 @@ Mutants is killed + survived + not covered, without timeouts, hit limits and com
 | Calculator, Java | PIT 1.24.0 | 11.6 s | 21.9 s | **1.9×** | 303 | 263 | 97.0% | 97.0% |
 | Calculator, C | Mull 0.40.0 | 2.2 s | 1.4 s | **0.6×** | 444 | 210 | 91.9% | 91.4% |
 | Calculator, C++ | Mull 0.40.0 | 30.4 s | 16.7 s | **0.5×** | 372 | 157 | 93.0% | 87.9% |
-| Calculator, PHP | Infection 0.35.16 | 9.5 s | 17.4 s | **1.8×** | 388 | 504 | 95.9% | 95.0% |
+| Calculator, PHP | Infection 0.35.16 | 14.2 s | 25.1 s | **1.8×** | 596 | 503 | 94.5% | 95.0% |
 | Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 87.9 s | 17 min 5 s | **11.7×** | 3,457 | 2,550 | 80.8% | 75.8% |
 | Bank, Rust | cargo-mutants 27.1.0 | 74.7 s | 16 min 27 s | **13.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
 | Bank, Go | Gremlins 0.9.2, `--test-memory-limit 1G` | 63.3 s | 4 min 53 s | **4.6×** | 1,678 | 1,639 | 80.0% | 67.2% |
@@ -115,12 +115,12 @@ Mutants is killed + survived + not covered, without timeouts, hit limits and com
 | Bank, Java | PIT 1.24.0 | 80.6 s | 2 min 38 s | **2.0×** | 2,338 | 1,975 | 82.8% | 84.6% |
 | Bank, C | Mull 0.40.0 | 54.7 s | 13 min 39 s | **15.0×** | 3,433 | 1,731 | 78.0% | 80.0% |
 | Bank, C++ | Mull 0.40.0 | 4 min 53 s | 8 min 38 s | **1.8×** | 2,491 | 673 | 79.8% | 81.9% |
-| Bank, PHP | Infection 0.35.16 | 2 min 3 s | 4 min 36 s | **2.2×** | 3,292 | 3,833 | 78.2% | 80.9% |
+| Bank, PHP | Infection 0.35.16 | 107.5 s | 4 min 36 s | **2.6×** | 4,749 | 3,834 | 78.1% | 81.0% |
 | Bank, React module | StrykerJS 10.2.0 | 3 min 27 s | 2 min 42 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
 
 Mull leaves out mutants on lines that no test
 reaches, so its mutants and score are about tested code only. Counted that way, mutate.net scores 82.7% on the Bank in C and 84.0% in C++. Infection makes no mutants in code that no test
-covers, so its score is of covered code only: on the Bank mutate.net's would be 81.2% counted that way.
+covers, so its score is of covered code only: on the Bank mutate.net's would be 81.3% counted that way.
 
 mutate.net is faster than the established tool of each language here, except StrykerJS on Vitest and Mull on the
 C and C++ Calculator. Killed and

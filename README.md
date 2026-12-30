@@ -23,7 +23,7 @@ which share one engine on tree-sitter, and hand-written [assembly](docs/assembly
 > Go modules do the same with `go test -c`: point it at a `go.mod`.
 > Python projects run on warm pytest workers: point it at a `pyproject.toml`.
 > Experimental: Java projects (Maven or Gradle, with JUnit or TestNG) run on warm JVMs, C and C++ projects (CMake) run the test programs CTest
-> lists, and PHP projects run on warm PHPUnit workers: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
+> lists, and PHP projects run in one warm PHPUnit process that forks for each mutant: point it at a `pom.xml`, `build.gradle`, `CMakeLists.txt` or `composer.json`.
 > Hand-written [assembly](docs/assembly.md) (GNU assembler and NASM) in CMake projects is mutated along with the C and C++.
 > Compiled WebAssembly modules (Rust, C, C++) are mutated without their sources being built again: name them with [`--wasm`](docs/wasm.md).
 > So are test programs in machine code (Rust, C, C++, Go; Linux, Windows and, not tested on a Mac, macOS; experimental), with [`--native`](docs/native.md),
@@ -708,7 +708,7 @@ every mutator by id, and `dotnet mutate list-mutators --language <name>` prints 
 | Python | 123 | |
 | Java | 127 | experimental: 99 in source, 28 for compiled classes (`--bytecode`) |
 | C and C++ | 51 | experimental |
-| PHP | 101 | experimental |
+| PHP | 148 | experimental |
 | Assembly | 26 | experimental |
 | WebAssembly | 26 | experimental, for compiled modules (`--wasm`) |
 | Machine code | 26 | experimental, for compiled programs (`--native`) |
@@ -970,7 +970,7 @@ Experimental. The four share one engine and one core set (`dotnet mutate list-mu
 | Literals and calls | `true` ↔ `false`, `max` ↔ `min` |
 | Java | `>>>` → `<<`; `BigDecimal` and `BigInteger`: `a.add(b)` ↔ `a.subtract(b)`, `a.multiply(b)` ↔ `a.divide(b)` |
 | Streams (Java, PHP) | RxJava, Reactor and RxPHP: `switchMap(f)` → `flatMap(f)`, `merge` ↔ `concat`, remove `onErrorReturn(f)` or `retry(n)` ([more](docs/reactive.md#java)) |
-| PHP | `===` ↔ `!==`, `a ?? b` → `a` or `b`, `a . b` → `a` or `b`, `(int) x` → `x`, `trim(x)` → `x`, `foreach` over nothing, `n` → `n + 1`, `**` → `*`, remove a `throw` |
+| PHP | `===` ↔ `!==`, `a ?? b` → `a` or `b`, `a . b` → `a` or `b`, `(int) x` → `x`, `trim(x)` → `x`, `foreach` over nothing, `n` → `n + 1`, `**` → `*`, remove a `throw`, `&&` ↔ `\|\|`, less visible methods, arms of a `match`, `catch` and `finally`, regular expressions, default values ([more](docs/php.md#mutators)) |
 
 For Java, `--bytecode generated` (`"bytecodeMutation": "generated"`) also mutates what is not in `.java` files, in the compiled classes: the code of
 Lombok, MapStruct and other annotation processors, and Kotlin, Scala and Groovy. `--bytecode all` mutates every class there instead of in source. It is
@@ -1003,7 +1003,7 @@ Experimental. 26 mutators for x64 (GNU assembler and NASM) and Arm64 (GNU assemb
 | `src/Mutate.Java` | Java language module and test runner: builds with Maven or Gradle, compiles the mutants with javac and runs the tests in warm JVMs on the JUnit Platform |
 | `src/Mutate.Cpp` | C and C++ language module and test runner: builds a mutated copy with CMake and runs the test programs CTest lists |
 | `src/Mutate.Assembly` | Finds the mutants of GNU assembler and NASM files and writes them into the copy; used by `src/Mutate.Cpp` |
-| `src/Mutate.Php` | PHP language module and test runner: mutates a copy and runs PHPUnit workers that fork for each mutant |
+| `src/Mutate.Php` | PHP language module and test runner: mutates a copy and runs PHPUnit in one process that forks for each mutant |
 | `rust/mutate-tree-core` | The engine for Java, C, C++ and PHP (tree-sitter); shipped as `tree/native/<rid>/` |
 | `src/Mutate.Compiled` | Module and test runner for compiled code, for `--wasm`, `--native` and `--llvm` |
 | `rust/mutate-wasm-core` | The WebAssembly engine: finds mutants through the debug information, writes them into the module and runs its tests in wasmtime; shipped as `wasm/native/<rid>/` |
@@ -1040,7 +1040,7 @@ composed through MEF. See [docs/spikes/m0-native-aot.md](docs/spikes/m0-native-a
 
 The [Calculator and the Bank](samples/README.md), each with its unit and integration tests, with preview8 on one 4 vCPU Linux container (2026-12-27). **Mutants**
 are the ones that tests killed, that survived, or that no test covers. These tables follow the score rule of preview8: timeouts and hit limits are not in it,
-and are listed apart. They will be measured again with the rule of preview9.
+and are listed apart. They will be measured again with the rule of preview9. The two PHP rows are from 2026-12-30, with the preview9 code so far and the same rule.
 
 | Sample | mutate.net | The language's own tool | mutate.net's speed |
 | --- | ---: | ---: | ---: |
@@ -1053,7 +1053,7 @@ and are listed apart. They will be measured again with the rule of preview9.
 | Calculator, Java | 11.6 s<br>29 s CPU<br>0.50 GB peak<br>303 mutants: 294 killed, 9 survived, 0 not covered<br>apart: 2 timeouts, 8 hit limits, 1 compile error | PIT 1.24.0: 21.9 s<br>74 s CPU<br>3.78 GB peak<br>263 mutants: 255 killed, 8 survived, 0 not covered<br>apart: 5 timeouts | **1.9×** |
 | Calculator, C | 2.2 s<br>5 s CPU<br>0.21 GB peak<br>444 mutants: 408 killed, 31 survived, 5 not covered<br>apart: 13 hit limits, 2 compile errors | Mull 0.40.0: 1.4 s<br>2 s CPU<br>0.60 GB peak<br>210 mutants: 192 killed, 18 survived<br>apart: 4 timeouts | **0.6×** |
 | Calculator, C++ | 30.4 s<br>98 s CPU<br>1.81 GB peak<br>372 mutants: 346 killed, 26 survived, 0 not covered<br>apart: 2 timeouts, 11 hit limits, 2 compile errors | Mull 0.40.0: 16.7 s<br>52 s CPU<br>1.45 GB peak<br>157 mutants: 138 killed, 19 survived<br>apart: 8 timeouts | **0.5×** |
-| Calculator, PHP | 9.5 s<br>19 s CPU<br>0.32 GB peak<br>388 mutants: 372 killed, 16 survived, 0 not covered<br>apart: 1 timeout, 11 hit limits | Infection 0.35.16: 17.4 s<br>64 s CPU<br>0.23 GB peak<br>504 mutants: 479 killed, 25 survived<br>apart: 5 timeouts | **1.8×** |
+| Calculator, PHP | 14.2 s<br>31 s CPU<br>0.19 GB peak<br>596 mutants: 563 killed, 33 survived, 0 not covered<br>apart: 17 hit limits | Infection 0.35.16: 25.1 s<br>91 s CPU<br>0.23 GB peak<br>503 mutants: 478 killed, 25 survived<br>apart: 6 timeouts | **1.8×** |
 | Bank, C# `Bank.Application` | 87.9 s<br>243 s CPU<br>5.98 GB peak<br>3,457 mutants: 2,793 killed, 607 survived, 57 not covered<br>apart: 16 hit limits | Stryker.NET 5.2.0: 17 min 5 s<br>377 s CPU<br>2.20 GB peak<br>2,550 mutants: 1,932 killed, 567 survived, 51 not covered<br>apart: 42 compile errors | **11.7×** |
 | Bank, F# `Bank.Application` | 80.1 s<br>236 s CPU<br>5.87 GB peak<br>2,939 mutants: 2,404 killed, 485 survived, 50 not covered |  |  |
 | Bank, Rust | 74.7 s<br>65 s CPU<br>0.62 GB peak<br>2,204 mutants: 1,758 killed, 358 survived, 88 not covered<br>apart: 163 compile errors | cargo-mutants 27.1.0: 16 min 27 s<br>2,987 s CPU<br>1.68 GB peak<br>2,017 mutants: 1,627 killed, 390 survived, 0 not covered<br>apart: 207 compile errors | **13.2×** |
@@ -1062,7 +1062,7 @@ and are listed apart. They will be measured again with the rule of preview9.
 | Bank, Java | 80.6 s<br>91 s CPU<br>1.16 GB peak<br>2,338 mutants: 1,937 killed, 289 survived, 112 not covered<br>apart: 12 hit limits, 3 compile errors | PIT 1.24.0: 2 min 38 s<br>472 s CPU<br>1.25 GB peak<br>1,975 mutants: 1,671 killed, 216 survived, 88 not covered | **2.0×** |
 | Bank, C | 54.7 s<br>50 s CPU<br>0.46 GB peak<br>3,433 mutants: 2,679 killed, 561 survived, 193 not covered<br>apart: 41 hit limits | Mull 0.40.0: 13 min 39 s<br>143 s CPU<br>0.66 GB peak<br>1,731 mutants: 1,385 killed, 346 survived<br>apart: 8 timeouts | **15.0×** |
 | Bank, C++ | 4 min 53 s<br>781 s CPU<br>2.86 GB peak<br>2,491 mutants: 1,988 killed, 380 survived, 123 not covered<br>apart: 20 hit limits, 28 compile errors | Mull 0.40.0: 8 min 38 s<br>583 s CPU<br>1.48 GB peak<br>673 mutants: 551 killed, 122 survived<br>apart: 16 timeouts | **1.8×** |
-| Bank, PHP | 2 min 3 s<br>373 s CPU<br>0.67 GB peak<br>3,292 mutants: 2,575 killed, 598 survived, 119 not covered<br>apart: 19 hit limits | Infection 0.35.16: 4 min 36 s<br>450 s CPU<br>0.37 GB peak<br>3,833 mutants: 3,102 killed, 731 survived<br>apart: 3 timeouts | **2.2×** |
+| Bank, PHP | 107.5 s<br>157 s CPU<br>0.40 GB peak<br>4,749 mutants: 3,710 killed, 851 survived, 188 not covered<br>apart: 11 hit limits | Infection 0.35.16: 4 min 36 s<br>512 s CPU<br>0.47 GB peak<br>3,834 mutants: 3,107 killed, 727 survived<br>apart: 2 timeouts | **2.6×** |
 | Bank, React module | 3 min 27 s<br>592 s CPU<br>1.43 GB peak<br>448 mutants: 386 killed, 57 survived, 5 not covered | StrykerJS 10.2.0: 2 min 42 s<br>447 s CPU<br>1.26 GB peak<br>368 mutants: 326 killed, 38 survived, 4 not covered<br>apart: 2 runtime errors | **0.8×** |
 | Bank, Angular module | 37.0 s<br>126 s CPU<br>6.18 GB peak<br>268 mutants: 263 killed, 3 survived, 2 not covered<br>apart: 2 hit limits |  |  |
 

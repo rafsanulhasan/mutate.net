@@ -32,7 +32,7 @@ final class TermDepositMapperTest extends TestCase
     public function testViewShowsReferenceAmountAndStatus(): void
     {
         $view = TermDepositMapper::toView(self::contract(12, $this->today->addMonths(-13)), $this->today);
-        self::assertSame('TER11-01234567', $view->reference);
+        self::assertSame('TER11-AB234567', $view->reference);
         self::assertSame('1,234.50', $view->amount);
         self::assertSame('silver', $view->tier);
         self::assertSame('ended', $view->status);
@@ -45,7 +45,7 @@ final class TermDepositMapperTest extends TestCase
     private static function contract(int $term, Date $start, int $amount = 1_234_50): ProductContract
     {
         return new ProductContract(
-            id: '01234567-89ab-cdef-0123-456789abcdef',
+            id: 'ab234567-89ab-cdef-0123-456789abcdef',
             customerId: Uuid::uuid4()->toString(),
             accountId: Uuid::uuid4()->toString(),
             product: TermDepositService::PRODUCT_CODE,

@@ -266,7 +266,7 @@ The other languages measure it with their own tools, also in one more run of the
 build tool allows it. On the Calculator that added 0.1 s or less in Go, Rust, Python and TypeScript, 0.1 s in C, 0.5 s in Java and 0.6 s in PHP. In PHP with Xdebug the measuring itself
 takes 0.7 s for the Calculator (8.8 s in preview8) and about 11 s for the Bank (about 60 s), see [below](#the-coverage-fixes-of-preview-9). In C++ it
 added 7 s to a first run of 18 s, since the code is compiled a second time with coverage switched on. Later runs with the same output folder compile only what changed,
-and took as long with it as without.
+and took as long with it as without. In PHP the mutants wait until the coverage is measured, because both at once would take the most memory of the whole run.
 
 #### The coverage fixes of Preview 9
 

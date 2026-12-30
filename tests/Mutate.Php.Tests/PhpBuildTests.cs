@@ -85,7 +85,7 @@ public sealed class PhpBuildTests : IDisposable
             () => (module.SandboxDirectory, module.RuntimeDirectory, module.AutoloadFile).ShouldBe((Sandbox, Runtime, "vendor/autoload.php")),
             () => Directory.GetDirectories(Sandbox).Select(d => Path.GetFileName(d)).Order(StringComparer.Ordinal).ShouldBe(["kept", "src", "vendor"]),
             () => Directory.GetFiles(Runtime, "*.php").Select(f => Path.GetFileName(f)).Order(StringComparer.Ordinal).ShouldBe(["mutate_check.php", "mutate_phpunit.php", "mutate_runtime.php"]),
-            () => File.ReadAllText(Path.Combine(Runtime, "ini", "mutate.ini")).ShouldBe($"auto_prepend_file=\"{Path.Combine(Runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\n"),
+            () => File.ReadAllText(Path.Combine(Runtime, "ini", "mutate.ini")).ShouldBe($"auto_prepend_file=\"{Path.Combine(Runtime, "mutate_runtime.php")}\"\nmemory_limit=-1\npcov.enabled=0\n"),
             () => _core.Calls.ShouldHaveSingleItem().Arguments.ShouldBe(["instrument", "--language", "php", "--root", Project, "--out", Sandbox, "--source", "src", "--mutate", "!x.php", "--skip", ""]));
         FakeCall check = _php.Calls.ShouldHaveSingleItem();
         Assert.Multiple(

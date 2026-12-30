@@ -45,6 +45,6 @@ public sealed class PhpEngineTests : IDisposable
             () => PhpEngine.ProcessEnvironment("runtime").Keys.ShouldBe(environment.Keys),
             () => environment["PHP_INI_SCAN_DIR"].ShouldBe("my PHP_INI_SCAN_DIR" + Path.PathSeparator + Path.Combine("runtime", "ini")),
             () => environment["XDEBUG_MODE"].ShouldBe("off"),
-            () => environment.Where(v => v.Value is null).Select(v => v.Key).Order(StringComparer.Ordinal).ShouldBe(["MUTATE_ACTIVE", "MUTATE_COVERAGE_DIR", "MUTATE_HIT_LIMIT", "MUTATE_MAIN"]));
+            () => environment.Where(v => v.Value is null).Select(v => v.Key).Order(StringComparer.Ordinal).ShouldBe(["MUTATE_ACTIVE", "MUTATE_CONSTANT", "MUTATE_COVERAGE_DIR", "MUTATE_HIT_LIMIT", "MUTATE_LIMIT_OF_OTHERS", "MUTATE_MAIN"]));
     }
 }
