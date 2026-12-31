@@ -268,28 +268,33 @@ cargo-mutants ran with 8 jobs instead of one:
 | Go, go-udiff | 88.2 s (87.3 s on Linux) | Gremlins 0.9.2: 812.2 s (90.1 s on Linux; one run each) |
 
 The [two samples](https://github.com/rafsanulhasan/mutate.net/tree/main/samples), a Calculator and a Bank with unit and integration
-tests, with preview8 on a 4 vCPU Linux container (mutants are killed + survived + not covered; Mull does not report those not covered):
+tests, with the final preview9 code on a 4 vCPU Linux container, medians of three runs (mutants are killed + survived + not covered; timeouts and hit limits count as killed; Mull and Infection do not report those not covered):
 
-| Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool |
-| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Calculator, C# | Stryker.NET 5.2.0 | 16.1 s | 4 min 23 s | **16.3×** | 559 | 357 | 98.0% | 97.5% |
-| Calculator, TypeScript | StrykerJS 10.2.0 | 56.2 s | 39.2 s | **0.7×** | 654 | 616 | 95.6% | 95.0% |
-| Calculator, Rust | cargo-mutants 27.1.0 | 6.4 s | 2 min 27 s | **23.2×** | 379 | 371 | 96.8% | 96.8% |
-| Calculator, Go | Gremlins 0.9.2 | 1.1 s | 26.5 s | **25.0×** | 223 | 218 | 96.0% | 95.9% |
-| Calculator, Python | mutmut 3.10.0 | 10.1 s | 65.1 s | **6.5×** | 794 | 744 | 95.0% | 94.9% |
-| Calculator, Java | PIT 1.24.0 | 11.6 s | 21.9 s | **1.9×** | 303 | 263 | 97.0% | 97.0% |
-| Calculator, C | Mull 0.40.0 | 2.2 s | 1.4 s | **0.6×** | 444 | 210 | 91.9% | 91.4% |
-| Calculator, C++ | Mull 0.40.0 | 30.4 s | 16.7 s | **0.5×** | 372 | 157 | 93.0% | 87.9% |
-| Calculator, PHP | Infection 0.35.16 | 9.5 s | 17.4 s | **1.8×** | 388 | 504 | 95.9% | 95.0% |
-| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 87.9 s | 17 min 5 s | **11.7×** | 3,457 | 2,550 | 80.8% | 75.8% |
-| Bank, Rust | cargo-mutants 27.1.0 | 74.7 s | 16 min 27 s | **13.2×** | 2,204 | 2,017 | 79.8% | 80.7% |
-| Bank, Go | Gremlins 0.9.2, with a memory limit | 63.3 s | 4 min 53 s | **4.6×** | 1,678 | 1,639 | 80.0% | 67.2% |
-| Bank, Python | mutmut 3.10.0 | 4 min 14 s | 5 min 46 s | **1.4×** | 9,176 | 8,247 | 84.9% | 85.4% |
-| Bank, Java | PIT 1.24.0 | 80.6 s | 2 min 38 s | **2.0×** | 2,338 | 1,975 | 82.8% | 84.6% |
-| Bank, C | Mull 0.40.0 | 54.7 s | 13 min 39 s | **15.0×** | 3,433 | 1,731 | 78.0% | 80.0% |
-| Bank, C++ | Mull 0.40.0 | 4 min 53 s | 8 min 38 s | **1.8×** | 2,491 | 673 | 79.8% | 81.9% |
-| Bank, PHP | Infection 0.35.16 | 2 min 3 s | 4 min 36 s | **2.2×** | 3,292 | 3,833 | 78.2% | 80.9% |
-| Bank, React module | StrykerJS 10.2.0 | 3 min 27 s | 2 min 42 s | **0.8×** | 448 | 368 | 86.2% | 88.6% |
+| Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Calculator, C# | Stryker.NET 5.2.0 | 20.4 s | 4 min 16 s | **12.5×** | 604 | 371 | 98.2% |
+| Calculator, C# | Mutato 0.9.15 | 20.4 s | 20.9 s | **1.0×** | 604 | 348 | 98.2% |
+| Calculator, F# | Mutato 0.9.15 | 23.9 s | 26.9 s | **1.1×** | 508 | 302 | 96.5% |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 33.7 s | 38.6 s | **1.1×** | 721 | 654 | 96.0% |
+| Calculator, Rust | cargo-mutants 27.1.0 | 16.4 s | 2 min 24 s | **8.8×** | 396 | 386 | 97.0% |
+| Calculator, Go | Gremlins 0.9.2 | 4.1 s | 25.5 s | **6.2×** | 232 | 227 | 96.1% |
+| Calculator, Python | mutmut 3.10.0 | 20.4 s | 65.7 s | **3.2×** | 806 | 755 | 95.0% |
+| Calculator, Java | PIT 1.24.0 | 21.5 s | 20.2 s | **0.9×** | 313 | 268 | 97.1% |
+| Calculator, C | Mull 0.40.0 | 3.4 s | 1.2 s | **0.4×** | 457 | 214 | 92.1% |
+| Calculator, C++ | Mull 0.40.0 | 33.0 s | 15.2 s | **0.5×** | 385 | 165 | 93.2% |
+| Calculator, PHP | Infection 0.35.16 | 10.4 s | 17.7 s | **1.7×** | 613 | 509 | 94.6% |
+| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 94.9 s | 17 min 1 s | **10.8×** | 3,477 | 2,550 | 81.2% |
+| Bank, C# `Bank.Application` | Mutato 0.9.15 | 94.9 s | 94.3 s | **1.0×** | 3,477 | 2,042 | 81.2% |
+| Bank, C# `Bank.Domain` | Mutato 0.9.15 | 56.7 s | 50.7 s | **0.9×** | 685 | 441 | 75.0% |
+| Bank, F# `Bank.Application` | Mutato 0.9.15 | 74.7 s | 71.3 s | **1.0×** | 2,939 | 1,869 | 82.0% |
+| Bank, TypeScript React module | StrykerJS 10.2.0 | 2 min 13 s | 2 min 35 s | **1.2×** | 448 | 368 | 86.2% |
+| Bank, Rust | cargo-mutants 27.1.0 | 68.3 s | 16 min 46 s | **14.7×** | 2,204 | 2,017 | 79.8% |
+| Bank, Go | Gremlins 0.9.2 | 59.6 s | 2 min 29 s | **2.5×** | 1,692 | 1,648 | 80.1% |
+| Bank, Python | mutmut 3.10.0 | 4 min 19 s | 5 min 35 s | **1.3×** | 9,176 | 8,247 | 84.9% |
+| Bank, Java | PIT 1.24.0 | 80.4 s | 2 min 37 s | **2.0×** | 2,350 | 1,975 | 82.9% |
+| Bank, C | Mull 0.40.0 | 56.5 s | 13 min 33 s | **14.4×** | 3,474 | 1,739 | 78.3% |
+| Bank, C++ | Mull 0.40.0 | 5 min 48 s | 7 min 57 s | **1.4×** | 2,511 | 689 | 80.2% |
+| Bank, PHP | Infection 0.35.16 | 95.8 s | 4 min 2 s | **2.5×** | 4,760 | 3,836 | 78.2% |
 
 mutate.net starts more test processes by itself when the cores sit idle, for example because tests wait for a database.
 `--concurrency` fixes the number.

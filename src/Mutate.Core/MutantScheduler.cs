@@ -339,11 +339,28 @@ public sealed record SchedulerResult(int Tests, TimeSpan CoverageTime, TimeSpan 
 }
 
 /// <summary>Thrown when tests fail with no mutant active: mutation results would mean nothing.</summary>
-public sealed class BaselineFailedException(IReadOnlyList<string> failingTests)
-    : Exception("Tests fail without any mutant active: " + string.Join(", ", failingTests.Take(10)) + (failingTests.Count > 10 ? ", ..." : ""))
+public sealed class BaselineFailedException(IReadOnlyList<TestCoverage> failing)
+    : Exception("Tests fail without any mutant active: " + string.Join(", ", failing.Take(10).Select(t => t.DisplayName)) + (failing.Count > 10 ? ", ..." : ""))
 {
+    /// <summary>How many lines of a test's message are shown: enough for an assertion with both values.</summary>
+    private const int MaxLines = 12;
+
     /// <summary>The tests that failed.</summary>
-    public IReadOnlyList<string> FailingTests { get; } = failingTests;
+    public IReadOnlyList<string> FailingTests { get; } = [.. failing.Select(t => t.DisplayName)];
+
+    /// <summary>What the first three failing tests said, or null when the runner knows no message.</summary>
+    public string? Details { get; } = Describe(failing);
+
+    private static string? Describe(IReadOnlyList<TestCoverage> failing)
+    {
+        string[] said = [.. failing.Where(t => !string.IsNullOrWhiteSpace(t.FailureMessage)).Take(3).Select(t =>
+        {
+            string[] lines = t.FailureMessage!.Trim().ReplaceLineEndings("\n").Split('\n');
+            IEnumerable<string> shown = lines.Length > MaxLines ? lines.Take(MaxLines).Append("...") : lines;
+            return t.DisplayName + ":" + Environment.NewLine + string.Join(Environment.NewLine, shown.Select(l => "    " + l.TrimEnd()));
+        })];
+        return said.Length == 0 ? null : string.Join(Environment.NewLine, said);
+    }
 }
 
 /// <summary>
@@ -384,7 +401,7 @@ public static class MutantScheduler
             throw new NoTestsSelectedException(coverage.Discovered);
         }
 
-        string[] failing = [.. coverage.Tests.Where(t => !t.Passed).Select(t => t.DisplayName)];
+        TestCoverage[] failing = [.. coverage.Tests.Where(t => !t.Passed)];
         if (failing.Length > 0)
         {
             throw new BaselineFailedException(failing);

@@ -131,4 +131,4 @@ Only half of the cores take second looks at the same time, because most of these
 - **Scripts that read the JSON:** `timeout` and `hitLimit` moved from `notCounted` to `counts`, `unconfirmed` is new in `notCounted`, and `scoringRule` says which
   rule the score follows. See [agent-output.md](agent-output.md).
 - **The dashboard:** update it before the tool. Reports that it has already keep the score they came with, and the chart marks where the rule changes.
-- **Do not compare scores across the change.** The benchmark tables in these docs were measured with preview8 and still follow its rule.
+- **Do not compare scores across the change.** [The two samples](benchmarks.md#the-two-samples-in-every-language) are measured with the new rule; the tables of older versions in these docs follow the old one.

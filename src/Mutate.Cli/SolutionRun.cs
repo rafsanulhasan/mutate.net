@@ -1036,13 +1036,15 @@ internal static class SolutionRun
             try
             {
                 CoverageResult coverage = await inner.RunCoveragePassAsync(cancellationToken);
-                string[] failing = [.. coverage.Tests.Where(t => !t.Passed).Select(t => t.DisplayName)];
+                TestCoverage[] failing = [.. coverage.Tests.Where(t => !t.Passed)];
                 if (failing.Length == 0)
                 {
                     return coverage;
                 }
 
-                Failure = new BaselineFailedException(failing).Message + ". Fix the failing tests first: a mutant can only be judged against a passing test suite.";
+                var failed = new BaselineFailedException(failing);
+                Failure = failed.Message + ". Fix the failing tests first: a mutant can only be judged against a passing test suite."
+                    + (failed.Details is { } details ? Environment.NewLine + details : "");
             }
             catch (Exception ex) when (ex is HostFailedException or HostTimeoutException or InvalidOperationException or IOException)
             {

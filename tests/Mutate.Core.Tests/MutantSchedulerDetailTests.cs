@@ -467,11 +467,29 @@ public sealed class MutantSchedulerDetailTests
     [Fact]
     public void A_failed_baseline_names_the_first_ten_tests()
     {
-        string[] ten = [.. Enumerable.Range(1, 10).Select(i => $"T{i}")];
+        TestCoverage[] ten = [.. Enumerable.Range(1, 10).Select(i => Broken($"T{i}", null))];
         const string Names = "Tests fail without any mutant active: T1, T2, T3, T4, T5, T6, T7, T8, T9, T10";
 
         Assert.Equal(Names, new BaselineFailedException(ten).Message);
-        Assert.Equal(Names + ", ...", new BaselineFailedException([.. ten, "T11"]).Message);
+        Assert.Equal(Names + ", ...", new BaselineFailedException([.. ten, Broken("T11", null)]).Message);
+    }
+
+    private static TestCoverage Broken(string name, string? message) => new(name, name, Passed: false, TimeSpan.Zero, []) { FailureMessage = message };
+
+    [Fact]
+    public void Tests_that_fail_say_why()
+    {
+        string line = Environment.NewLine + "    ";
+        string twelve = string.Join('\n', Enumerable.Range(1, 12));
+
+        var several = new BaselineFailedException([Broken("Silent", " "), Broken("Sum", "expected 5\r\nbut was 6 \n"), Broken("B", "b"), Broken("C", "c"), Broken("D", "d")]);
+
+        Assert.Multiple(
+            () => several.Details.ShouldBe($"Sum:{line}expected 5{line}but was 6{Environment.NewLine}B:{line}b{Environment.NewLine}C:{line}c"),
+            () => several.FailingTests.ShouldBe(["Silent", "Sum", "B", "C", "D"]),
+            () => new BaselineFailedException([Broken("Silent", null)]).Details.ShouldBeNull(),
+            () => new BaselineFailedException([Broken("Long", twelve)]).Details!.ShouldEndWith(line + "12"),
+            () => new BaselineFailedException([Broken("Long", twelve + "\n13")]).Details!.ShouldEndWith($"{line}12{line}..."));
     }
 
     [Fact]

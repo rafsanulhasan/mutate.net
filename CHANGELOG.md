@@ -34,6 +34,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - C#: mutants for the texts in patterns (`is "a" or "b"`), and the LINQ mutants for `ImmutableArray`.
 - [docs/stability.md](docs/stability.md): the score, the command line, the settings, the report format and the names of the mutators are frozen, with a list of each that a test checks,
   and a support level for every language.
+- C# and F#: when tests fail before any mutant is active, the run shows what the first three of them said, not only their names.
 
 ### Changed
 
