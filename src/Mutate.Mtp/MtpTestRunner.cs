@@ -159,6 +159,9 @@ public sealed class MtpTestRunner : ITestRunner
     private readonly ConcurrentDictionary<int, bool> _survivedWarm = new();
     private bool _keepsState;
     private int _lostInARow;
+    // The most that a test host took without a mutant, and how much one may take with a mutant; 0 until it is known.
+    private long _memoryPeak;
+    private long _memoryLimit;
     private readonly ConcurrentDictionary<string, Lazy<Task<IReadOnlySet<string>>>> _failuresTogether = new(StringComparer.Ordinal);
 
     /// <summary>Creates a runner. Nothing starts until the first call.</summary>
@@ -447,6 +450,7 @@ public sealed class MtpTestRunner : ITestRunner
         return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), secondLook ? [.. _loopLimits.Select(SchedulerOptions.RaisedHitLimit)] : _loopLimits)
         {
             Patience = secondLook ? SchedulerOptions.LoopPatience(baseline) : TimeSpan.Zero,
+            Memory = Interlocked.Read(ref _memoryLimit) is > 0 and var known ? known : MemoryLimit(0),
         };
     }
 
@@ -565,7 +569,9 @@ public sealed class MtpTestRunner : ITestRunner
     {
         try
         {
-            return await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken);
+            HostRunResult run = await host.RunAsync(ids, stopAtFirstFailure: false, timeout, cancellationToken);
+            MemoryLimit(host.PeakMemory);
+            return run;
         }
         catch (HostFailedException) when (_memory.LostOne())
         {
@@ -1088,11 +1094,17 @@ public sealed class MtpTestRunner : ITestRunner
         catch (HostTimeoutException ex)
         {
             keep = freshHost;
-            elapsed += timeout;
+            elapsed += ex.Elapsed;
             // Its faster tests passed in this host before; that is no verdict to doubt when the host goes.
             lock (host.Unchecked)
             {
                 host.Unchecked.RemoveAll(u => u.MutantId == mutantId);
+            }
+
+            if (ex.StopReason == HitLimitCause.Memory)
+            {
+                // What an earlier mutant left in a warm host counts too.
+                return usedBefore ? null : Verdict(MutantStatus.HitLimit, reason: MutantRunResult.MemoryLimitReason);
             }
 
             // Code that swallows what the hit limit throws goes on until the time is up.
@@ -1113,6 +1125,13 @@ public sealed class MtpTestRunner : ITestRunner
             if (host.Page.HitLimitReached)
             {
                 return Verdict(MutantStatus.HitLimit, reason: StopReason(host.Page.StopReason, hitLimit));
+            }
+
+            // Code without a guard that calls itself, through other methods for example. Endless recursion counts as such, whichever test
+            // comes first: one that fails for another reason, or this one.
+            if (!usedBefore && hitLimit > 0 && await host.StackOverflowedAsync())
+            {
+                return Verdict(MutantStatus.HitLimit, reason: MutantRunResult.EndlessRecursionReason);
             }
 
             // A thread that an earlier mutant left behind can end a warm host too, so only one of its own says that it was this mutant.
@@ -1143,11 +1162,29 @@ public sealed class MtpTestRunner : ITestRunner
             new(new MutantRunResult(status, killer, elapsed, reason), ran, timeout);
     }
 
+    /// <summary>The memory limit of test hosts with a mutant, when one took <paramref name="peak"/> bytes without a mutant; it only rises.</summary>
+    private long MemoryLimit(long peak)
+    {
+        if (peak > Interlocked.Read(ref _memoryPeak))
+        {
+            Interlocked.Exchange(ref _memoryPeak, peak);
+        }
+        else if (Interlocked.Read(ref _memoryLimit) is > 0 and var known)
+        {
+            return known;
+        }
+
+        long limit = HostMemory.LimitFor(Interlocked.Read(ref _memoryPeak));
+        Interlocked.Exchange(ref _memoryLimit, limit);
+        return limit;
+    }
+
     private static string StopReason(HitLimitCause cause, int hitLimit) => cause switch
     {
         HitLimitCause.Stack => MutantRunResult.EndlessRecursionReason,
         HitLimitCause.Watch => MutantRunResult.EndlessLoopReason,
         HitLimitCause.Guard => MutantRunResult.LoopGuardReason,
+        HitLimitCause.Memory => MutantRunResult.MemoryLimitReason,
         _ => MutantRunResult.HitLimitReason(hitLimit),
     };
 

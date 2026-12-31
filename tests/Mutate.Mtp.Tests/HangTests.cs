@@ -236,8 +236,8 @@ public sealed class HangTests : IDisposable
             () => build.Mutants.ShouldAllBe(m => m.OriginalText.Contains("a - b") || m.OriginalText.Contains('1'), "another mutant would count in the loop"),
             () => stuck.Select(m => (m.Status, m.StoppedBy)).ShouldBe(guarded
                 ? [(MutantStatus.HitLimit, "loop guard"), (MutantStatus.HitLimit, "recursion")]
-                // On a busy machine the end of the process can take longer than the time limit; the second look then finds that it ends.
-                : [(MutantStatus.Timeout, "time limit"), stuck[1].Status == MutantStatus.Unconfirmed ? (MutantStatus.Unconfirmed, stuck[1].StoppedBy) : (MutantStatus.RuntimeError, null)],
+                // The stack overflows and ends the process. On a busy machine that can take longer than the time limit; the second look then finds another reason.
+                : [(MutantStatus.Timeout, "time limit"), stuck[1].Status == MutantStatus.Unconfirmed ? (MutantStatus.Unconfirmed, stuck[1].StoppedBy) : (MutantStatus.HitLimit, "recursion")],
                 string.Join(" | ", stuck.Select(m => m.StatusReason))));
     }
 

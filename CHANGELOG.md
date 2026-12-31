@@ -80,7 +80,11 @@ its own notes in [docs/release-notes](docs/release-notes).
   the same tests; otherwise the mutant is tested in an order in which all tests pass. In such a project, a mutant that survives in a warm test process also runs once more in a
   fresh one, since an earlier test can have filled the settings that it changes. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C# and F#: after a mutant that filled the memory, the run went on with one or two test hosts until its end, and one that did so again and again ended the run. Now the number of hosts
-  recovers, and such a mutant is a runtime error (Scriban).
+  recovers (Scriban).
+- C# and F#: a mutant that fills the memory is stopped and reported as a hit limit when its test process takes more than four times what the tests need without a mutant, and more
+  than 2 GB. Before, the system ended test processes, those of other mutants too, or a Windows machine was full: up to 50 GB with Scriban.
+- C# and F#: a mutant that ends its test process with a full stack is a hit limit, like endless recursion that mutate.net stops itself. It was a runtime error, or a kill when
+  another test came first and failed (Scriban, Mapster).
 - C# and F#: a mutant counted as killed when an earlier mutant had left a dirty object in a pool and the next test met it (about 10 of YamlDotNet's 10,912 mutants). In a project that
   keeps such state, a kill in a warm process now counts only when the same test fails again. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C# and F# on Windows and macOS: tests that nest deeply could fail before the first mutant, because mutated methods need more stack (Scriban). Test processes now get 8 MB for each

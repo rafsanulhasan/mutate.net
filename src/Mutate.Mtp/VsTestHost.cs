@@ -300,6 +300,10 @@ public sealed class VsTestHost : TestHost
     }
 
     /// <inheritdoc />
+    internal override Task<bool> StackOverflowedAsync() =>
+        HostStack.OverflowedAsync(() => _process.HasExited ? _process.ExitCode : null, () => string.Join(Environment.NewLine, _errors));
+
+    /// <inheritdoc />
     public override async Task KillAsync()
     {
         KillProcess(_processId);
@@ -386,9 +390,13 @@ public sealed class VsTestHost : TestHost
             if (e.Data is { Length: > 0 } line)
             {
                 errors.Enqueue(line);
-                while (errors.Count > KeptErrorLines)
+                while (errors.Count > KeptErrorLines && errors.TryDequeue(out string? old))
                 {
-                    errors.TryDequeue(out string? _);
+                    if (HostStack.IsOverflow(old))
+                    {
+                        // The calls that follow it can be longer than what is kept. It says what happened, so it stays.
+                        errors.Enqueue(old);
+                    }
                 }
             }
         };

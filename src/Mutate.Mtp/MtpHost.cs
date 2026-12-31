@@ -145,6 +145,9 @@ public sealed class HostTimeoutException(TimeSpan timeout) : Exception($"The tes
 
     /// <summary>Which hit limit had stopped the code before; it goes on when it catches what the limit throws.</summary>
     internal HitLimitCause StopReason { get; init; }
+
+    /// <summary>How long the run took.</summary>
+    internal TimeSpan Elapsed { get; init; } = timeout;
 }
 
 /// <summary>Thrown when the test host fails in a way no test result explains (it crashed or the connection closed).</summary>
@@ -342,6 +345,13 @@ public sealed class MtpHost : TestHost
 
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_nextRequestId")]
     private static extern ref int LastRequestId(MtpJsonRpcConnection connection);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_host")]
+    private static extern ref IMtpServerHost? Server(MtpServerClient client);
+
+    /// <inheritdoc />
+    internal override Task<bool> StackOverflowedAsync() =>
+        HostStack.OverflowedAsync(() => _client.ServerExitCode, () => (Server(_client) as MtpServerProcess)?.GetStandardError());
 
     /// <inheritdoc />
     public override Task KillAsync() => DisposeAsync().AsTask();

@@ -63,6 +63,15 @@ public abstract class TestHost : IAsyncDisposable
     /// <summary>Discovers every test.</summary>
     public abstract Task<IReadOnlyList<DiscoveredTest>> DiscoverAsync(CancellationToken cancellationToken);
 
+    /// <summary>The memory the host has now, in bytes; 0 when it has ended.</summary>
+    internal virtual long Memory => HostMemory.Of(ProcessId);
+
+    /// <summary>The most memory the host had so far, in bytes; 0 when it has ended.</summary>
+    internal virtual long PeakMemory => HostMemory.PeakOf(ProcessId);
+
+    /// <summary>For a host that is gone: true when its code called itself until the stack was full.</summary>
+    internal abstract Task<bool> StackOverflowedAsync();
+
     /// <summary>Kills the host process. The host cannot be used afterwards.</summary>
     public abstract Task KillAsync();
 
@@ -107,31 +116,33 @@ public abstract class TestHost : IAsyncDisposable
             using var timer = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             Task limit = Task.Delay(timeout, timer.Token);
             Task finished;
-            Task lostPatience = loopWatch is { Patience: { Ticks: > 0 } patience } ? EndLoopAsync(patience, Task.WhenAny(run, failed, limit)) : Task.CompletedTask;
+            // Full of memory is the end at once: more time would only take more of it.
+            Task full = loopWatch is { Memory: > 0 and var most } ? FillsMemoryAsync(most, timer.Token) : new TaskCompletionSource().Task;
+            Task lostPatience = loopWatch is { Patience: { Ticks: > 0 } patience } ? EndLoopAsync(patience, Task.WhenAny(run, failed, limit, full)) : Task.CompletedTask;
             if (loopWatch is { } loops)
             {
                 Task late = Task.Delay(loops.After, timer.Token);
-                if (await Task.WhenAny(run, failed, limit, late) == late)
+                if (await Task.WhenAny(run, failed, limit, full, late) == late)
                 {
                     Page.StartWatching(loops.HitLimits);
                 }
             }
 
-            finished = await Task.WhenAny(run, failed, limit);
+            finished = await Task.WhenAny(run, failed, limit, full);
             while (finished == limit && limit.IsCompletedSuccessfully && ExtraTime(watch.Elapsed, current.LastResult, timeout) is { Ticks: > 0 } extra)
             {
                 limit = Task.Delay(extra, timer.Token);
-                finished = await Task.WhenAny(run, failed, limit);
+                finished = await Task.WhenAny(run, failed, limit, full);
             }
 
             await timer.CancelAsync();
             await lostPatience;
-            if (finished == limit)
+            if (finished == limit || finished == full)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                HitLimitCause stop = Page.StopReason; // not known once the host is gone
+                HitLimitCause stop = finished == full ? HitLimitCause.Memory : Page.StopReason; // not known once the host is gone
                 await KillAsync();
-                throw new HostTimeoutException(timeout) { StopReason = stop };
+                throw new HostTimeoutException(timeout) { StopReason = stop, Elapsed = finished == full ? watch.Elapsed : timeout };
             }
 
             // Every result of a run arrives before its end.
@@ -184,9 +195,13 @@ public abstract class TestHost : IAsyncDisposable
         /// more than stopped it the first time. Zero: until the limit.
         /// </summary>
         public TimeSpan Patience { get; init; }
+
+        /// <summary>How many bytes of memory the host may take; 0: any.</summary>
+        public long Memory { get; init; }
     }
 
     private static readonly TimeSpan s_betweenLooks = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan s_firstLook = TimeSpan.FromMilliseconds(250);
 
     /// <summary>
     /// Has the mutant's code stop itself when it goes on for longer than <paramref name="patience"/>. The host then stays warm; at the time
@@ -212,6 +227,24 @@ public abstract class TestHost : IAsyncDisposable
         {
             await ended.WaitAsync(time).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
             return ended.IsCompleted;
+        }
+    }
+
+    /// <summary>
+    /// Ends when the host takes more than <paramref name="most"/> bytes, and never when it does not. Most runs are over before it looks for
+    /// the first time.
+    /// </summary>
+    private async Task FillsMemoryAsync(long most, CancellationToken ended)
+    {
+        await Task.Delay(s_firstLook, ended).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        while (!ended.IsCancellationRequested && Memory <= most)
+        {
+            await Task.Delay(s_betweenLooks, ended).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        if (ended.IsCancellationRequested)
+        {
+            await Task.Delay(Timeout.Infinite, ended).ConfigureAwait(false);
         }
     }
 

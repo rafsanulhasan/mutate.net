@@ -1,3 +1,5 @@
+using System.Diagnostics;
+
 namespace MutateNet.Mtp;
 
 /// <summary>
@@ -14,6 +16,49 @@ internal static class HostStack
     internal const string Size = "0x800000";
 
     private const string OldVariable = "COMPlus_Thread_DefaultStackSize";
+
+    /// <summary>What Windows says of a process that ended because its stack was full (STATUS_STACK_OVERFLOW).</summary>
+    private const int WindowsExitCode = unchecked((int)0xC00000FD);
+
+    private static readonly TimeSpan s_mostToWait = TimeSpan.FromSeconds(1);
+    private static readonly TimeSpan s_betweenLooks = TimeSpan.FromMilliseconds(20);
+
+    /// <summary>The Microsoft.Testing.Platform client keeps the last 65,536 characters that a process printed.</summary>
+    private const int LongTrace = 60_000;
+
+    /// <summary>
+    /// True when the errors that a process printed say that its stack was full. The runtime writes that, and then every call on the stack,
+    /// before it ends the process. The calls of a test framework alone can be longer than what is kept; an exception does not get that long.
+    /// </summary>
+    public static bool IsOverflow(string? errors) =>
+        errors is not null && (errors.Contains("Stack overflow.", StringComparison.Ordinal)
+            || (errors.Length >= LongTrace && errors.TrimEnd().Split('\n')[^1].StartsWith("   at ", StringComparison.Ordinal)));
+
+    /// <summary>
+    /// True when a process that closed its connection ended because its stack was full. Its exit code and the last of what it printed can
+    /// arrive a moment later than the end of the connection.
+    /// </summary>
+    public static async Task<bool> OverflowedAsync(Func<int?> exitCode, Func<string?> errors)
+    {
+        var watch = Stopwatch.StartNew();
+        TimeSpan? ended = null;
+        while (true)
+        {
+            int? code = exitCode();
+            if (code == WindowsExitCode || IsOverflow(errors()))
+            {
+                return true;
+            }
+
+            ended ??= code is null ? null : watch.Elapsed;
+            if (code == 0 || watch.Elapsed > s_mostToWait || watch.Elapsed - ended > s_mostToWait / 4)
+            {
+                return false;
+            }
+
+            await Task.Delay(s_betweenLooks).ConfigureAwait(false);
+        }
+    }
 
     /// <summary>Sets it for a host whose environment says nothing about it: <paramref name="read"/> gives what it would find there.</summary>
     public static void Enlarge(Func<string, string?> read, Action<string, string> set)

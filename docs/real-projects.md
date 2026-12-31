@@ -61,6 +61,8 @@ These were fixed in Preview 9 because one of these projects showed them:
   of Linux on every system.
 - About one test process in 10,000 failed for no visible reason, and its mutant was a runtime error. Now it gets a second process (YamlDotNet, Scriban).
 - After a mutant that filled the memory, the run went on with one or two test hosts until its end (Scriban: 76 minutes before the fix, 45 after it).
+- A few mutants collected without end until the system ended test processes, on Linux at 7 GB each, or 50 GB were in use, on Windows. They are stopped at a memory limit now (Scriban).
+- A mutant that calls itself without end was killed or a runtime error, depending on which test came first (Scriban). It is a hit limit now, also when it ends the test process.
 
 ## Repeat it
 
