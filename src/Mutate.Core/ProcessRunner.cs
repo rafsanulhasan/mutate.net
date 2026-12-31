@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
 
@@ -91,13 +92,34 @@ public static class ProcessRunner
     public static void Stop(Process process)
     {
         ArgumentNullException.ThrowIfNull(process);
+        List<Process> below = [];
         try
         {
+            if (OperatingSystem.IsWindows())
+            {
+                below = ProcessTree.Below(process);
+            }
+
             process.Kill(entireProcessTree: true);
         }
         catch (InvalidOperationException)
         {
             // There is no process any more.
+        }
+
+        foreach (Process child in below)
+        {
+            using (child)
+            {
+                try
+                {
+                    child.Kill();
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+                {
+                    // It ended with the others.
+                }
+            }
         }
     }
 }

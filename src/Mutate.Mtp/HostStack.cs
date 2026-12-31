@@ -79,7 +79,7 @@ internal static partial class HostStack
     {
         if (OperatingSystem.IsWindows())
         {
-            SetErrorMode(GetErrorMode() | NoReport);
+            _ = SetErrorMode(GetErrorMode() | NoReport);
         }
     }
 

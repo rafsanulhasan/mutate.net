@@ -73,6 +73,30 @@ public sealed class ProcessRunnerTests
     }
 
     [Fact]
+    public async Task On_Windows_what_a_process_started_is_found_before_the_process_ends()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Other systems find the processes by themselves");
+#pragma warning disable CA1416 // only on Windows
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using var program = new FakeCommand(new FakeAnswer { DelayMilliseconds = 20_000 });
+        using var outer = System.Diagnostics.Process.Start("cmd.exe", ["/c", "cmd.exe", "/c", program.FilePath]);
+        List<System.Diagnostics.Process> below = [];
+        for (int look = 0; look < 100 && below.Count < 2; look++)
+        {
+            await Task.Delay(50, token);
+            below = ProcessTree.Below(outer);
+        }
+
+        ProcessRunner.Stop(outer);
+
+        await Task.WhenAll([outer.WaitForExitAsync(token), .. below.Select(child => child.WaitForExitAsync(token))]).WaitAsync(TimeSpan.FromSeconds(10), token);
+        below.Count.ShouldBeGreaterThanOrEqualTo(2, "the second shell and the program");
+        below.ShouldAllBe(child => child.Id != outer.Id);
+        program.Calls.ShouldBeEmpty();
+#pragma warning restore CA1416
+    }
+
+    [Fact]
     public async Task A_cancelled_run_stops_the_process_and_throws()
     {
         using var program = new FakeCommand(new FakeAnswer { DelayMilliseconds = 4000 });

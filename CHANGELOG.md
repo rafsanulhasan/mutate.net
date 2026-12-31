@@ -87,6 +87,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   another test came first and failed (Scriban, Mapster).
 - C# and F# on Windows: test processes that crash end at once. Windows Error Reporting kept them for 2 to 4 seconds, so endless recursion without a guard was a timeout there instead of a
   hit limit. Only the processes that mutate.net starts are affected; Windows' settings stay as they are.
+- JavaScript with a test command on Windows: when a limit stops a mutant, the processes of the command end too. They went on, for ever if the mutant made them endless, and the next test
+  process could not start while one of them held its folder.
 - C# and F#: a mutant counted as killed when an earlier mutant had left a dirty object in a pool and the next test met it (about 10 of YamlDotNet's 10,912 mutants). In a project that
   keeps such state, a kill in a warm process now counts only when the same test fails again. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C# and F# on Windows and macOS: tests that nest deeply could fail before the first mutant, because mutated methods need more stack (Scriban). Test processes now get 8 MB for each

@@ -107,7 +107,12 @@ function removeAbandoned(parent) {
     try {
       process.kill(Number(name), 0);
     } catch (error) {
-      if (error.code === 'ESRCH') rmSync(path.join(parent, name), { recursive: true, force: true, maxRetries: 3 });
+      if (error.code !== 'ESRCH') continue;
+      try {
+        rmSync(path.join(parent, name), { recursive: true, force: true, maxRetries: 3 });
+      } catch {
+        // Windows: something that its tests started still works in there. A later run removes it.
+      }
     }
   }
 }
