@@ -16,7 +16,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
     private MtpTestRunnerOptions Options(int concurrency = 1, int? maxConcurrency = null, string? filter = null, Func<DiscoveredTest, bool>? leaveOut = null, int? batchSize = null,
         RunTimings? timings = null, List<CoverageProgress>? progress = null, ITestDependencies? fingerprints = null, bool vary = false, TimeSpan? coverageTimeout = null,
-        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null) => new()
+        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null, LoopGuards? guards = null) => new()
         {
             TestApplicationPath = _output.Application,
             MutatedAssemblyPath = mutated ?? (more is null ? _output.Mutated : null),
@@ -43,6 +43,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             PropertyInputsFixed = inputs is null ? null : inputs.Add,
             KeepWorkingDirectory = keep,
             Precompiler = precompiler,
+            Guards = guards,
             // Not that of this machine: the hosts and their process ids are made up.
             Memory = memory ?? new Memory().Shared,
         };
@@ -88,6 +89,55 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         await runner.RunCoveragePassAsync(Token);
 
         (timings["precompile"]!.Count, timings["precompile"]!.Note).ShouldBe((1, "0 assemblies"));
+    }
+
+    /// <summary>A mutated assembly of a Debug or a Release build.</summary>
+    private void CompileMutated(bool debug) => StandIns.Compile(_output.Mutated, debug
+        ? "[assembly: System.Diagnostics.Debuggable(System.Diagnostics.DebuggableAttribute.DebuggingModes.DisableOptimizations)] public class Cart { }"
+        : "public class Cart { }");
+
+    private static bool RunsAsBuilt(FakeHost host) => SandboxAssembly.IsNotOptimized(Path.Combine(Path.GetDirectoryName(host.TestApplication)!, "Shop.dll"));
+
+    [Theory]
+    [InlineData(true, true, false, 2, true)] // the test sees that the code is optimized
+    [InlineData(true, true, true, 2, true)]
+    [InlineData(true, false, false, 1, false)]
+    [InlineData(true, false, true, 1, false)]
+    [InlineData(false, true, false, 1, false)] // a Release build is optimized anyway, so the test fails for real
+    public async Task Code_that_fails_a_test_once_it_is_optimized_runs_as_it_was_built(bool debug, bool sees, bool guards, int hosts, bool asBuilt)
+    {
+        CompileMutated(debug);
+        var platforms = new FakePlatforms(new FakeTest("a", new() { [1] = 1 }, host => (sees && !RunsAsBuilt(host)) || host.ActiveMutant == 1 ? TestOutcome.Failed : TestOutcome.Passed));
+        await using MtpTestRunner runner = NewRunner(Options(guards: guards ? new LoopGuards(5) : null), platforms);
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+        bool last = RunsAsBuilt(platforms.Hosts[^1]);
+        MutantRunResult killed = await runner.RunMutantAsync(1, ["a"], s_long, Token);
+
+        Assert.Multiple(
+            () => coverage.Tests.ShouldHaveSingleItem().Passed.ShouldBe(debug || !sees),
+            () => platforms.Hosts.Count(h => h.MutantAtStart == 0).ShouldBe(hosts),
+            () => platforms.Hosts.Take(hosts - 1).ShouldAllBe(h => h.Disposed),
+            () => last.ShouldBe(asBuilt),
+            () => killed.Status.ShouldBe(MutantStatus.Killed));
+    }
+
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 1)]
+    public async Task A_kill_is_in_doubt_after_a_crash_unless_its_test_passed_since(bool passedSince, int inDoubt)
+    {
+        var platforms = new FakePlatforms(FakeTest.Kills("a", 1), new FakeTest("b", new() { [2] = 1, [3] = 1 }));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
+
+        await runner.RunMutantAsync(2, passedSince ? ["a", "b"] : ["b"], s_long, Token);
+        platforms.Hosts.Single().BeforeRun = _ => throw new HostFailedException("crashed");
+        await runner.RunMutantAsync(3, ["b"], s_long, Token);
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
+
+        doubtful.Count(id => id == 1).ShouldBe(inDoubt);
     }
 
     [Fact]
@@ -919,8 +969,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             await runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, Token);
         }
 
-        Assert.Equal(["sandbox copy", "host start", "discovery", "coverage request", "host start (fresh)", "host stop"], timings.Entries.Select(e => e.Name));
-        Assert.Equal([1, 1, 1, 2, 1, 1], timings.Entries.Select(e => e.Count));
+        Assert.Equal(["sandbox copy", "guards", "host start", "discovery", "coverage request", "host start (fresh)", "host stop"], timings.Entries.Select(e => e.Name));
+        Assert.Equal([1, 1, 1, 1, 2, 1, 1], timings.Entries.Select(e => e.Count));
         Assert.All(timings.Entries, e => Assert.True(e.Total > TimeSpan.Zero));
         Assert.Equal($"hosts used 25% of the machine's {Environment.ProcessorCount} cores", timings["coverage request"]!.Note);
         Assert.Equal("1 files linked (0.0 MB), 0 copied (0.0 MB)", timings["sandbox copy"]!.Note);
@@ -1343,7 +1393,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Empty(await runner.FindDoubtfulVerdictsAsync(Token));
 
         FakeHost host = platforms.Hosts.Single();
-        Assert.Equal((0, "a,b", false), host.Runs[^1]);
+        // "a" passed with other mutants after it had killed one, which shows as much as a check would.
+        Assert.Equal((0, "b", false), host.Runs[^1]);
         Assert.Empty(host.Unchecked);
         Assert.False(host.Disposed);
         // Nothing killed since: nothing to check.

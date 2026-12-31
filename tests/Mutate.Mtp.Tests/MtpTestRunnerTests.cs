@@ -222,6 +222,14 @@ public sealed class MtpTestRunnerTests(SampleFixture sample)
     }
 
     [Theory]
+    [InlineData(1, 1)]
+    [InlineData(5_000, 1)]
+    [InlineData(5_001, 2)]
+    [InlineData(1_000_000, 100)]
+    public void Many_more_tests_have_coverage_of_their_own_where_a_request_is_cheap(int tests, int batch) =>
+        MtpTestRunner.CoverageBatchSizeFor(tests, cheap: true).ShouldBe(batch);
+
+    [Theory]
     [InlineData(7, 1)]
     [InlineData(256, 1)]
     [InlineData(257, 2)]

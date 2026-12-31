@@ -32,6 +32,17 @@ public sealed class HostRunTests
     }
 
     [Fact]
+    public void The_tests_without_a_result_are_missing()
+    {
+        var run = new HostRun(["a", "b", "c"], Stopwatch.StartNew());
+
+        run.Add(Update(run.Id, "b", "passed"));
+
+        run.Missing(["a", "b", "c"]).ShouldBe(["a", "c"]);
+        run.Missing(["b"]).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void A_test_that_was_not_requested_is_ignored()
     {
         var run = new HostRun(["a"], Stopwatch.StartNew());

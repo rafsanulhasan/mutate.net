@@ -304,14 +304,14 @@ public sealed class VsTestHostTests
         AssertJson(
             $$$"""
             {"Version":7,"MessageType":"TestDiscovery.Start","Payload":{"Package":{{{application}}},"AdapterSourceMap":{"_none_":[{{{application}}}]},"FrequencyOfDiscoveredTestsEvent":1000,
-            "DiscoveredTestEventTimeout":"00:00:30","RunSettings":{{{JsonSerializer.Serialize(RunSettings(fake))}}},"TestCaseFilter":null}}
+            "DiscoveredTestEventTimeout":"00:00:30","RunSettings":{{{JsonSerializer.Serialize(RunSettings(fake, forDiscovery: true))}}},"TestCaseFilter":null}}
             """, sent[2]);
         // The host is free again.
         Assert.Equal(3, (await host.DiscoverAsync(Token).WaitAsync(TimeSpan.FromMinutes(1), Token)).Count);
     }
 
-    private static string RunSettings(FakeVsTestHost fake) =>
-        $"<RunSettings><RunConfiguration><ResultsDirectory>{Path.Combine(fake.Folder, "TestResults")}</ResultsDirectory><DesignMode>True</DesignMode><CollectSourceInformation>True</CollectSourceInformation></RunConfiguration></RunSettings>";
+    private static string RunSettings(FakeVsTestHost fake, bool forDiscovery) =>
+        $"<RunSettings><RunConfiguration><ResultsDirectory>{Path.Combine(fake.Folder, "TestResults")}</ResultsDirectory><DesignMode>True</DesignMode><CollectSourceInformation>{forDiscovery}</CollectSourceInformation></RunConfiguration></RunSettings>";
 
     private static void AssertJson(string expected, string actual) =>
         Assert.True(JsonElement.DeepEquals(JsonElement.Parse(expected), JsonElement.Parse(actual)), actual);
@@ -358,7 +358,7 @@ public sealed class VsTestHostTests
         Assert.StartsWith("""{"Version":7,"MessageType":"TestExecution.Initialize","Payload":[""", sent[1], StringComparison.Ordinal);
         AssertJson(
             $$$$"""
-            {"Version":7,"MessageType":"TestExecution.StartWithTests","Payload":{"Tests":[{{{{TestCase("passed")}}}},{{{{TestCase("failed")}}}}],"Package":null,"RunSettings":{{{{JsonSerializer.Serialize(RunSettings(fake))}}}},
+            {"Version":7,"MessageType":"TestExecution.StartWithTests","Payload":{"Tests":[{{{{TestCase("passed")}}}},{{{{TestCase("failed")}}}}],"Package":null,"RunSettings":{{{{JsonSerializer.Serialize(RunSettings(fake, forDiscovery: false))}}}},
             "TestExecutionContext":{"FrequencyOfRunStatsChangeEvent":1,"RunStatsChangeEventTimeout":"00:00:01","InIsolation":false,"KeepAlive":true,"AreTestCaseLevelEventsRequired":false,"IsDebug":false,
             "TestCaseFilter":null,"FilterOptions":null}}}
             """, sent[2]);
@@ -402,6 +402,68 @@ public sealed class VsTestHostTests
 
         await host.RunAsync(ids, stopAtFirstFailure: false, s_long, Token);
         Assert.Equal([ids], parts);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(2, false)]
+    public async Task Tests_that_NUnit_does_not_find_with_its_filter_run_without_it(int mutant, bool remembers)
+    {
+        var requests = new List<(bool Filter, string Tests)>();
+        await using var fake = new FakeVsTestHost
+        {
+            Answers = (type, payload) =>
+            {
+                if (type != "TestExecution.StartWithTests")
+                {
+                    return [];
+                }
+
+                bool filter = payload.GetProperty("RunSettings").GetString()!.Contains("<PreFilter>true</PreFilter>", StringComparison.Ordinal);
+                string[] ids = Requested(payload);
+                requests.Add((filter, string.Join(',', ids)));
+                // "custom" is only found without the filter, and "gone" never.
+                return [Stats([.. ids.Where(id => id != "gone" && !(filter && id == "custom")).Select(id => Result(id, 1))]), Done];
+            },
+        };
+        Know(fake, "a", "custom", "gone");
+        await using VsTestHost host = await fake.StartAsync(Token);
+        host.NUnit = new NUnitSelection();
+        host.Page.Activate(mutant, 0);
+
+        HostRunResult first = await host.RunAsync(["a", "custom", "gone"], stopAtFirstFailure: false, s_long, Token);
+        HostRunResult second = await host.RunAsync(["a"], stopAtFirstFailure: true, s_long, Token);
+        HostRunResult third = await host.RunAsync(["custom"], stopAtFirstFailure: true, s_long, Token);
+
+        (bool, string)[] expected = [(true, "a,custom,gone"), (false, "custom,gone"), (true, "a"), .. remembers ? [] : ((bool, string)[])[(true, "custom")], (false, "custom")];
+        Assert.Multiple(
+            () => requests.ShouldBe(expected),
+            () => first.Tests.Select(t => t.Id).Order().ShouldBe(["a", "custom"]),
+            () => second.Tests.ShouldHaveSingleItem().Id.ShouldBe("a"),
+            () => third.Tests.ShouldHaveSingleItem().Id.ShouldBe("custom"));
+    }
+
+    [Fact]
+    public async Task What_the_filter_missed_does_not_run_after_a_failure()
+    {
+        int requests = 0;
+        await using var fake = new FakeVsTestHost
+        {
+            Answers = (type, _) =>
+            {
+                requests += type == "TestExecution.StartWithTests" ? 1 : 0;
+                return type == "TestExecution.StartWithTests" ? [Stats(Result("a", 2)), Done] : [];
+            },
+        };
+        Know(fake, "a", "custom");
+        await using VsTestHost host = await fake.StartAsync(Token);
+        host.NUnit = new NUnitSelection();
+
+        HostRunResult run = await host.RunAsync(["a", "custom"], stopAtFirstFailure: true, s_long, Token);
+
+        Assert.Multiple(
+            () => run.Tests.ShouldHaveSingleItem().Outcome.ShouldBe(TestOutcome.Failed),
+            () => requests.ShouldBe(1));
     }
 
     [Fact]

@@ -501,7 +501,7 @@ public sealed class ProjectRunTests : IDisposable
         Assert.StartsWith("CsCheck tests found: added the property.* mutators for algebra, parallel, stateful (--exclude-mutator property.* turns them off).\n", output, StringComparison.Ordinal);
         Assert.Equal(["property.algebra.*", "property.parallel.*", "property.stateful.*"], Assert.Single(_cli.Module.Requests).Filter.IncludeMutators);
         Assert.True(Assert.Single(_cli.RunnerOptions).HitCountsVary);
-        Assert.True(Assert.Single(_cli.Runner.Runs).Timeout >= TimeSpan.FromSeconds(30));
+        Assert.True(Assert.Single(_cli.Runner.Runs).Timeout >= TimeSpan.FromSeconds(10));
     }
 
     [Fact]

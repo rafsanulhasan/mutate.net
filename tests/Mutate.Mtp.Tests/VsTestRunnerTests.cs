@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.Loader;
 using System.Text.Json;
 using MutateNet.Core;
 using MutateNet.CSharp;
@@ -209,6 +211,55 @@ public sealed class VsTestRunnerTests(VsTestRunnerTests.PricingFixture sample, S
         }
 
         await Assert.ThrowsAsync<HostFailedException>(() => host.RunAsync([.. tests.Select(t => t.Id)], stopAtFirstFailure: true, TimeSpan.FromSeconds(30), Token));
+    }
+
+    [Fact]
+    public void The_filter_of_a_real_NUnit_finds_a_test_with_a_name_of_its_own()
+    {
+        string folder = sample.NewWorkingDirectory(), library = Path.Combine(folder, NUnitSelection.FileName);
+        File.Copy(Path.Combine(Path.GetDirectoryName(sample.TestApplication("NUnit"))!, NUnitSelection.FileName), library);
+
+        bool[] before = Matches();
+        bool enabled = NUnitSelection.Enable(folder);
+        bool[] after = Matches();
+
+        Assert.Multiple(
+            () => enabled.ShouldBeTrue(),
+            () => before.ShouldBe([true, false, false]),
+            () => after.ShouldBe([true, false, true]));
+
+        // Whether NUnit looks at the method Same for: its own name, another method, and a name that is no method.
+        bool[] Matches()
+        {
+            var context = new AssemblyLoadContext(null, isCollectible: true);
+            try
+            {
+                Type type = context.LoadFromStream(new MemoryStream(File.ReadAllBytes(library))).GetType("NUnit.Framework.Internal.PreFilter", throwOnError: true)!;
+                MethodInfo same = typeof(Names).GetMethod(nameof(Names.Same))!;
+                string own = typeof(Names).FullName!;
+                return [.. ((string[])[$"{own}.Same", $"{own}.Other", $"{own}.ten pieces(10)"]).Select(name =>
+                {
+                    object filter = Activator.CreateInstance(type, nonPublic: true)!;
+                    type.GetMethod("Add", [typeof(string)])!.Invoke(filter, [name]);
+                    return (bool)type.GetMethod("IsMatch", [typeof(Type), typeof(MethodInfo)])!.Invoke(filter, [typeof(Names), same])!;
+                })];
+            }
+            finally
+            {
+                context.Unload();
+            }
+        }
+    }
+
+    private static class Names
+    {
+        public static void Same()
+        {
+        }
+
+        public static void Other()
+        {
+        }
     }
 
     [Fact]

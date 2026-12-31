@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Mono.Cecil;
 
 namespace MutateNet.Mtp;
@@ -43,6 +44,41 @@ internal static class SandboxAssembly
             return null;
         }
     }
+
+    /// <summary>
+    /// Lets the just-in-time compiler optimize an assembly of a Debug build. The compiler would otherwise leave out nearly everything it
+    /// can do, inlining first, and each mutant's check would be a call. False when it was free to do so already.
+    /// </summary>
+    public static bool Optimize(ModuleDefinition module)
+    {
+        if (NotOptimized(module) is not { } attribute)
+        {
+            return false;
+        }
+
+        module.Assembly.CustomAttributes.Remove(attribute);
+        return true;
+    }
+
+    /// <summary>Whether <see cref="Optimize"/> makes a difference to the assembly at <paramref name="path"/>.</summary>
+    public static bool IsNotOptimized(string path)
+    {
+        try
+        {
+            using ModuleDefinition module = ModuleDefinition.ReadModule(path);
+            return NotOptimized(module) is not null;
+        }
+        catch (Exception ex) when (ex is BadImageFormatException or IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    // DebuggableAttribute(DebuggingModes): a Release build has it too, without DisableOptimizations. The old form is (bool tracking, bool notOptimized).
+    private static CustomAttribute? NotOptimized(ModuleDefinition module) => module.Assembly?.CustomAttributes.FirstOrDefault(a =>
+        a.AttributeType.FullName == "System.Diagnostics.DebuggableAttribute"
+        && (a.ConstructorArguments is [{ Value: int modes }] ? ((DebuggableAttribute.DebuggingModes)modes).HasFlag(DebuggableAttribute.DebuggingModes.DisableOptimizations)
+            : a.ConstructorArguments is [_, { Value: true }]));
 
     private static byte[]? Rewrite(string path, Func<ModuleDefinition, bool> rewrite)
     {

@@ -70,7 +70,7 @@ public sealed class RunSettingsTests : IDisposable
     [Fact]
     public void VSTest_gets_the_rest_of_the_file_with_the_settings_of_a_warm_host()
     {
-        string sent = RunSettings.ForVsTest(Load(Full), "results");
+        string sent = RunSettings.ForVsTest(Load(Full), "results", forDiscovery: true);
 
         Assert.Equal(
             "<RunSettings><RunConfiguration><MaxCpuCount>1</MaxCpuCount><ResultsDirectory>results</ResultsDirectory><DesignMode>True</DesignMode><CollectSourceInformation>True</CollectSourceInformation></RunConfiguration>"
@@ -78,8 +78,8 @@ public sealed class RunSettingsTests : IDisposable
             + $"<MSTest><SettingsFile>{Path.Combine(_root, "old", "my.testsettings")}</SettingsFile></MSTest><RunSettingsDirectory>{_root}</RunSettingsDirectory></RunSettings>",
             sent);
         Assert.Equal(
-            $"<RunSettings><RunConfiguration><ResultsDirectory>results</ResultsDirectory><DesignMode>True</DesignMode><CollectSourceInformation>True</CollectSourceInformation></RunConfiguration><RunSettingsDirectory>{_root}</RunSettingsDirectory></RunSettings>",
-            RunSettings.ForVsTest(Load("<RunSettings />"), "results"));
+            $"<RunSettings><RunConfiguration><ResultsDirectory>results</ResultsDirectory><DesignMode>True</DesignMode><CollectSourceInformation>False</CollectSourceInformation></RunConfiguration><RunSettingsDirectory>{_root}</RunSettingsDirectory></RunSettings>",
+            RunSettings.ForVsTest(Load("<RunSettings />"), "results", forDiscovery: false));
     }
 
     [Fact]
@@ -235,8 +235,8 @@ public sealed class RunSettingsTests : IDisposable
         Assert.Multiple(
             () => settings.AdapterFolders.ShouldBeEmpty(),
             () => settings.Filter.ShouldBeNull(),
-            () => RunSettings.ForVsTest(settings, "results").ShouldContain("<SettingsFile><![CDATA[ ]]></SettingsFile>", Case.Sensitive),
-            () => RunSettings.ForVsTest(Load("<RunSettings><MSTest><SettingsFile></SettingsFile></MSTest></RunSettings>"), "results").ShouldContain("<SettingsFile></SettingsFile>", Case.Sensitive));
+            () => RunSettings.ForVsTest(settings, "results", forDiscovery: false).ShouldContain("<SettingsFile><![CDATA[ ]]></SettingsFile>", Case.Sensitive),
+            () => RunSettings.ForVsTest(Load("<RunSettings><MSTest><SettingsFile></SettingsFile></MSTest></RunSettings>"), "results", forDiscovery: false).ShouldContain("<SettingsFile></SettingsFile>", Case.Sensitive));
     }
 
     [Fact]

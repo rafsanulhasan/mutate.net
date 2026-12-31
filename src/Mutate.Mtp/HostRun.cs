@@ -33,6 +33,9 @@ internal sealed class HostRun(IEnumerable<string> testIds, Stopwatch watch)
     /// <summary>The tests that reported a final state so far.</summary>
     public IReadOnlyList<TestResult> Results => [.. _results.Values];
 
+    /// <summary>Those of <paramref name="testIds"/> without a result.</summary>
+    public string[] Missing(IEnumerable<string> testIds) => [.. testIds.Where(id => !_results.ContainsKey(id))];
+
     /// <summary>Takes the final states in an update, unless it belongs to another run.</summary>
     public void Add(MtpTestNodeUpdateEventArgs update)
     {

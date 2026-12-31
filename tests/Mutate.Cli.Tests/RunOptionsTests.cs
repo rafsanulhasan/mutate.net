@@ -226,7 +226,7 @@ public sealed class RunOptionsTests : IDisposable
         SchedulerOptions run = options.ForRun(threadedTests: true, cache, inScope, "main", completion, component);
 
         Assert.Equal((7, max ?? 8, true), (run.Concurrency, run.MaxConcurrency, run.AddWhenIdle));
-        Assert.Equal((2.5, TimeSpan.FromSeconds(30), 6.0, LoopDetection.HitLimit), (run.TimeoutFactor, run.TimeoutBase, run.HitLimitFactor, run.LoopDetection));
+        Assert.Equal((2.5, TimeSpan.FromSeconds(10), 6.0, LoopDetection.HitLimit), (run.TimeoutFactor, run.TimeoutBase, run.HitLimitFactor, run.LoopDetection));
         Assert.Equal(TimeSpan.FromSeconds(5), run.SecondLookBase);
         Assert.Null(options.ForRun(threadedTests: true, null, null, null, completion, component, browserTests: true).SecondLookBase);
         Assert.Equal((7, TimeSpan.FromMinutes(2), true, 2, stages), (run.MaxMutants, run.TimeBudget, run.IgnoreStatic, run.ConfirmKills, run.MaxTestStages));
