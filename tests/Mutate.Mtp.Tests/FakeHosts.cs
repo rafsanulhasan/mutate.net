@@ -39,6 +39,18 @@ internal sealed class FakeHost : TestHost
 
     public override int ProcessId { get; }
 
+    /// <summary>The memory it says it has, in bytes; it is also the most it had.</summary>
+    public long Bytes { get; set; }
+
+    /// <summary>True when it ends because its stack was full.</summary>
+    public bool FullStack { get; set; }
+
+    internal override long Memory => Bytes;
+
+    internal override long PeakMemory => Bytes;
+
+    internal override Task<bool> StackOverflowedAsync() => EndsLater ? CallersContext.Unfinished(Task.FromResult(FullStack)).Unwrap() : Task.FromResult(FullStack);
+
     /// <summary>When set, everything this host does ends a moment later.</summary>
     public bool EndsLater { get; set; }
 

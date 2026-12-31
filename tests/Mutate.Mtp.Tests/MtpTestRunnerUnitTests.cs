@@ -1008,6 +1008,81 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Equal(limitReached ? 2 : 3, runner.HostsStarted);
     }
 
+    [Theory]
+    [InlineData(10, MutantStatus.HitLimit, 2)]
+    [InlineData(0, MutantStatus.RuntimeError, 3)] // without hit limits nothing looks for endless recursion
+    public async Task A_process_that_ends_because_its_stack_was_full_is_endless_recursion(int hitLimit, MutantStatus status, int hosts)
+    {
+        var platforms = new FakePlatforms(new FakeTest("a"))
+        {
+            Configure = h =>
+            {
+                h.FullStack = true;
+                h.BeforeRun = host => host.ActiveMutant == 1 ? throw new HostFailedException("gone") : Task.CompletedTask;
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunMutantAsync(2, ["a"], s_long, Token);
+
+        // Another mutant ran in the first process, so the crash there proves nothing.
+        MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit, Token);
+
+        Assert.Multiple(
+            () => result.Status.ShouldBe(status),
+            () => result.Reason.ShouldBe(hitLimit > 0 ? MutantRunResult.EndlessRecursionReason : null),
+            () => runner.HostsStarted.ShouldBe(hosts));
+    }
+
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 2)] // what the mutant before it left counts too, so it gets a process of its own
+    public async Task A_mutant_that_fills_the_memory_is_stopped(bool usedBefore, int hosts)
+    {
+        var platforms = new FakePlatforms(new FakeTest("a"))
+        {
+            Configure = h => h.BeforeRun = host =>
+            {
+                if (host.ActiveMutant != 1)
+                {
+                    return Task.CompletedTask;
+                }
+
+                host.Bytes = 1L << 60;
+                return Task.Delay(Timeout.Infinite, Token);
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        if (usedBefore)
+        {
+            await runner.RunMutantAsync(2, ["a"], s_long, Token);
+        }
+
+        MutantRunResult result = await runner.RunMutantAsync(1, ["a"], s_long, freshHost: false, hitLimit: 10, Token);
+
+        Assert.Multiple(
+            () => (result.Status, result.Reason).ShouldBe((MutantStatus.HitLimit, MutantRunResult.MemoryLimitReason)),
+            () => result.Duration.ShouldBeLessThan(s_long),
+            () => platforms.Hosts.Where(h => h.Runs.Any(r => r.Mutant == 1)).Select(h => h.Killed).ShouldBe(Enumerable.Repeat(true, hosts)));
+    }
+
+    [Fact]
+    public async Task Tests_that_need_much_memory_themselves_do_not_stop_a_mutant()
+    {
+        var platforms = new FakePlatforms(new FakeTest("a"))
+        {
+            Configure = h => h.BeforeRun = async host =>
+            {
+                host.Bytes = 1L << 50;
+                await Task.Delay(host.ActiveMutant == 1 ? TimeSpan.FromSeconds(1) : TimeSpan.Zero, Token);
+            },
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        (await runner.RunMutantAsync(1, ["a"], s_long, freshHost: true, hitLimit: 10, Token)).Status.ShouldBe(MutantStatus.Survived);
+    }
+
     [Fact]
     public async Task A_timeout_costs_a_warm_host()
     {

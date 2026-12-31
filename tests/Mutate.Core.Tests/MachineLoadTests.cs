@@ -229,8 +229,30 @@ public sealed class MachineLoadTests
             // Other systems: the working set.
             () => MachineLoad.MemoryOf(Environment.ProcessId, linux.Root).ShouldBeGreaterThan(1024 * 1024),
             () => MachineLoad.MemoryOf(Environment.ProcessId).ShouldBeGreaterThan(1024 * 1024),
-            () => MachineLoad.MemoryOf(int.MaxValue).ShouldBe(0));
+            () => MachineLoad.MemoryOf(int.MaxValue).ShouldBe(0),
+            () => MachineLoad.PeakMemoryOf(Environment.ProcessId).ShouldBeGreaterThan(1024 * 1024),
+            () => MachineLoad.PeakMemoryOf(int.MaxValue).ShouldBe(0));
     }
+
+    [Fact]
+    public void The_peak_of_a_process_is_the_most_it_had()
+    {
+        using var linux = new FakeLinux();
+        linux.Write("42/status", "Name:\tdotnet\nVmHWM:\t  900 kB\nRssAnon:\t  300 kB\n");
+
+        MachineLoad.MemoryOf(42, linux.Root, peak: true).ShouldBe(900 * 1024);
+    }
+
+    [Theory]
+    [InlineData(200, 64_000, 2048)] // never less than 2 GB
+    [InlineData(700, 64_000, 2800)] // four times what the tests need
+    [InlineData(200, 4_000, 1000)] // a quarter of a small machine
+    [InlineData(700, 4_000, 2800)]
+    [InlineData(0, 0, 2048)] // a system that does not tell
+    public void A_test_process_may_take_four_times_what_the_tests_need(long peak, long total, long expected) =>
+        HostMemory.LimitFor(peak * Megabyte, total * Megabyte).ShouldBe(expected * Megabyte);
+
+    private const long Megabyte = 1024 * 1024;
 
     [Fact(SkipUnless = nameof(OnWindows), Skip = "Windows only")]
     public void Windows_tells_the_working_set_of_one_process_as_dotnet_does()

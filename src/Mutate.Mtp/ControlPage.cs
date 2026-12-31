@@ -206,4 +206,7 @@ internal enum HitLimitCause
 
     /// <summary>A loop, or a method that calls itself, ran more often than its limit allows.</summary>
     Guard,
+
+    /// <summary>The process took more memory than its limit allows. Never on the page: mutate.net sees it from outside.</summary>
+    Memory,
 }

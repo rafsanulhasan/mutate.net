@@ -391,6 +391,7 @@ public sealed class SecondLookTests : IDisposable
     [InlineData(MutantStatus.HitLimit, "Stopped: " + MutantRunResult.EndlessLoopReason, "loop watch")]
     [InlineData(MutantStatus.HitLimit, "Stopped: " + MutantRunResult.EndlessRecursionReason, "recursion")]
     [InlineData(MutantStatus.HitLimit, "Stopped: " + MutantRunResult.LoopGuardReason, "loop guard")]
+    [InlineData(MutantStatus.HitLimit, "Stopped: " + MutantRunResult.MemoryLimitReason, "memory limit")]
     [InlineData(MutantStatus.Killed, null, null)]
     [InlineData(MutantStatus.Unconfirmed, "Loops.", null)]
     public void Only_a_stopped_mutant_says_what_stopped_it(MutantStatus status, string? reason, string? expected)

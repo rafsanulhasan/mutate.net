@@ -180,6 +180,9 @@ public sealed record MutantRunResult(MutantStatus Status, string? KillingTestId,
     /// <summary>The reason when a guard in a loop, or in a method that calls itself, counted too much.</summary>
     public const string LoopGuardReason = "Hit limit reached: with the mutant, a loop or a method that calls itself ran far more often than without it (likely endless).";
 
+    /// <summary>The reason when a test process grew far beyond what the tests need without a mutant.</summary>
+    public const string MemoryLimitReason = "Hit limit reached: with the mutant, the test process took far more memory than without it (likely an endless loop that collects something).";
+
     /// <summary>True for a <see cref="HitLimitReason"/>: a stop by hit count, not by the clock.</summary>
     public static bool IsHitLimitReason(string? reason) => reason?.StartsWith("Hit limit reached:", StringComparison.Ordinal) == true;
 }

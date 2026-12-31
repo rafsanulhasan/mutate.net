@@ -90,24 +90,27 @@ internal static partial class MachineLoad
     /// <summary>What would come free if a process ended; 0 when it has.</summary>
     public static long MemoryOf(int processId) => MemoryOf(processId, "/proc");
 
-    internal static long MemoryOf(int processId, string proc)
+    /// <summary>The most memory that a process had so far; 0 when it has ended.</summary>
+    public static long PeakMemoryOf(int processId) => MemoryOf(processId, "/proc", peak: true);
+
+    internal static long MemoryOf(int processId, string proc, bool peak = false)
     {
         try
         {
             // The working set holds the code too, which all processes of a kind share.
             string status = Path.Combine(proc, processId.ToString(CultureInfo.InvariantCulture), "status");
-            if (File.Exists(status) && Field(File.ReadAllLines(status), "RssAnon:") is { } kilobytes)
+            if (File.Exists(status) && Field(File.ReadAllLines(status), peak ? "VmHWM:" : "RssAnon:") is { } kilobytes)
             {
                 return kilobytes * 1024;
             }
 
             if (OperatingSystem.IsWindows())
             {
-                return WindowsWorkingSet(processId);
+                return WindowsWorkingSet(processId, peak);
             }
 
             using Process process = Process.GetProcessById(processId);
-            return process.WorkingSet64;
+            return peak ? Math.Max(process.PeakWorkingSet64, process.WorkingSet64) : process.WorkingSet64;
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException or System.ComponentModel.Win32Exception)
         {
@@ -119,7 +122,7 @@ internal static partial class MachineLoad
     /// The working set of one process. <see cref="Process.WorkingSet64"/> has Windows list every process and thread there is, which takes
     /// milliseconds, and each test process that starts asks for all that run: with 32 of them that adds up to seconds.
     /// </summary>
-    private static long WindowsWorkingSet(int processId)
+    private static long WindowsWorkingSet(int processId, bool peak)
     {
         const uint QueryLimitedInformation = 0x1000;
         nint process = OpenProcess(QueryLimitedInformation, false, (uint)processId);
@@ -131,7 +134,7 @@ internal static partial class MachineLoad
         try
         {
             var counters = new ProcessMemoryCounters { Size = (uint)Marshal.SizeOf<ProcessMemoryCounters>() };
-            return K32GetProcessMemoryInfo(process, ref counters, counters.Size) ? (long)counters.WorkingSetSize : 0;
+            return K32GetProcessMemoryInfo(process, ref counters, counters.Size) ? (long)(peak ? counters.PeakWorkingSetSize : counters.WorkingSetSize) : 0;
         }
         finally
         {

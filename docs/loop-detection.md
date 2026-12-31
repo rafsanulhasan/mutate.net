@@ -93,16 +93,18 @@ More things end with the reason "Hit limit reached", in the modes `both` and `hi
   than expected (0.25 s plus three times its tests' normal time), every mutant's place in the code starts to count, and the run stops when one is passed 100 times as
   often as in the whole coverage pass, at least 10,000 times. Before, such a mutant took its whole time limit.
 - **Endless recursion.** The mutant's place checks how much of the stack is left, and stops the test before the stack overflows. A stack overflow would end the test
-  process.
+  process. Where that happens all the same, through code without a mutant or a guard, the runtime says so as the process ends, and the mutant has the same reason.
+- **Memory without end.** A loop that collects something can fill the memory of the machine in seconds, long before a time limit. The coverage pass measures how much memory
+  a test process takes without a mutant. One that takes more than four times that with a mutant, and more than 2 GB (a quarter of the memory on a machine with less than 8 GB), is stopped.
 - **A test beside the one that failed.** When one test has killed the mutant and another is still in an endless loop, that one is stopped the same way. The
   mutant stays killed.
 - **A loop, or a method that calls itself, without any mutant in it,** such as one in a file that `--mutate` leaves out. mutate.net adds guards to the mutated
   assembly: every loop counts its passes, and every method that can call itself counts its calls and checks the stack. They too count only when a run takes longer
   than expected, with a limit of 100 times the count of the whole coverage pass, at least 10,000, so a long loop that is correct has a limit that fits it.
 
-`mutate-report.json` says in `stoppedBy` what stopped a mutant: `hit limit`, `loop watch` (another mutant's place), `loop guard`, `recursion` or `time limit`.
+`mutate-report.json` says in `stoppedBy` what stopped a mutant: `hit limit`, `loop watch` (another mutant's place), `loop guard`, `recursion`, `memory limit` or `time limit`.
 
-`--no-guards` (`"guards": false`) leaves the guards out. A loop without a mutant then takes the time limit, and endless recursion without one ends the test process.
+`--no-guards` (`"guards": false`) leaves the guards out. A loop without a mutant then takes the time limit, and endless recursion without one ends the test process, which mutate.net then has to replace.
 
 ## PHP
 

@@ -20,6 +20,9 @@ public sealed class HostMemory
     /// <summary>A process with less has only just started.</summary>
     private const long JustStarted = 64 * Megabyte;
 
+    /// <summary>What a test process may always take where the machine has enough.</summary>
+    private const long LeastLimit = 2048 * Megabyte;
+
     /// <summary>How many processes tell what the next one needs.</summary>
     private const int Remembered = 32;
 
@@ -99,6 +102,22 @@ public sealed class HostMemory
 
     internal static int ProcessesThatFit(MemoryUse memory, long each) =>
         memory.Total <= 0 ? int.MaxValue : (int)Math.Clamp((memory.Total - memory.Used - Reserve(memory.Total)) / each, 1, int.MaxValue);
+
+    /// <summary>What a test process has now, in bytes; 0 when it has ended.</summary>
+    public static long Of(int processId) => MachineLoad.MemoryOf(processId);
+
+    /// <summary>The most that a test process had so far, in bytes; 0 when it has ended.</summary>
+    public static long PeakOf(int processId) => MachineLoad.PeakMemoryOf(processId);
+
+    /// <summary>
+    /// How large a test process may get with a mutant, when it took <paramref name="peak"/> bytes at most without one: four times that,
+    /// and at least 2 GB (a quarter of the memory on a small machine). A mutant can fill any memory in seconds. The system then ends test
+    /// processes, those of other mutants too, or makes the whole machine slow.
+    /// </summary>
+    public static long LimitFor(long peak) => LimitFor(peak, MachineLoad.Memory().Total);
+
+    internal static long LimitFor(long peak, long total) =>
+        Math.Max(4 * peak, total > 0 ? Math.Min(LeastLimit, total / 4) : LeastLimit);
 
     /// <inheritdoc cref="MachineLoad.EndFirst(int)"/>
     public static void EndFirst(int processId) => MachineLoad.EndFirst(processId);
