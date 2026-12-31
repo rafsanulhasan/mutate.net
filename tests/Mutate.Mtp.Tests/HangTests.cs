@@ -207,6 +207,8 @@ public sealed class HangTests : IDisposable
 
                 public static int Recurse(int left) => Deeper(left, StepDown(-1, 1));
 
+                // Optimized, the last call becomes a jump, and the stack never fills.
+                [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoOptimization)]
                 private static int Deeper(int left, int step)
                 {
                     left += step;
