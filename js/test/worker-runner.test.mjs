@@ -57,7 +57,7 @@ for (const framework of ['mocha', 'jasmine']) {
     });
     after(async () => {
       await runner?.handle({ cmd: 'exit' });
-      rmSync(root, { recursive: true, force: true });
+      rmSync(root, { recursive: true, force: true, maxRetries: 10 });
     });
 
     const mutant = (original, replacement) => runner.project.mutants.find((m) => m.originalText === original && m.replacementText === replacement).id;
