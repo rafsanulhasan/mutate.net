@@ -398,10 +398,10 @@ where time is still lost:
   and 215 s instead of 387 s for the React module (2026-12-23).
 - **Vitest was behind StrykerJS (fixed):** 207 s against 162 s on the React module, 56 s against 39 s on the Calculator (2026-12-27). See
   [what preview 9 changed](#speed-and-memory-in-preview-9).
-- **C++ waits for the compiler.** The Calculator takes 30.4 s, of which 17 s is compiling, with the build for code coverage next to it; Mull needs
-  16.7 s in all. The Bank compiles twice, 72 s and 95 s of its 4 min 53 s, because the mutants that do not compile are only known after the first
+- **C++ waits for the compiler.** With preview8 the Calculator took 30.4 s, of which 17 s was compiling, with the build for code coverage next to it; Mull needed
+  16.7 s in all. The Bank compiled twice, 72 s and 95 s of its 4 min 53 s, because the mutants that do not compile are only known after the first
   build. C compiles in about a second.
-- **Choosing tests pays when they are slow.** The Bank in C takes 54.7 s; Mull, which runs the whole test program for each mutant, takes 13 min 39 s. On the
+- **Choosing tests pays when they are slow.** The Bank in C takes 56.5 s; Mull, which runs the whole test program for each mutant, takes 13 min 33 s. On the
   Calculator, whose tests take milliseconds, Mull is faster.
 - **The fixes from [self-mutation](self-mutation.md) cost no time:** the code before and after them took the same time on one
   machine, 25 to 28 s and 27 to 28 s on the C# Calculator with its unit tests, 6.5 s on the Rust and 10 s on the Python Calculator.
@@ -410,8 +410,8 @@ where time is still lost:
 
 ## What Mutato shows
 
-[Mutato](https://mutato.dev/) 0.9.10 was faster than preview7 on five of six C# and F# runs. preview8 is faster than Mutato on five of
-them ([numbers](benchmarks.md#next-to-mutato)). On mutate.net's own code Mutato was still faster on every project, before the change of
+[Mutato](https://mutato.dev/) 0.9.10 was faster than preview7 on five of six C# and F# runs. preview8 was faster than it on five of
+them, and preview9 takes about as long as Mutato 0.9.15 ([numbers](benchmarks.md#next-to-mutato)). On mutate.net's own code Mutato was still faster on every project, before the change of
 [the next section](#the-tests-that-matter-first) ([numbers](comparison.md#three-tools-on-mutatenets-own-code)). `Bank.Application` with unit tests, one run each, shows
 where the time went and what changed:
 
@@ -462,7 +462,7 @@ Microsoft.Testing.Platform.
 
 Medians of three runs each on one Linux machine with 4 cores (2026-12-29 and 30), except for the loading times, one run each, and
 preview8 on the React module, two runs. The raw results are in
-`bench/results/2026-12-30-speed-memory.jsonl`. The other tables on these pages still show preview8.
+`bench/results/2026-12-30-speed-memory.jsonl`. The runs of every language with the final code are in [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
 | What | Preview 8 | Preview 9 | StrykerJS 10.2.0 |
 | --- | ---: | ---: | ---: |

@@ -90,6 +90,18 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         (timings["precompile"]!.Count, timings["precompile"]!.Note).ShouldBe((1, "0 assemblies"));
     }
 
+    [Fact]
+    public async Task What_a_test_says_when_it_fails_without_a_mutant_is_kept()
+    {
+        await using MtpTestRunner runner = NewRunner(Options(), new FakePlatforms(
+            new FakeTest("fails", Runs: _ => TestOutcome.Failed) { Message = "expected 5" },
+            new FakeTest("passes") { Message = "a warning" }));
+
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        coverage.Tests.OrderBy(t => t.TestId, StringComparer.Ordinal).Select(t => (t.Passed, t.FailureMessage)).ShouldBe([(false, "expected 5"), (true, null)]);
+    }
+
     // "first" passes only until "second" has run in the same process, as tests do that share static settings.
     private static FakeTest[] InOrder(int killedByFirst) =>
     [

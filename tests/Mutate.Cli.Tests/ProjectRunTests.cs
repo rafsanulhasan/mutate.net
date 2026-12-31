@@ -567,15 +567,17 @@ public sealed class ProjectRunTests : IDisposable
         Assert.Equal("--test-filter \"Name=Nope\" matches none of the 12 tests found. Check the names with 'dotnet test --list-tests', or loosen the filter.\n", error);
     }
 
-    [Fact]
-    public async Task Tests_that_fail_without_a_mutant_end_the_run()
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("expected 5", "ShopTests.Broken:\n    expected 5\n")]
+    public async Task Tests_that_fail_without_a_mutant_end_the_run(string? message, string said)
     {
-        _cli.Runner.Coverage = () => new CoverageResult([Test("ShopTests.Broken") with { Passed = false }], []);
+        _cli.Runner.Coverage = () => new CoverageResult([Test("ShopTests.Broken") with { Passed = false, FailureMessage = message }], []);
 
         (int exit, _, string error) = await RunAsync();
 
         Assert.Equal(CliApp.Failure, exit);
-        Assert.Equal(new BaselineFailedException(["ShopTests.Broken"]).Message + "\nFix the failing tests first: a mutant can only be judged against a passing test suite.\n", error);
+        Assert.Equal("Tests fail without any mutant active: ShopTests.Broken\n" + said + "Fix the failing tests first: a mutant can only be judged against a passing test suite.\n", error);
     }
 
     public static TheoryData<Exception> RunnerFailures =>

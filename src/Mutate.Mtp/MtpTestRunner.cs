@@ -517,7 +517,7 @@ public sealed class MtpTestRunner : ITestRunner
             bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
             TimeSpan duration = result is { Duration.Ticks: > 0 } ? result.Duration : TimeSpan.FromTicks(run.Elapsed.Ticks / batch.Length);
             testTime += duration;
-            tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, null, test.FilePath, i == 0 ? counts : null);
+            tests[i] = new TestCoverage(test.Id, test.ReportName, passed, duration, hits, null, test.FilePath, i == 0 ? counts : null) { FailureMessage = passed ? null : result?.Message };
         }
 
         // Tests of a batch may run in parallel, so this undercounts the overhead rather than overstating it.

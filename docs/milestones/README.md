@@ -88,11 +88,11 @@ The items:
 | 5 | Hand-edit tests for C#, JavaScript, Rust, Go and Python | Proof that a switched-on mutant behaves exactly like the same edit made by hand, as F# has today. | 9.2 | done |
 | 6 | `--audit <percent>` | Tests a share of the mutants again with every test in a fresh process, and reports any difference. | 9.2 | done |
 | 7 | Faster Vitest runs | Closes the gap with StrykerJS on Vitest. | 9.5 | done |
-| 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. | 9.6 | not started |
-| 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. | 9.6 | not started |
+| 8 | All benchmarks again | At least 3 runs each, with PIT, Infection and Mull next to the new languages. | 9.6 | done: [every tool three times](../benchmarks.md#the-two-samples-in-every-language) |
+| 9 | C# on open-source projects | mutate.net, Mutato and Stryker.NET timed on the five projects Mutato publishes numbers for: Scriban, YamlDotNet, Mapster, Polly and MoreLINQ. The one exception to benchmarking only the Bank and the Calculator. | 9.6 | in progress |
 | 10 | Check for stability gaps | A search for what can still go wrong: crashes, hangs, runs that end without a report, processes and files left behind, and verdicts that change between runs. What it finds is fixed in preview 9 and listed here. | 9.1 | done, except on a Mac |
 | 11 | Small C# projects on Windows | Since [the new test order](../performance.md#the-tests-that-matter-first) the C# Calculator takes 5.1 s there instead of 4.3 s. | 9.5 | done: another loss found and fixed, [4.3 s not reached](#95-speed-and-memory) |
-| 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. | 9.6 | not started |
+| 12 | All of mutate.net with three tools again | mutate.net, Stryker.NET and Mutato on every project of mutate.net after the speed improvements, with processor time and memory on Windows too. In [the last run](../comparison.md#three-tools-on-mutatenets-own-code) Mutato was faster on every project. | 9.6 | in progress |
 | 13 | Texts inside patterns (C#) | Mutants for the texts in `is "a" or "b"`, which get none today. mutate.net's own code has 49 of them that Stryker.NET mutates and mutate.net does not. | 9.4 | done |
 | 14 | LINQ on `ImmutableArray` (C#) | The LINQ mutants for calls on an `ImmutableArray`, which have their own methods. mutate.net's own code has 7 such calls. | 9.4 | done |
 | 15 | [One score rule](#93-one-score-rule) | Timeouts and hit limits count as killed once a second look confirms them. | 9.3 | done |

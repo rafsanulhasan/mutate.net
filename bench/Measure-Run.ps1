@@ -223,9 +223,10 @@ namespace MutateBench
                 process.BeginErrorReadLine();
                 long peakWorkingSet = 0;
                 while (!process.WaitForExit(20)) peakWorkingSet = Math.Max(peakWorkingSet, WorkingSet(job));
-                process.WaitForExit();
                 watch.Stop();
-                if (discarding != null) discarding.Wait();
+                // A process that the tool leaves behind can hold the output open: its time is not the tool's, so this wait is short.
+                System.Threading.Tasks.Task.Run(() => process.WaitForExit()).Wait(2000);
+                if (discarding != null) discarding.Wait(2000);
                 // Children the tool left to shut down on their own still count; wait for them briefly.
                 for (int i = 0; i < 250 && Pids(job).Count > 0; i++) { peakWorkingSet = Math.Max(peakWorkingSet, WorkingSet(job)); Thread.Sleep(20); }
                 BasicAccounting accounting;
@@ -233,6 +234,8 @@ namespace MutateBench
                 ExtendedLimit limits;
                 QueryInformationJobObject(job, 9, out limits, Marshal.SizeOf(typeof(ExtendedLimit)), IntPtr.Zero);
                 CloseHandle(job);
+                string text;
+                lock (output) text = output.ToString();
                 var result = new RunResult
                 {
                     WallMs = watch.Elapsed.TotalMilliseconds,
@@ -243,7 +246,7 @@ namespace MutateBench
                     PeakWorkingSetMb = peakWorkingSet / 1048576.0,
                     Processes = (int)accounting.TotalProcesses,
                     ExitCode = process.ExitCode,
-                    Output = output.ToString(),
+                    Output = text,
                 };
                 machine.Finish(result, baselineCores);
                 machine.Dispose();

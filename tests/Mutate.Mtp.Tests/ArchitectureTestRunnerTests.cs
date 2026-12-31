@@ -82,9 +82,9 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         var timings = new RunTimings();
         var platforms = new FakePlatforms(
             Rule("b", 1) with { Duration = TimeSpan.FromSeconds(3) },
-            new FakeTest("d", Runs: _ => TestOutcome.Failed) { Discovered = new DiscoveredTest("d", "rule d") },
+            new FakeTest("d", Runs: _ => TestOutcome.Failed) { Message = "too many", Discovered = new DiscoveredTest("d", "rule d") },
             new FakeTest("c", Runs: _ => null) { Discovered = new DiscoveredTest("c", "rule c") },
-            new FakeTest("a", Runs: _ => TestOutcome.Skipped) { Discovered = new DiscoveredTest("a", "rule d", FilePath: "Rules.cs") },
+            new FakeTest("a", Runs: _ => TestOutcome.Skipped) { Message = "not today", Discovered = new DiscoveredTest("a", "rule d", FilePath: "Rules.cs") },
             new FakeTest("other"));
         ITestDependencies dependencies = Substitute.For<ITestDependencies>();
         dependencies.Whole.Returns("mark");
@@ -95,6 +95,7 @@ public sealed class ArchitectureTestRunnerTests : IDisposable
         Assert.Equal(["b", "c", "a", "d"], coverage.Tests.Select(t => t.TestId));
         Assert.Equal(["rule b", "rule c", "rule d", "rule d"], coverage.Tests.Select(t => t.DisplayName));
         Assert.Equal([true, false, true, false], coverage.Tests.Select(t => t.Passed));
+        Assert.Equal([null, null, null, "too many"], coverage.Tests.Select(t => t.FailureMessage));
         Assert.Equal([TimeSpan.FromSeconds(3), TimeSpan.Zero], coverage.Tests.Take(2).Select(t => t.Duration));
         Assert.All(coverage.Tests, t => Assert.Equal([1, 2], t.CoveredMutantIds));
         Assert.All(coverage.Tests, t => Assert.False(t.Repeatable));

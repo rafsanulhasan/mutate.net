@@ -137,7 +137,7 @@ public sealed class ArchitectureTestRunner : ITestRunner
                     TestResult? result = results.GetValueOrDefault(t.Id);
                     bool passed = result is { Outcome: TestOutcome.Passed or TestOutcome.Skipped };
                     // Not repeatable: every run needs a process of its own, so a mutant's tests must not be split into stages.
-                    return new TestCoverage(t.Id, t.ReportName, passed, result?.Duration ?? TimeSpan.Zero, ids, fingerprint, t.FilePath) { Repeatable = false };
+                    return new TestCoverage(t.Id, t.ReportName, passed, result?.Duration ?? TimeSpan.Zero, ids, fingerprint, t.FilePath) { Repeatable = false, FailureMessage = passed ? null : result?.Message };
                 })], []);
             }
         }

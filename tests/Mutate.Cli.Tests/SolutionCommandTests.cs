@@ -533,12 +533,13 @@ public sealed class SolutionCommandTests : IDisposable
     [Fact]
     public async Task Tests_that_fail_without_a_mutant_are_named()
     {
-        _runners["Bills.Tests"].Coverage = () => new CoverageResult([Test("Bills.Adds", 1, 2), Test("Bills.Fails") with { Passed = false }], []);
+        _runners["Bills.Tests"].Coverage = () => new CoverageResult([Test("Bills.Adds", 1, 2), Test("Bills.Fails") with { Passed = false, FailureMessage = "expected 5" }], []);
 
         (_, _, string error) = await RunAsync();
 
         Assert.Equal(
-            $"Bills: Bills.Tests: {new BaselineFailedException(["Bills.Fails"]).Message}. Fix the failing tests first: a mutant can only be judged against a passing test suite.\n"
+            "Bills: Bills.Tests: Tests fail without any mutant active: Bills.Fails. Fix the failing tests first: a mutant can only be judged against a passing test suite.\n"
+            + "Bills.Fails:\n    expected 5\n"
             + "1 of 2 project(s) failed; the report has the others' results.\n",
             error);
     }

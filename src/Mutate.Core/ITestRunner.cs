@@ -147,6 +147,9 @@ public sealed record TestCoverage(
     /// would fail for any mutant, so the mutants it covers run in a fresh one.
     /// </summary>
     public bool Repeatable { get; init; } = true;
+
+    /// <summary>What the test said when it failed with no mutant active, when the runner knows it.</summary>
+    public string? FailureMessage { get; init; }
 }
 
 /// <summary>Tests of a mutant that run together, before those of the next stage.</summary>

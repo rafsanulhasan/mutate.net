@@ -1503,6 +1503,11 @@ public static class CliApp
             catch (BaselineFailedException ex)
             {
                 error.WriteLine(ex.Message);
+                if (ex.Details is { } details)
+                {
+                    error.WriteLine(details);
+                }
+
                 error.WriteLine("Fix the failing tests first: a mutant can only be judged against a passing test suite.");
                 return Failure;
             }

@@ -42,6 +42,9 @@ GOOGLETEST = f"{WORK}/googletest"
 WARM = bool(os.environ.get("MUTATE_BENCH_WARM"))
 BANK_RUNS = int(os.environ.get("MUTATE_BENCH_BANK_RUNS", "1"))
 
+# Gives mutate.net, Mutato and Stryker.NET the same number of test processes, instead of what each chooses for itself.
+CONCURRENCY = ["--concurrency", os.environ["MUTATE_BENCH_CONCURRENCY"]] if "MUTATE_BENCH_CONCURRENCY" in os.environ else []
+
 
 def is_quick(name):
     """These runs take seconds, so they get a run to warm up first, and more runs."""
@@ -206,7 +209,7 @@ cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Debug -DCMAKE_C_COMPILER=clang-1
   -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST={GOOGLETEST} -DCMAKE_C_FLAGS="{flags}" -DCMAKE_CXX_FLAGS="{flags}"
 cmake --build build
 for tests in unit integration; do
-  {MULL}/bin/mull-runner-18 --workers $(nproc) --allow-surviving --reporters Elements --report-dir . --report-name mull-$tests build/tests/${{tests}}_tests
+  {MULL}/bin/mull-runner-18 --no-cache --workers $(nproc) --allow-surviving --reporters Elements --report-dir . --report-name mull-$tests build/tests/${{tests}}_tests
 done
 """)
     return directory
@@ -228,7 +231,7 @@ def scenarios(runs):
 
     def mutate(name, directory, project, *options):
         report = f"{WORK}/reports/{name}"
-        add(name, directory, [TOOL, "run", "--project", project, *options, "--output", report, "--no-cache", "--no-result-cache", "--timings"],
+        add(name, directory, [TOOL, "run", "--project", project, *options, "--output", report, "--no-cache", "--no-result-cache", "--timings", *CONCURRENCY],
             mutate_counts(report))
 
     # In .NET the mutated unit is a project, so the Bank is three runs; the other languages mutate it in one.
@@ -271,7 +274,7 @@ def scenarios(runs):
             options = " ".join(f"--test-project {p}/{p.split('/')[-1]}.{extension}" for p in projects)
             add(scenario, lambda s=sample, l=language: copy(s, l, "all", "mutato"),
                 ["bash", "-c", f"{clean} mkdir -p {WORK}/reports; exec mutato --project {project}/{project.split('/')[-1]}.{extension} {options} "
-                               f"--plain --no-history --json {report}"], mutato_counts(report))
+                               f"--plain --no-history --json {report} {' '.join(CONCURRENCY).replace('--concurrency', '--workers')}"], mutato_counts(report))
 
     # The C# Bank has a test project of every framework and platform, with the same tests for its domain.
     for kind, project, options in (("xunit-v3-mtp", "Bank.Domain", ["-t", "tests/Bank.Domain.XunitV3.Tests"]),
@@ -290,7 +293,7 @@ def scenarios(runs):
                                                        ("bank-application", "Bank", "Bank.Application", "src/Bank.Application", "../../tests")):
         # Stryker.NET 5.2 stops without a word when it starts in the solution's folder, so it starts in the project's.
         add(f"csharp-{name}-all-stryker", lambda s=sample, f=folder: f"{copy(s, 'csharp', 'all', 'stryker')}/{f}",
-            ["dotnet-stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json",
+            ["dotnet-stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json", *CONCURRENCY,
              *(o for kind in ("Unit", "Integration") for o in ("-tp", f"{tests_folder}/{project}.{kind}Tests/{project}.{kind}Tests.csproj"))],
             stryker_counts("StrykerOutput/**/mutation-report.json"))
 
@@ -314,7 +317,8 @@ def scenarios(runs):
             ["cargo", "mutants", "-j", str(os.cpu_count())], cargo_mutants_counts)
         # Some mutants of the Bank fill the memory without end, and Gremlins sets no limit by itself.
         memory_limit = ["--test-memory-limit", "1G"] if sample == "Bank" else []
-        add(f"go-{lower}-all-gremlins", lambda s=sample: copy(s, "go", "all", "gremlins"), ["gremlins", "unleash", *memory_limit], gremlins_counts)
+        add(f"go-{lower}-all-gremlins", lambda s=sample: copy(s, "go", "all", "gremlins"),
+            ["bash", "-c", " ".join(["go clean -testcache; exec gremlins unleash", *memory_limit])], gremlins_counts)  # go test would answer from the run before
         add(f"python-{lower}-all-mutmut", lambda s=sample: with_mutmut(copy(s, "python", "all", "mutmut"), s.lower()),
             ["bash", "-c", f"rm -rf mutants && {PYTHON} -m mutmut run"], mutmut_counts)
 
