@@ -363,10 +363,10 @@ Where it stands:
 | Real projects: verdicts | Five open-source projects showed faults that the samples did not: wrong kills, crashes, endless waits, full memory. [What they found](../real-projects.md#what-they-found) is fixed. | done ([PR 158](https://github.com/rafsanulhasan/mutate.net/pull/158) to [170](https://github.com/rafsanulhasan/mutate.net/pull/170)) |
 | Mutants that never end | A memory limit, a larger stack, and shorter waits: [what Preview 9 made better](../loop-detection.md#what-preview-9-made-better). | done |
 | Samples | Every tool three times on the Calculator and the Bank, [in every language](../benchmarks.md#the-two-samples-in-every-language). | done ([PR 169](https://github.com/rafsanulhasan/mutate.net/pull/169)); the .NET runs are repeated with the last speed change |
-| Speed on large projects | Mutato was 6 to 27 times as fast on the five projects. MoreLINQ now takes 185 s instead of 315 s; [what changed](../performance.md#large-real-projects). It is finished before the freeze. | in progress ([PR 171](https://github.com/rafsanulhasan/mutate.net/pull/171)) |
-| Real projects: times | mutate.net, Mutato and Stryker.NET on the five projects, with the final code. | not started; waits for the speed |
+| Speed on large projects | Mutato was 6 to 27 times as fast on the five projects. They now take 160 s to 26 min instead of 5 to 37 min; [what changed](../performance.md#large-real-projects). | done ([PR 171](https://github.com/rafsanulhasan/mutate.net/pull/171) and the one after it) |
+| Real projects: times | mutate.net, Mutato and Stryker.NET on the five projects, with the final code. | in progress |
 | All of mutate.net with three tools | Every project of mutate.net on Windows. | in progress |
-| Installing | Installing, upgrading and removing on Linux and Windows. | done |
+| Installing | Installing, upgrading and removing on Linux and Windows: [what was tested](../installation.md#what-was-tested). | done |
 
 Done when:
 
