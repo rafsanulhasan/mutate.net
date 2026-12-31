@@ -1066,6 +1066,9 @@ internal static class SolutionRun
         public Task<StagedRunResult> RunMutantInStagesAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, CancellationToken cancellationToken) =>
             inner.RunMutantInStagesAsync(mutantId, stages, hitLimit, cancellationToken);
 
+        public Task<IReadOnlyDictionary<int, IReadOnlySet<string>>> FindTestsInNewProcessAsync(IReadOnlyCollection<int> mutantIds, CancellationToken cancellationToken) =>
+            inner.FindTestsInNewProcessAsync(mutantIds, cancellationToken);
+
         // A runner whose coverage pass failed ran no mutant, so it has no verdict to doubt.
         public Task<IReadOnlyCollection<int>> FindDoubtfulVerdictsAsync(CancellationToken cancellationToken) =>
             Failure is null ? inner.FindDoubtfulVerdictsAsync(cancellationToken) : Task.FromResult<IReadOnlyCollection<int>>([]);

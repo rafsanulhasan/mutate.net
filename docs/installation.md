@@ -298,6 +298,17 @@ install the other.
 Removing the package keeps the reports; `sudo apt purge mutate-dashboard` deletes them. Settings, the container image and
 the service commands are in [dashboard.md](dashboard.md).
 
+## What was tested
+
+For preview9 each of these was installed fresh, used, upgraded from preview8 and removed (2026-12-31):
+
+- **Windows**, in Windows Sandbox: the .exe, the .msi and the PowerShell script of mutate.net and of the dashboard, the dashboard's .exe both for one user and as a service.
+- **Linux**: the .deb packages, `install.sh`, the .NET tool and the dashboard, with `build/installers/shared/test-upgrade.sh`.
+- **macOS**: nothing, there was no Mac.
+
+Removing leaves what the programs made themselves: mutate.net's cache (`mutate.net` in the local data folder), and the dashboard's database, keys, settings and log, so that a new
+installation goes on where the old one ended. On Windows the .msi takes about two minutes to install, the .exe 10 to 17 s.
+
 ## Building the packages
 
 ```shell

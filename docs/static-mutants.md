@@ -78,11 +78,20 @@ Without `--ignore-static`, a static mutant that something reaches runs every tes
 In C# and F# runs, the tests that reach other mutants of the same file run first, since one of them most often notices the change. They run in
 [stages](performance.md#the-tests-that-matter-first), all in the same process, and the run stops after the first stage with a failure.
 
+**Which tests can reach code that fills a cache** (C# and F#). The coverage pass runs many tests in one process, so for such code
+it only says which test came first. When enough mutants are in such code, each test therefore runs once more in a process of its own
+before the mutants start, or each test class when that is too expensive, and a mutant then runs only the tests that reached it in one of the two. This may take at
+most a fifth of the time that running every test against these mutants would take. A test that fails alone counts for every mutant, and code that only runs
+when an entry is already there still gets every test. With several test projects, each one decides for itself.
+
 **Tests that depend on their order** (C# and F#). A test can expect static settings that another test changes. In
 the project's own order it passes, in the order above it can fail, and that says nothing about the mutant. So a kill in
 a fresh process counts only when its test passes there without the mutant, after the same tests. What a test passed
 after is remembered, so one that kills many mutants is checked a few times, not once per mutant. Once a test fails that
 way, only the likely killers still run first, and everything else runs in a second process in the project's own order.
+Tests that were left out because they do not reach the mutant can matter there too: a test can kill it alone and pass after them.
+So in such a project a kill by some of the tests counts only when the mutant is killed in the project's own order as well. For a likely killer
+that is checked at its first, eighth and 64th kill, and when it fails, all its kills are judged again.
 The same static settings can hide a mutant in a warm process, where an earlier test has already set them. So in such a
 project every mutant that survived in a warm process runs once more in a fresh one, at the end of the run. So does every
 mutant whose verdict is in doubt for another reason, such as a test process that ended before it was checked.

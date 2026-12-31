@@ -16,12 +16,12 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
     private MtpTestRunnerOptions Options(int concurrency = 1, int? maxConcurrency = null, string? filter = null, Func<DiscoveredTest, bool>? leaveOut = null, int? batchSize = null,
         RunTimings? timings = null, List<CoverageProgress>? progress = null, ITestDependencies? fingerprints = null, bool vary = false, TimeSpan? coverageTimeout = null,
-        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null, LoopGuards? guards = null) => new()
+        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null, LoopGuards? guards = null, int mutants = 5) => new()
         {
             TestApplicationPath = _output.Application,
             MutatedAssemblyPath = mutated ?? (more is null ? _output.Mutated : null),
             MutatedAssemblyPaths = more ?? [],
-            MutantCount = 5,
+            MutantCount = mutants,
             WorkingDirectory = _output.Work,
             Concurrency = concurrency,
             MaxConcurrency = maxConcurrency,
@@ -89,6 +89,117 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         await runner.RunCoveragePassAsync(Token);
 
         (timings["precompile"]!.Count, timings["precompile"]!.Note).ShouldBe((1, "0 assemblies"));
+    }
+
+    /// <summary>Tests in classes of their own, "a1" in "a", that need a value: the first in a process makes it, which runs the code of mutants 1 to 100.</summary>
+    private static FakeTest NeedsValue(string id, Func<FakeHost, TestOutcome>? first = null) => new(id, Runs: host =>
+    {
+        if (host.State.Add("value"))
+        {
+            for (int mutant = 1; mutant <= 100; mutant++)
+            {
+                host.Hit(mutant, 1);
+            }
+
+            return first?.Invoke(host) ?? TestOutcome.Passed;
+        }
+
+        return TestOutcome.Passed;
+    })
+    {
+        Discovered = new DiscoveredTest(id, id, ClassName: id[..1], MethodName: id),
+    };
+
+    private static FakeTest NeedsNothing(string id) => new(id) { Discovered = new DiscoveredTest(id, id, ClassName: id[..1], MethodName: id) };
+
+    [Theory]
+    [InlineData(100, 6, "a1,a2,b1")] // 6 tests, each in a process
+    [InlineData(20, 4, "a1,a2,a3,b1,b2")] // one to see what it costs, then 3 classes
+    [InlineData(10, 1, null)] // not worth it
+    [InlineData(4, 0, null)] // nor worth a look
+    public async Task A_new_process_for_each_test_or_class_tells_which_tests_need_a_value(int mutants, int processes, string? expected)
+    {
+        var platforms = new FakePlatforms(NeedsValue("a1"), NeedsValue("a2"), NeedsNothing("a3"), NeedsValue("b1"), NeedsNothing("b2"), NeedsNothing("c1"));
+        await using MtpTestRunner runner = NewRunner(Options(mutants: 200), platforms);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+        int before = platforms.Hosts.Count;
+
+        IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, mutants), 150], Token);
+
+        Assert.Multiple(
+            () => coverage.Tests.Count(t => t.CoveredMutantIds.Contains(1)).ShouldBe(1),
+            () => (platforms.Hosts.Count - before).ShouldBe(processes),
+            () => platforms.Hosts.Skip(before).ShouldAllBe(h => h.Disposed),
+            () => found.Keys.Order().ShouldBe(expected is null ? [] : Enumerable.Range(1, mutants)),
+            () => found.Values.Select(t => string.Join(',', t.Order(StringComparer.Ordinal))).Distinct().ShouldBe(expected is null ? [] : [expected]));
+    }
+
+    [Theory]
+    [InlineData("fails")]
+    [InlineData("crashes")]
+    [InlineData("is not found")]
+    public async Task A_test_that_does_not_pass_in_a_process_of_its_own_counts_for_every_mutant(string how)
+    {
+        // "b1" needs what "a1" sets up.
+        var platforms = new FakePlatforms(NeedsValue("a1"), new FakeTest("b1", Runs: host => host.State.Contains("value") ? TestOutcome.Passed : how switch
+        {
+            "fails" => TestOutcome.Failed,
+            "crashes" => throw new HostFailedException("crashed"),
+            _ => null,
+        }), NeedsNothing("c1"));
+        await using MtpTestRunner runner = NewRunner(Options(mutants: 200), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, 100)], Token);
+
+        found[1].Order().ShouldBe(["a1", "b1"]);
+    }
+
+    [Fact]
+    public async Task A_mutant_that_only_runs_with_what_an_earlier_test_left_needs_every_test()
+    {
+        var platforms = new FakePlatforms(NeedsValue("a1"), new FakeTest("b1", Runs: host =>
+        {
+            host.Hit(151, 1);
+            host.Hit(150, host.State.Add("seen") ? 0 : 1);
+            return TestOutcome.Passed;
+        }));
+        await using MtpTestRunner runner = NewRunner(Options(mutants: 200), platforms);
+        CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
+
+        IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, 100), 150], Token);
+
+        Assert.Multiple(
+            () => coverage.ProcessStateMutantIds.ShouldContain(150),
+            () => found.ShouldContainKey(1),
+            () => found.ShouldNotContainKey(150));
+    }
+
+    [Fact]
+    public async Task The_search_ends_when_it_takes_longer_than_expected()
+    {
+        // Only the clock can tell: from the second new process on each takes an hour.
+        var time = new SteppingTime(TimeSpan.FromSeconds(1));
+        int slowFrom = int.MaxValue;
+        var platforms = new FakePlatforms([.. Enumerable.Range(1, 9).Select(i => NeedsValue($"a{i}"))]) { Configure = h => h.BeforeRun = _ =>
+        {
+            for (int i = 0; h.ProcessId - 100 > slowFrom && i < 3600; i++)
+            {
+                time.GetTimestamp();
+            }
+
+            return Task.CompletedTask;
+        } };
+        await using var runner = new MtpTestRunner(Options(mutants: 200), platforms, time);
+        await runner.RunCoveragePassAsync(Token);
+        int before = platforms.Hosts.Count;
+        slowFrom = before + 1;
+
+        IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, 100)], Token);
+
+        Assert.Multiple(
+            () => (platforms.Hosts.Count - before).ShouldBe(2),
+            () => found[1].Count.ShouldBe(9));
     }
 
     /// <summary>A mutated assembly of a Debug or a Release build.</summary>
@@ -180,6 +291,79 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => RunsWith(platforms, before).ShouldBe(["1:second 1:first", "0:first,second", "0:second 0:first", "1:first,second", "2:first,second"]));
     }
 
+    // In the project "hides" runs before "victim", which then passes with every mutant but the first. It does not reach a mutant itself.
+    private static FakeTest[] Hidden() =>
+    [
+        .. InOrder(killedByFirst: 99),
+        new("hides", Runs: host => { host.State.Add("hidden"); return TestOutcome.Passed; }),
+        new("victim", Enumerable.Range(1, 20).ToDictionary(i => i, _ => 1), host => host.ActiveMutant == 1 || (host.ActiveMutant > 1 && !host.State.Contains("hidden")) ? TestOutcome.Failed : TestOutcome.Passed),
+        .. Enumerable.Range(0, 6).Select(i => new FakeTest($"other{i}", Enumerable.Range(1, 20).ToDictionary(i => i, _ => 1))),
+    ];
+
+    [Fact]
+    public async Task A_kill_with_fewer_tests_has_to_hold_in_the_projects_own_order()
+    {
+        var platforms = new FakePlatforms(Hidden());
+        await using MtpTestRunner runner = NewRunner(Options(mutants: 30), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        // "first" shows that the order matters.
+        await runner.RunMutantInStagesAsync(20, [new(["second"], s_long), new(["first"], s_long)], hitLimit: 0, Token);
+        int before = platforms.Hosts.Count;
+
+        StagedRunResult survived = await runner.RunMutantInStagesAsync(2, [new(["other0", "victim"], s_long)], hitLimit: 0, Token);
+        StagedRunResult killed = await runner.RunMutantInStagesAsync(1, [new(["other0", "victim"], s_long)], hitLimit: 0, Token);
+
+        const string All = "first,second,hides,victim,other0,other1,other2,other3,other4,other5";
+        Assert.Multiple(
+            () => (survived.Result.Status, survived.StagesRun).ShouldBe((MutantStatus.Survived, 1)),
+            () => (killed.Result.Status, killed.Result.KillingTestId).ShouldBe((MutantStatus.Killed, "victim")),
+            () => RunsWith(platforms, before).ShouldBe(["2:victim,other0", $"2:{All}", "1:victim,other0", $"1:{All}", $"0:{All}"]));
+    }
+
+    [Fact]
+    public async Task A_likely_killer_that_kills_only_without_the_tests_before_it_puts_its_kills_in_doubt()
+    {
+        var platforms = new FakePlatforms(Hidden());
+        await using MtpTestRunner runner = NewRunner(Options(mutants: 30), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        await runner.RunMutantInStagesAsync(20, [new(["second"], s_long), new(["first"], s_long)], hitLimit: 0, Token);
+        TestStage[] stages = [new(["victim"], s_long), new(["other0", "other1", "other2", "other3", "other4", "other5"], s_long)];
+        var verdicts = new List<MutantStatus>();
+
+        // The first kill holds, and speaks for the next ones until the eighth.
+        for (int mutant = 1; mutant <= 9; mutant++)
+        {
+            verdicts.Add((await runner.RunMutantInStagesAsync(mutant, stages, hitLimit: 0, Token)).Result.Status);
+        }
+
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
+        MutantRunResult again = await runner.RunMutantAsync(3, ["victim"], s_long, freshHost: true, Token);
+
+        Assert.Multiple(
+            () => verdicts.ShouldBe([.. Enumerable.Repeat(MutantStatus.Killed, 7), MutantStatus.Survived, MutantStatus.Survived]),
+            () => doubtful.ShouldBe([1, 2, 3, 4, 5, 6, 7]),
+            () => again.Status.ShouldBe(MutantStatus.Survived));
+    }
+
+    [Theory]
+    [InlineData(5, "0:first,second,t00,t01,t02,t03,t04,t05")] // the first request
+    [InlineData(9, "0:first,second,t00,t01,t02,t03,t04,t05 0:t06,t07,t08,t09,t10,t11,t12,t13,t14,t15,t16,t17,t18,t19")]
+    public async Task On_VSTest_a_kill_is_checked_without_the_tests_that_came_after_it(int killer, string check)
+    {
+        FakeTest[] others = [.. Enumerable.Range(0, 20).Select(i => new FakeTest($"t{i:D2}", new() { [2] = 1 }, host => host.ActiveMutant == 2 && i == killer ? TestOutcome.Failed : TestOutcome.Passed))];
+        var platforms = new FakePlatforms([.. InOrder(killedByFirst: 9), .. others]) { IsVsTest = true };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        await runner.RunMutantInStagesAsync(1, [new(["second"], s_long), new(["first"], s_long)], hitLimit: 0, Token);
+        int before = platforms.Hosts.Count;
+
+        StagedRunResult result = await runner.RunMutantInStagesAsync(2, [new(["first", "second", .. others.Select(t => t.Id)], s_long)], hitLimit: 0, Token);
+
+        Assert.Multiple(
+            () => (result.Result.Status, result.Result.KillingTestId).ShouldBe((MutantStatus.Killed, $"t{killer:D2}")),
+            () => RunsWith(platforms, before)[1..].ShouldBe([check]));
+    }
+
     [Fact]
     public async Task Likely_killers_still_run_first_in_a_project_that_needs_its_own_order()
     {
@@ -196,9 +380,14 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Multiple(
             () => (quick.Result.Status, quick.Result.KillingTestId, quick.StagesRun).ShouldBe((MutantStatus.Killed, "other5", 1)),
             () => (late.Result.Status, late.Result.KillingTestId).ShouldBe((MutantStatus.Killed, "other5")),
-            // The likely killer and its check; then a likely killer that kills nothing, and everything in the project's order.
-            () => RunsWith(platforms, before)[..3].ShouldBe(["2:other5", "0:other5", "2:other4"]),
-            () => RunsWith(platforms, before)[3].ShouldStartWith("2:first,second,other0"));
+            // The likely killer and its check, then its first kill once more after all that comes before it in the project, with the check of that.
+            () => RunsWith(platforms, before)[..2].ShouldBe(["2:other5", "0:other5"]),
+            () => RunsWith(platforms, before)[2].ShouldStartWith("2:first,second,other0"),
+            () => RunsWith(platforms, before)[3].ShouldStartWith("0:first,second,other0"),
+            // Then a likely killer that kills nothing, and everything in the project's order.
+            () => RunsWith(platforms, before)[4].ShouldBe("2:other4"),
+            () => RunsWith(platforms, before)[5].ShouldStartWith("2:first,second,other0"),
+            () => platforms.Hosts.Count.ShouldBe(before + 6));
 
         static TestStage[] Stages(string likely) =>
             [new([likely], s_long), new([.. new[] { "second", "first", "other0", "other1", "other2", "other3", "other4", "other5" }.Where(t => t != likely)], s_long)];

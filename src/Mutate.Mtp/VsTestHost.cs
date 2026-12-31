@@ -240,11 +240,24 @@ public sealed class VsTestHost : TestHost
             return;
         }
 
-        string[] ids = [.. testIds];
-        int size = FirstPartSize;
-        for (int start = 0; start < ids.Length && !run.Failed.IsCompleted; start += size / 2)
+        foreach (string[] part in Parts([.. testIds]))
         {
-            await SendPartAsync(run, ids[start..Math.Min(ids.Length, start + size)], cancellationToken);
+            if (run.Failed.IsCompleted)
+            {
+                return;
+            }
+
+            await SendPartAsync(run, part, cancellationToken);
+        }
+    }
+
+    /// <summary>The requests in which a run that may stop early is sent.</summary>
+    internal static IEnumerable<string[]> Parts(string[] testIds)
+    {
+        int size = FirstPartSize;
+        for (int start = 0; start < testIds.Length; start += size / 2)
+        {
+            yield return testIds[start..Math.Min(testIds.Length, start + size)];
             size *= 2;
         }
     }

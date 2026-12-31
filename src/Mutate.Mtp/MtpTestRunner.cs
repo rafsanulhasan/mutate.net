@@ -148,6 +148,9 @@ public sealed class MtpTestRunner : ITestRunner
     // How often each guard counted in the coverage pass, from the first one on; and the highest counter of a page.
     private long[] _guardCounts = [];
     private int _slots;
+    // From the coverage pass: the tests, and the mutants that they reached only the second time.
+    private TestCoverage[] _covered = [];
+    private HashSet<int> _onlyLater = [];
     private bool _optimize = true;
     private bool _optimized;
     private int _nextPage;
@@ -159,6 +162,8 @@ public sealed class MtpTestRunner : ITestRunner
     // failed there, and those that fail when a list of them runs in the project's own order.
     private readonly ConcurrentDictionary<string, PassedAfter> _passedAfter = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, bool> _needOrder = new(StringComparer.Ordinal);
+    // The mutants that each test killed before the tests that come first in the project had run.
+    private readonly ConcurrentDictionary<string, EarlyKills> _earlyKills = new(StringComparer.Ordinal);
     // The mutants that survived in a warm host, and whether the project keeps state in the process at all.
     private readonly ConcurrentDictionary<int, bool> _survivedWarm = new();
     private bool _keepsState;
@@ -224,6 +229,13 @@ public sealed class MtpTestRunner : ITestRunner
     /// fewer tests a surviving mutant has to run.
     /// </summary>
     public const int ExactCoverageLimitWhenCheap = 5_000;
+
+    /// <summary>
+    /// How much time the search for the tests of a mutant in code that runs once per process may take, as a share of what one run of all tests
+    /// in a new process takes. About a fifth of such mutants survive and run every test, with several processes on a busy machine, and most of
+    /// that time is saved.
+    /// </summary>
+    private const double ShareWorthSpending = 0.2;
 
     /// <summary>The automatic coverage batch size is at most this.</summary>
     public const int MaxCoverageBatchSize = 100;
@@ -392,6 +404,8 @@ public sealed class MtpTestRunner : ITestRunner
         _loopLimits = LoopLimits(covered, _options.MutantCount, _guardCounts);
         int[] processState = [.. results.SelectMany(r => r.ProcessStateMutantIds).Distinct().Order()];
         _keepsState = processState.Length > 0;
+        _covered = covered;
+        _onlyLater = [.. results.SelectMany(r => r.OnlyLater)];
         return new CoverageResult(await WithFingerprintsAsync(covered, discovered, staticHits), staticHits, staticCounts)
         {
             Discovered = discoveredCount,
@@ -399,6 +413,111 @@ public sealed class MtpTestRunner : ITestRunner
             ProcessStateMutantIds = processState,
             HostCpuUtilization = utilization,
         };
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// A test that comes later in a warm process may use what an earlier one left there, and never run the code. So each test gets a process of
+    /// its own here or, where that costs too much, each class. Where that costs more than it saves too, nothing is known.
+    /// </remarks>
+    public async Task<IReadOnlyDictionary<int, IReadOnlySet<string>>> FindTestsInNewProcessAsync(IReadOnlyCollection<int> mutantIds, CancellationToken cancellationToken)
+    {
+        await OffContext.Leave();
+        TestCoverage[] covered = _covered;
+        var reached = covered.SelectMany(t => t.CoveredMutantIds).Distinct().ToDictionary(id => id, _ => new HashSet<string>(StringComparer.Ordinal));
+        // What only runs with something left by an earlier test does not run in a new process.
+        int[] ids = [.. mutantIds.Where(id => reached.ContainsKey(id) && !_onlyLater.Contains(id)).Distinct()];
+        double worth = ids.Length * ShareWorthSpending;
+        if (worth < 1 || covered.Length < 2)
+        {
+            return new Dictionary<int, IReadOnlySet<string>>();
+        }
+
+        // The first test tells what a process costs.
+        using RunTimings.Scope? scope = _options.Timings?.Measure("coverage in new processes");
+        long began = _time.GetTimestamp();
+        int[]? firstHits = await HitsInNewProcessAsync([covered[0].TestId], cancellationToken);
+        TimeSpan start = _time.GetElapsedTime(began) - covered[0].Duration;
+        var testTime = TimeSpan.FromTicks(covered.Sum(t => t.Duration.Ticks));
+        TimeSpan budget = (testTime + start) * worth;
+        string[][] groups = [.. covered.Select(t => new[] { t.TestId })];
+        bool single = (start * groups.Length) + testTime <= budget;
+        if (!single)
+        {
+            groups = [.. covered.GroupBy(t => Tests[t.TestId].ClassName ?? "", StringComparer.Ordinal).Select(g => g.Select(t => t.TestId).ToArray())];
+            if (groups.Length < 2 || (start * groups.Length) + testTime > budget)
+            {
+                return new Dictionary<int, IReadOnlySet<string>>();
+            }
+        }
+
+        foreach (TestCoverage test in covered)
+        {
+            foreach (int id in test.CoveredMutantIds)
+            {
+                reached[id].Add(test.TestId);
+            }
+        }
+
+        var hits = new int[]?[groups.Length];
+        long spent = 0;
+        if (single)
+        {
+            hits[0] = firstHits;
+        }
+
+        await Parallel.ForEachAsync(
+            Enumerable.Range(single ? 1 : 0, groups.Length - (single ? 1 : 0)),
+            new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, _options.Concurrency), CancellationToken = cancellationToken },
+            async (index, token) =>
+            {
+                // The estimate can be far off, with a costly fixture for example.
+                if (Interlocked.Read(ref spent) < budget.Ticks)
+                {
+                    long from = _time.GetTimestamp();
+                    hits[index] = await HitsInNewProcessAsync(groups[index], token);
+                    Interlocked.Add(ref spent, _time.GetElapsedTime(from).Ticks);
+                }
+            });
+
+        // Nothing is known about a test without hits, so it counts for every mutant.
+        string[] unknown = [.. groups.Where((_, i) => hits[i] is null).SelectMany(g => g)];
+        var known = ids.ToDictionary(id => id, id => reached[id]);
+        foreach ((string[] group, int[]? own) in groups.Zip(hits))
+        {
+            foreach (int id in own ?? [])
+            {
+                if (known.TryGetValue(id, out HashSet<string>? tests))
+                {
+                    tests.UnionWith(group);
+                }
+            }
+        }
+
+        foreach (HashSet<string> tests in known.Values)
+        {
+            tests.UnionWith(unknown);
+        }
+
+        int[] counts = [.. known.Values.Select(t => t.Count).Order()];
+        _options.Timings?.Note("coverage in new processes", string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"{groups.Length} processes for {ids.Length} mutants; {unknown.Length} of {covered.Length} tests unknown; tests per mutant: median {counts[counts.Length / 2]}, mean {counts.Average():F0}"));
+        return known.ToDictionary(k => k.Key, IReadOnlySet<string> (k) => k.Value);
+    }
+
+    /// <summary>The mutants that the tests reach in a process of their own; null when not all of them pass there.</summary>
+    private async Task<int[]?> HitsInNewProcessAsync(string[] testIds, CancellationToken cancellationToken)
+    {
+        int[]? hits = null;
+        await InNewProcessAsync(async host =>
+        {
+            host.Page.StartCoverage();
+            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: false, BatchTimeout(_options.CoverageTimeout, testIds.Length), cancellationToken);
+            int[] own = host.Page.StopCoverage();
+            hits = run.Tests.Count == testIds.Length && run.Tests.All(t => t.Outcome != TestOutcome.Failed) ? own : null;
+        }, cancellationToken);
+        return hits;
     }
 
     /// <summary>
@@ -532,7 +651,11 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>How long to wait at most for a word that a place in the pool is free before looking again.</summary>
     private static readonly TimeSpan s_lookAgain = TimeSpan.FromMilliseconds(250);
 
-    private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false);
+    private sealed record CoverageBatch(TestCoverage[] Tests, TimeSpan Overhead, int[] ProcessStateMutantIds, bool HostLost = false)
+    {
+        /// <summary>The mutants that the tests only reached the second time, with what the first time had left.</summary>
+        public int[] OnlyLater { get; init; } = [];
+    }
 
     private async Task<CoverageBatch> RunCoverageBatchAsync(TestHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
     {
@@ -607,7 +730,7 @@ public sealed class MtpTestRunner : ITestRunner
             tests[i] = tests[i] with { CoveredMutantIds = all, HitCounts = i == 0 ? allCounts : null };
         }
 
-        return new CoverageBatch(tests, overhead, [.. processState, .. reachedLater]);
+        return new CoverageBatch(tests, overhead, [.. processState, .. reachedLater]) { OnlyLater = reachedLater };
     }
 
     /// <summary>Runs tests of the coverage pass; a <see cref="HostKilledException"/> tells a host that the system ended from one that crashed.</summary>
@@ -677,6 +800,13 @@ public sealed class MtpTestRunner : ITestRunner
         var elapsed = TimeSpan.Zero;
         var limit = TimeSpan.FromTicks(stages.Sum(s => s.Timeout.Ticks));
         var wanted = stages.SelectMany(s => s.TestIds).ToHashSet(StringComparer.Ordinal);
+        string[] every = [.. Tests.Keys.Where(_baselines.ContainsKey)];
+        if (every.Length == 0)
+        {
+            every = [.. wanted];
+        }
+
+        var extra = TimeSpan.FromTicks(3 * every.Where(t => !wanted.Contains(t)).Sum(t => _baselines[t].Ticks));
         IReadOnlyList<TestStage> first = _needOrder.IsEmpty ? stages : LikelyKillers(stages, wanted.Count);
         if (first.Count > 0)
         {
@@ -686,12 +816,41 @@ public sealed class MtpTestRunner : ITestRunner
                 TestStage[] ran = [.. first.Take(result.StagesRun)];
                 await FindOrderDependenceAsync(cancellationToken);
 
-                // Where one test depends on others, a longer or another list proves nothing: only this very order does.
-                if (_needOrder.IsEmpty
-                    ? await PassesAfterAsync(killer, [.. ran.SelectMany(s => s.TestIds).Where(t => t != killer)], cancellationToken)
-                    : !(await FailuresWithoutMutantAsync(ran, cancellationToken)).Contains(killer))
+                if (_needOrder.IsEmpty)
                 {
-                    return result;
+                    if (await PassesAfterAsync(killer, [.. ran.SelectMany(s => s.TestIds).Where(t => t != killer)], cancellationToken))
+                    {
+                        return result;
+                    }
+                }
+
+                // Where one test depends on others, a longer or another list proves nothing: only this very order does.
+                else if (!(await FailuresWithoutMutantAsync(Until(killer, ran), cancellationToken)).Contains(killer))
+                {
+                    // The test can still pass after the tests that come before it in the project, with this mutant too. To run them for each kill
+                    // would cost more than it saves, so a few kills of each test speak for the others.
+                    EarlyKills kills = _earlyKills.GetOrAdd(killer, _ => new EarlyKills());
+                    int count = kills.Add(mutantId);
+                    if (count is not (EarlyKills.Distrusted or 1 or 8 or 64))
+                    {
+                        return result;
+                    }
+
+                    if (count != EarlyKills.Distrusted && await JudgeInOrderAsync(new TestStage(every, limit + extra)) is { } inOrder)
+                    {
+                        if (inOrder.Result.Status != MutantStatus.Survived)
+                        {
+                            return result with { Result = result.Result with { Duration = elapsed } };
+                        }
+
+                        _needOrder.TryAdd(killer, true);
+                        foreach (int earlier in kills.Distrust().Where(id => id != mutantId))
+                        {
+                            _doubtful[earlier] = true;
+                        }
+
+                        return inOrder;
+                    }
                 }
 
                 _needOrder.TryAdd(killer, true);
@@ -702,20 +861,17 @@ public sealed class MtpTestRunner : ITestRunner
             }
         }
 
-        string[] every = [.. Tests.Keys.Where(_baselines.ContainsKey)];
-        if (every.Length == 0)
+        // Without the tests that do not reach the mutant a test can kill it that passes after them, as it does in the project. So a kill
+        // with fewer tests only says that all of them have to run.
+        if (wanted.Count < every.Length
+            && await RunAsync([new TestStage([.. every.Where(wanted.Contains)], limit)]) is { Result.Status: not MutantStatus.Killed } fewer)
         {
-            every = [.. wanted];
+            return fewer with { StagesRun = stages.Count };
         }
 
-        string[][] orders = wanted.Count == every.Length ? [every] : [[.. every.Where(wanted.Contains)], every];
-        foreach (string[] tests in orders)
+        if (await JudgeInOrderAsync(new TestStage(every, limit + extra)) is { } judged)
         {
-            var extra = TimeSpan.FromTicks(3 * tests.Where(t => !wanted.Contains(t)).Sum(t => _baselines[t].Ticks));
-            if (await JudgeInOrderAsync(new TestStage(tests, limit + extra)) is { } result)
-            {
-                return result;
-            }
+            return judged;
         }
 
         // Some of the tests fail whatever happens, even in the project's own order: they say nothing about any mutant.
@@ -735,7 +891,7 @@ public sealed class MtpTestRunner : ITestRunner
         async Task<StagedRunResult?> JudgeInOrderAsync(TestStage stage)
         {
             StagedRunResult result = await RunAsync([stage]);
-            return result.Result is { Status: MutantStatus.Killed, KillingTestId: { } killer } && (await FailuresWithoutMutantAsync([stage], cancellationToken)).Contains(killer)
+            return result.Result is { Status: MutantStatus.Killed, KillingTestId: { } killer } && (await FailuresWithoutMutantAsync(Until(killer, [stage]), cancellationToken)).Contains(killer)
                 ? null
                 : result with { StagesRun = stages.Count };
         }
@@ -801,6 +957,41 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
+    /// <summary>The mutants that a test killed before the tests that come first in the project had run.</summary>
+    private sealed class EarlyKills
+    {
+        /// <summary>What <see cref="Add"/> returns once the test is known to kill only in this order.</summary>
+        public const int Distrusted = 0;
+
+        private readonly List<int> _mutants = [];
+        private bool _distrusted;
+
+        /// <summary>Notes a kill, and returns how many there are now.</summary>
+        public int Add(int mutantId)
+        {
+            lock (_mutants)
+            {
+                if (_distrusted)
+                {
+                    return Distrusted;
+                }
+
+                _mutants.Add(mutantId);
+                return _mutants.Count;
+            }
+        }
+
+        /// <summary>Ends the notes, and returns the mutants so far.</summary>
+        public int[] Distrust()
+        {
+            lock (_mutants)
+            {
+                _distrusted = true;
+                return [.. _mutants];
+            }
+        }
+    }
+
     /// <summary>The tests that a test passed after, without a mutant.</summary>
     private sealed class PassedAfter
     {
@@ -809,6 +1000,21 @@ public sealed class MtpTestRunner : ITestRunner
         public HashSet<string> Tests { get; } = new(StringComparer.Ordinal);
 
         public bool Checked { get; set; }
+    }
+
+    /// <summary>
+    /// What ran until the test had its result, in the same requests: a test that comes later cannot have changed it. On Microsoft.Testing.Platform
+    /// a stage is one request, and nobody knows what ran before the test.
+    /// </summary>
+    private IReadOnlyList<TestStage> Until(string test, IReadOnlyList<TestStage> stages)
+    {
+        if (!_vsTest)
+        {
+            return stages;
+        }
+
+        string[][] parts = [.. stages.SelectMany(s => VsTestHost.Parts([.. s.TestIds]))];
+        return [.. parts.Take(Array.FindIndex(parts, p => p.Contains(test)) + 1).Select(p => new TestStage(p, default))];
     }
 
     /// <summary>The tests that fail without a mutant when <paramref name="stages"/> run together in a fresh process. Each list runs once.</summary>
@@ -831,20 +1037,30 @@ public sealed class MtpTestRunner : ITestRunner
     private async Task<IReadOnlySet<string>> RunWithoutMutantAsync(IReadOnlyList<TestStage> stages, CancellationToken cancellationToken)
     {
         var failed = new HashSet<string>(StringComparer.Ordinal);
-        TestHost? pooled = await RentAsync(startWhenNoneIdle: false, cancellationToken);
-        TestHost? host = null;
-        try
+        // A process that ends or hangs says nothing about the tests that did not come to an end, so their kills stand.
+        await InNewProcessAsync(async host =>
         {
-            host = await StartHostAsync(reserved: false, track: false, activeMutant: 0, hitLimit: 0, cancellationToken);
             foreach (TestStage stage in stages)
             {
                 HostRunResult run = await host.RunAsync(stage.TestIds, stopAtFirstFailure: false, _options.CoverageTimeout, cancellationToken);
                 failed.UnionWith(run.Tests.Where(t => t.Outcome == TestOutcome.Failed).Select(t => t.Id));
             }
+        }, cancellationToken);
+        return failed;
+    }
+
+    /// <summary>Uses a new process without a mutant, in a place of the pool, and ends it. A process that does not start, ends or hangs is no error.</summary>
+    private async Task InNewProcessAsync(Func<TestHost, Task> use, CancellationToken cancellationToken)
+    {
+        TestHost? pooled = await RentAsync(startWhenNoneIdle: false, cancellationToken);
+        TestHost? host = null;
+        try
+        {
+            host = await StartHostAsync(reserved: false, track: false, activeMutant: 0, hitLimit: 0, cancellationToken);
+            await use(host);
         }
         catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
         {
-            // It says nothing about the tests that did not come to an end, so their kills stand.
         }
         finally
         {
@@ -863,8 +1079,6 @@ public sealed class MtpTestRunner : ITestRunner
                 ReturnSlot();
             }
         }
-
-        return failed;
     }
 
     /// <summary>
