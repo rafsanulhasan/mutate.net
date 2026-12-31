@@ -39,11 +39,11 @@ where the code goes on after an `await`, and a test that just hangs did not chec
 The run prints how the second looks ended, and the reports have the same figures. This is the whole C# Calculator:
 
 ```text
-Stopped   52 mutants stopped by a limit had a second look in 11.3 s: 48 confirmed, 4 killed
+Stopped   46 mutants stopped by a limit had a second look in 5.1 s: 44 confirmed, 2 killed
 ```
 
-The second looks come at the end, several at once like the other mutants. In a project with many endless loops they take a good part of the run: on
-the Calculator about 7 s of 25 s in C#, 8 s of 45 s in TypeScript, and about half of the run in Python.
+The second looks come at the end, several at once like the other mutants. The slowest go first, and the console shows how far they are.
+In a small project with many endless loops they take a good part of the run; [what they cost](#performance) is below.
 
 **The score** is (killed + confirmed timeouts + confirmed hit limits) ÷ (those + survived + no coverage). Up to preview8, timeouts and hit limits were outside the
 score. The reports say which rule they follow: `scoringRule` is 2 for this one, and 1 or missing for the old one. See
@@ -118,6 +118,48 @@ Two more things end with a hit limit, in the modes `both` and `hit-limit`:
   [second look](#the-second-look-killed-survived-or-unconfirmed) gives such a mutant a quarter more.
 
 Only half of the cores take second looks at the same time, because most of these mutants fill memory until they are stopped.
+
+## What Preview 9 made better
+
+### Stability
+
+A mutant that never ends could spoil the verdicts of others, or end the run. Most of these faults showed on [real projects](real-projects.md), and all are fixed:
+
+| What happened | Now |
+| --- | --- |
+| Killed in one run, hit limit in the next, so the score moved by chance | Both count as killed. Five runs of the Calculator and the Bank gave [the same score](milestones/README.md#93-one-score-rule) |
+| A loop that was only longer than before was stopped and never judged | It runs to its end in the second look, and survives when its tests pass |
+| A loop or recursion without a mutant in it took the whole time limit, or ended the test process (C#, F#) | [Guards](#c-and-f) stop it at a hit limit |
+| A mutant that fills the memory made the system end test processes, those of other mutants too (C#, F#) | It is stopped at the [memory limit](#c-and-f). Scriban, twice on Linux: 0 of 21,355 verdicts differ, 5 before |
+| After such a mutant the run went on with one or two test processes until its end (C#, F#) | One more may run after each minute without a loss |
+| A full stack was a kill, a runtime error or a timeout, depending on the test that came first (C#, F#) | It is always a hit limit with the reason `recursion` |
+| Correct code that nests deep failed on Windows, where threads have a small stack (C#, F#) | Test processes have the 8 MB stack of Linux on every system |
+| Windows kept a crashed test process for 2 to 4 seconds to write a report, and its mutant became a timeout | The process ends at once |
+| A mutant whose test process crashed could be the victim of the one before it (C#, F#) | It is tested again in a process of its own |
+| On Windows, an endless test that a test command started went on after the run (JavaScript) | Everything the command started is stopped |
+
+### Performance
+
+- **Endless loops stop themselves in the second look,** and the warm test process stays (C#, F#, JavaScript and TypeScript). That took the second looks of the TypeScript
+  Calculator from 28 s to 8 s.
+- **A loop that a mutant above it makes endless ends at a hit limit** in JavaScript and TypeScript too, instead of after the time limit.
+- **Vitest stops at the first failure.** Before, 14 mutants of the Calculator that a test had already killed ran on into endless loops. The peak memory went from 5.3 GB to 1.4 GB.
+- **A mutant that hangs waits 10 s instead of 30 s** where tests start threads, as in Polly.
+- **The guards cost nothing that shows** on the Calculator and the Bank, because they count only when a run takes longer than expected.
+
+What the second looks take on the Calculator, with unit and integration tests on 4 cores (one run, the C# one four times):
+
+| Calculator | Stopped by a limit | Second looks | Whole run |
+| --- | ---: | ---: | ---: |
+| C# | 45 to 51 | 5 to 9 s | 16 to 23 s |
+| F# | 23 | 5 s | 30 s |
+| TypeScript | 53 | 8 s | 42 s |
+| Go | 9 | 3 s | 8 s |
+| Rust | 17 | 10 s | 18 s |
+| Python | 13 | 12 s | 22 s |
+
+So a small project like this one takes longer than with preview8, which left these mutants out of the score. On the Bank it does not show: only 2 of the 3,477 mutants of `Bank.Application` are stopped by a limit.
+Python and Rust pay the most for each mutant, because their loops run until the clock stops them. All times next to other tools are in [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
 ## Moving from preview8
 

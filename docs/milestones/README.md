@@ -67,7 +67,7 @@ no dates.
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | done ([PR 150](https://github.com/rafsanulhasan/mutate.net/pull/150), [151](https://github.com/rafsanulhasan/mutate.net/pull/151)) |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | done ([PR 153](https://github.com/rafsanulhasan/mutate.net/pull/153)) |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | done, one target missed ([PR 152](https://github.com/rafsanulhasan/mutate.net/pull/152)) |
-| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | in progress |
+| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | in progress ([PR 156](https://github.com/rafsanulhasan/mutate.net/pull/156) to [171](https://github.com/rafsanulhasan/mutate.net/pull/171)), [what is left](#96-proof-and-freeze) |
 
 Also in Preview 9, outside the six milestones:
 
@@ -354,6 +354,19 @@ run each on Dec 29. All three ran on the code of 9.1, without the slowest tests,
 mutate.net spends 1 min 46 s of its time finding out which test reaches which code.
 
 ### 9.6 Proof and freeze
+
+Where it stands:
+
+| Part | What | Status |
+| --- | --- | --- |
+| Freeze | The score, command line, settings, report format and mutator names are [listed, and a test checks each list](../stability.md). The same page has the support level of every language and what changed in the score. | done ([PR 156](https://github.com/rafsanulhasan/mutate.net/pull/156)) |
+| Real projects: verdicts | Five open-source projects showed faults that the samples did not: wrong kills, crashes, endless waits, full memory. [What they found](../real-projects.md#what-they-found) is fixed. | done ([PR 158](https://github.com/rafsanulhasan/mutate.net/pull/158) to [170](https://github.com/rafsanulhasan/mutate.net/pull/170)) |
+| Mutants that never end | A memory limit, a larger stack, and shorter waits: [what Preview 9 made better](../loop-detection.md#what-preview-9-made-better). | done |
+| Samples | Every tool three times on the Calculator and the Bank, [in every language](../benchmarks.md#the-two-samples-in-every-language). | done ([PR 169](https://github.com/rafsanulhasan/mutate.net/pull/169)); the .NET runs are repeated with the last speed change |
+| Speed on large projects | Mutato was 6 to 27 times as fast on the five projects. MoreLINQ now takes 185 s instead of 315 s; [what changed](../performance.md#large-real-projects). It is finished before the freeze. | in progress ([PR 171](https://github.com/rafsanulhasan/mutate.net/pull/171)) |
+| Real projects: times | mutate.net, Mutato and Stryker.NET on the five projects, with the final code. | not started; waits for the speed |
+| All of mutate.net with three tools | Every project of mutate.net on Windows. | in progress |
+| Installing | Installing, upgrading and removing on Linux and Windows. | done |
 
 Done when:
 
