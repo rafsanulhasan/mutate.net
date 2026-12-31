@@ -79,7 +79,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 - C# and F#: a mutant with a test process of its own could be killed by a test that fails there without the mutant too, because the tests run in another order there and one of them
   changed static settings that another expects (206 of Mapster's 4,689 verdicts differed between two runs). Such a kill now counts only when the test passes without the mutant after
   the same tests; otherwise the mutant is tested in an order in which all tests pass. In such a project, a mutant that survives in a warm test process also runs once more in a
-  fresh one, since an earlier test can have filled the settings that it changes. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
+  fresh one, since an earlier test can have filled the settings that it changes. The same goes for a
+  kill that is judged again because its test process ended early. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C# and F#: after a mutant that filled the memory, the run went on with one or two test hosts until its end, and one that did so again and again ended the run. Now the number of hosts
   recovers (Scriban).
 - C# and F#: a mutant that fills the memory is stopped and reported as a hit limit when its test process takes more than four times what the tests need without a mutant, and more
