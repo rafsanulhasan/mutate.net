@@ -249,6 +249,7 @@ public sealed class MtpHost : TestHost
         options.EnvironmentVariables["DOTNET_TieredPGO"] = "0";
         HostGarbage.Limit(Read, Set);
         HostStack.Enlarge(Read, Set);
+        HostStack.EndWithoutReport();
         foreach (string report in s_disabledReports)
         {
             options.EnvironmentVariables[report] = "true";

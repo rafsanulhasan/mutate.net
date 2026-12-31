@@ -32,4 +32,18 @@ public class HostStackOverflowTests
         (await HostStack.OverflowedAsync(() => 134, () => ++looks < 3 ? "" : "Stack overflow.")).ShouldBeTrue();
         looks.ShouldBe(3);
     }
+
+    [Fact]
+    public void A_crash_on_Windows_does_not_wait_for_a_report()
+    {
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Only Windows reports crashes");
+
+        HostStack.EndWithoutReport();
+        uint once = HostStack.GetErrorMode();
+        HostStack.EndWithoutReport();
+
+        Assert.Multiple(
+            () => (once & HostStack.NoReport).ShouldBe(HostStack.NoReport),
+            () => HostStack.GetErrorMode().ShouldBe(once, "what else is set stays"));
+    }
 }

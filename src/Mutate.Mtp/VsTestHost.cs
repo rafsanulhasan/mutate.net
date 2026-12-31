@@ -377,6 +377,7 @@ public sealed class VsTestHost : TestHost
         environment["DOTNET_TieredPGO"] = "0";
         HostGarbage.Limit(Read, Set);
         HostStack.Enlarge(Read, Set);
+        HostStack.EndWithoutReport();
 
         string? Read(string name) => environment.TryGetValue(name, out string? value) ? value : null;
         void Set(string name, string value) => environment[name] = value;

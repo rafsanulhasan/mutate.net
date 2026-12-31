@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace MutateNet.Mtp;
 
@@ -7,7 +8,7 @@ namespace MutateNet.Mtp;
 /// that calls itself reaches the end of the stack sooner than without mutants. On Windows and macOS a thread has 1.5 MB, and one test of
 /// Scriban, which nests 250 levels deep, failed there before the first mutant.
 /// </summary>
-internal static class HostStack
+internal static partial class HostStack
 {
     /// <summary>The runtime's setting for the stack of threads that do not ask for a size, a hexadecimal number of bytes.</summary>
     internal const string Variable = "DOTNET_Thread_DefaultStackSize";
@@ -68,4 +69,26 @@ internal static class HostStack
             set(Variable, Size);
         }
     }
+
+    /// <summary>
+    /// Test hosts that end because their stack is full end at once. Windows Error Reporting keeps such a process for seconds, long enough for
+    /// the time limit of its mutant. Processes inherit this from the one that starts them, so it is set here, for this process only: nothing in
+    /// Windows' settings changes. The runtime still prints why it ends.
+    /// </summary>
+    public static void EndWithoutReport()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            SetErrorMode(GetErrorMode() | NoReport);
+        }
+    }
+
+    /// <summary>SEM_NOGPFAULTERRORBOX.</summary>
+    internal const uint NoReport = 0x2;
+
+    [LibraryImport("kernel32")]
+    internal static partial uint GetErrorMode();
+
+    [LibraryImport("kernel32")]
+    private static partial uint SetErrorMode(uint mode);
 }
