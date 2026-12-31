@@ -33,6 +33,14 @@ public interface ITestRunner : IAsyncDisposable
         RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
 
     /// <summary>
+    /// After the coverage pass, for mutants in code that runs once per process or fills state the process keeps: the tests that reach each of
+    /// them when they are the first in a process. Any other test does not depend on such a mutant, whatever ran before it. A mutant that
+    /// is not in the answer needs every test; the default knows nothing about any.
+    /// </summary>
+    Task<IReadOnlyDictionary<int, IReadOnlySet<string>>> FindTestsInNewProcessAsync(IReadOnlyCollection<int> mutantIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<int, IReadOnlySet<string>>>(new Dictionary<int, IReadOnlySet<string>>());
+
+    /// <summary>
     /// Runs one mutant in one fresh process, stage by stage: the tests of the next stage only when every test so far
     /// passed. The mutant stays active, and its hits count on, from the start of the process to its end, so the verdict is that of a
     /// single request with all the tests. Runners that cannot keep a process for several requests run them all in one.

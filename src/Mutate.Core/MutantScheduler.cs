@@ -444,6 +444,7 @@ public static class MutantScheduler
         AuditReport? audit = null;
         try
         {
+            jobs = await WithoutNeedlessTestsAsync(jobs, coverage, runner, cancellationToken);
             await RunJobsAsync(jobs, (job, token) => TestAsync(job, rerun: false, token));
             await LookAgainAsync(jobs);
             IReadOnlyCollection<int> doubtful = await FindDoubtfulAsync();
@@ -690,7 +691,7 @@ public static class MutantScheduler
 
             job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
             Settle(job.Mutant, result.Status, reason, NameOf(result.KillingTestId, tests));
-            options.Cache?.Record(job.Mutant, job.Covering);
+            options.Cache?.Record(job.Mutant, job.DependsOn);
         }
 
         async Task<IReadOnlyCollection<int>> FindDoubtfulAsync()
@@ -722,7 +723,7 @@ public static class MutantScheduler
                 job.Mutant.TestMilliseconds = null;
                 if (inDoubt)
                 {
-                    options.Cache?.Record(job.Mutant, job.Covering);
+                    options.Cache?.Record(job.Mutant, job.DependsOn);
                 }
 
                 marked++;
@@ -790,7 +791,7 @@ public static class MutantScheduler
                 if (rerun)
                 {
                     // The verdict in doubt must not be reused either.
-                    options.Cache?.Record(job.Mutant, job.Covering);
+                    options.Cache?.Record(job.Mutant, job.DependsOn);
                 }
 
                 Interlocked.Increment(ref outOfTime);
@@ -1006,7 +1007,7 @@ public static class MutantScheduler
                         ? $"Killed only by {flakyName}, which also fails without the mutant; no other test covers it."
                         : $"Killed only by tests that also fail without the mutant, such as {flakyName}.");
                     unconfirmed++;
-                    options.Cache?.Record(job.Mutant, job.Covering);
+                    options.Cache?.Record(job.Mutant, job.DependsOn);
                     continue;
                 }
 
@@ -1027,7 +1028,7 @@ public static class MutantScheduler
                     again.Add((job, other, flakyName));
                 }
 
-                options.Cache?.Record(job.Mutant, job.Covering);
+                options.Cache?.Record(job.Mutant, job.DependsOn);
             }
 
             kills = again;
@@ -1068,6 +1069,31 @@ public static class MutantScheduler
         }
 
         return dropped;
+    }
+
+    /// <summary>
+    /// The jobs of mutants that get every test because their code runs once per process, with only the tests that the runner knows to reach
+    /// them in a new process.
+    /// </summary>
+    private static async Task<List<Job>> WithoutNeedlessTestsAsync(List<Job> jobs, CoverageResult coverage, ITestRunner runner, CancellationToken cancellationToken)
+    {
+        var atLoad = coverage.StaticMutantIds.ToHashSet();
+        int[] ids = [.. jobs.Where(j => j.FreshHost && j.Covering.Count == coverage.Tests.Count && !atLoad.Contains(j.Mutant.Id)).Select(j => j.Mutant.Id)];
+        if (ids.Length == 0)
+        {
+            return jobs;
+        }
+
+        try
+        {
+            IReadOnlyDictionary<int, IReadOnlySet<string>> needed = await runner.FindTestsInNewProcessAsync(ids, cancellationToken);
+            return needed.Count == 0 ? jobs : LongestFirst(jobs.Select(j => needed.TryGetValue(j.Mutant.Id, out IReadOnlySet<string>? tests) ? j.Only(tests) : j));
+        }
+        catch (Exception ex) when (ex is NotEnoughMemoryException || cancellationToken.IsCancellationRequested)
+        {
+            // The first mutant ends the run in order.
+            return jobs;
+        }
     }
 
     private static List<Job> LongestFirst(IEnumerable<Job> jobs) => [.. jobs.OrderByDescending(j => j.BaselineTime)];
@@ -1280,6 +1306,28 @@ public static class MutantScheduler
     /// <param name="FreshHost">Whether the mutant needs a new process.</param>
     internal sealed record Job(Mutant Mutant, IReadOnlyList<string> TestIds, TimeSpan BaselineTime, IReadOnlyList<TestCoverage> Covering, IReadOnlyList<int> Stages, int HitLimit, bool FreshHost)
     {
+        /// <summary>The tests whose changes make the verdict out of date.</summary>
+        public IReadOnlyList<TestCoverage> DependsOn { get; init; } = Covering;
+
+        /// <summary>The job with only those of its tests that are in <paramref name="tests"/>. Its verdict still depends on all of them: a change can make another one reach the mutant.</summary>
+        internal Job Only(IReadOnlySet<string> tests)
+        {
+            TestCoverage[] covering = [.. Covering.Where(t => tests.Contains(t.TestId))];
+            if (covering.Length == 0 || covering.Length == Covering.Count)
+            {
+                return this;
+            }
+
+            Mutant.CoveringTests = covering.Length;
+            return this with
+            {
+                TestIds = [.. covering.Select(t => t.TestId)],
+                BaselineTime = Sum(covering),
+                Covering = covering,
+                Stages = [.. Stages.Select(end => Covering.Take(end).Count(t => tests.Contains(t.TestId))).Where(end => end > 0).Distinct()],
+            };
+        }
+
         /// <summary>The tests of each run request, without those that <paramref name="keep"/> refuses.</summary>
         internal IReadOnlyList<IReadOnlyList<string>> Requests(Func<string, bool> keep) =>
             [.. Stages.Select((end, i) => TestIds.Take(end).Skip(i == 0 ? 0 : Stages[i - 1]).Where(keep).ToArray()).Where(ids => ids.Length > 0)];

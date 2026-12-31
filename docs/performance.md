@@ -463,8 +463,22 @@ suites are small. Four things took the time, each measured on its own on 4 cores
 | Mapster, `CollectionAdapter.cs` | 231 s | 181 s | 0 |
 | Polly, `RetryResilienceStrategy.cs` | 207 s | 133 s | 0 |
 
-What is left: a mutant that survives runs every test that reaches it. In Mapster nearly every test reaches nearly all of the code, and its tests depend on their order, so each survivor
-takes a new process and about 4 s.
+A fifth change came after these. **A mutant in code that fills a cache ran every test**, each time in a new process, because a coverage pass in one process cannot tell which tests
+need that code. In Mapster those were 2,985 mutants. Now each test runs once more in a process of its own, 368 processes in 25 s, and half of these mutants turn out to need
+51 tests or fewer. [How it works](static-mutants.md#how-they-are-tested).
+
+| Whole project, 4 processes | Before all five changes | Now | Verdicts that differ |
+| --- | ---: | ---: | ---: |
+| MoreLINQ | 298 to 315 s | 160 s | 0 of 4,665 |
+| Polly | 1,311 to 1,564 s | 768 s | 2 of 2,006 |
+| Mapster | 1,571 to 1,804 s | 1,259 s | 0 of 4,689 |
+| YamlDotNet | 2,242 s | 1,566 s | 1 of 10,912 |
+| Scriban | 2,092 to 2,279 s | 1,290 s | 0 of 21,355 |
+
+The three that differ depend on two threads that meet at the wrong moment, and differ between runs of the old code too. MoreLINQ and Polly were measured before the fifth change.
+
+What is left: a mutant that survives runs every test that reaches it. In Mapster many tests reach most of the code, and they depend on their order, so a survivor takes a new process
+and up to 6 s, and a kill has to be checked.
 
 ### Little memory
 

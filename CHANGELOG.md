@@ -57,8 +57,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 - PHP with Xdebug measures code coverage five times faster or more: 0.7 s instead of 8.8 s on the Calculator, about 11 s instead of about 60 s on the Bank. See
   [docs/performance.md](docs/performance.md#the-coverage-fixes-of-preview-9).
 - C# and F# runs on large projects take less time: the mutated assembly runs optimized although the project was built as Debug, NUnit looks only for the tests a mutant needs, up to
-  5,000 tests have coverage of their own, and a mutant that hangs waits 10 s instead of 30 s where tests start threads. MoreLINQ takes 185 s instead of 315 s, with the same
-  verdicts. See [docs/performance.md](docs/performance.md#large-real-projects).
+  5,000 tests have coverage of their own, and a mutant that hangs waits 10 s instead of 30 s where tests start threads. A mutant in code that fills a cache runs only the tests
+  that can reach it, not every test. MoreLINQ takes 160 s instead of 315 s, Polly 13 min instead of 22 to 26, YamlDotNet 26 instead of 37,
+  Scriban 22 instead of 35 to 38 and Mapster 21 instead of 26 to 30. See [docs/performance.md](docs/performance.md#large-real-projects).
 - PHP runs take less time, processor time and memory: one PHPUnit process that has loaded everything makes a copy of itself for each mutant, instead of several that each load
   everything. See [docs/php.md](docs/php.md#speed).
 - PHP: a mutant that makes the tests take more than twice their usual memory, and more than 16 MB, is stopped and reported as a hit limit.
@@ -82,7 +83,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - C# and F#: a mutant with a test process of its own could be killed by a test that fails there without the mutant too, because the tests run in another order there and one of them
   changed static settings that another expects (206 of Mapster's 4,689 verdicts differed between two runs). Such a kill now counts only when the test passes without the mutant after
   the same tests; otherwise the mutant is tested in an order in which all tests pass. In such a project, a mutant that survives in a warm test process also runs once more in a
-  fresh one, since an earlier test can have filled the settings that it changes. The same goes for a
+  fresh one, since an earlier test can have filled the settings that it changes. A kill by some of the tests has to hold in the project's own order too. The same goes for a
   kill that is judged again because its test process ended early. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C# and F#: after a mutant that filled the memory, the run went on with one or two test hosts until its end, and one that did so again and again ended the run. Now the number of hosts
   recovers (Scriban).

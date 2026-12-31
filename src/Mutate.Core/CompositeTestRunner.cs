@@ -14,6 +14,7 @@ namespace MutateNet.Core;
 public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func<int, int, bool>? canReach = null, int coverageConcurrency = 0) : ITestRunner
 {
     private const char Separator = '|';
+    private CoverageResult[] _coverage = [];
 
     /// <inheritdoc />
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
@@ -37,6 +38,7 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
                 gate.Release();
             }
         }));
+        _coverage = results;
         var tests = new List<TestCoverage>();
         var staticIds = new SortedDictionary<int, int>();
         bool counted = false;
@@ -98,6 +100,36 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
         }
 
         return new MutantRunResult(MutantStatus.Survived, null, total);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>Of a project that reaches a mutant and knows no more, every test counts.</remarks>
+    public async Task<IReadOnlyDictionary<int, IReadOnlySet<string>>> FindTestsInNewProcessAsync(IReadOnlyCollection<int> mutantIds, CancellationToken cancellationToken)
+    {
+        await OffContext.Leave();
+        if (runners.Count == 1)
+        {
+            return await runners[0].FindTestsInNewProcessAsync(mutantIds, cancellationToken);
+        }
+
+        var known = new Dictionary<int, IReadOnlySet<string>>();
+        var found = new List<(int Runner, HashSet<int> Reached, IReadOnlyDictionary<int, IReadOnlySet<string>> Tests)>();
+        for (int i = 0; i < _coverage.Length; i++)
+        {
+            var reached = _coverage[i].Tests.SelectMany(t => t.CoveredMutantIds).ToHashSet();
+            int[] own = [.. mutantIds.Where(reached.Contains)];
+            found.Add((i, reached, own.Length == 0 ? new Dictionary<int, IReadOnlySet<string>>() : await runners[i].FindTestsInNewProcessAsync(own, cancellationToken)));
+        }
+
+        foreach (int id in mutantIds.Where(id => found.Exists(f => f.Tests.ContainsKey(id))).Distinct())
+        {
+            known[id] = found
+                .Where(f => f.Reached.Contains(id))
+                .SelectMany(f => (f.Tests.TryGetValue(id, out IReadOnlySet<string>? tests) ? tests : _coverage[f.Runner].Tests.Select(t => t.TestId)).Select(test => $"{f.Runner}{Separator}{test}"))
+                .ToHashSet(StringComparer.Ordinal);
+        }
+
+        return known;
     }
 
     /// <inheritdoc />
