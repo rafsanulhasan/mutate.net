@@ -34,10 +34,10 @@ public sealed class PropertySeedOptionTests
     }
 
     [Fact]
-    public void Tests_with_threads_of_their_own_get_30_seconds_unless_a_limit_is_given()
+    public void Tests_with_threads_of_their_own_get_10_seconds_unless_a_limit_is_given()
     {
         Assert.Equal(TimeSpan.FromSeconds(5), Parse([], new MutateConfig(), out _)!.TimeoutBase(threadedTests: false));
-        Assert.Equal(TimeSpan.FromSeconds(30), Parse([], new MutateConfig(), out _)!.TimeoutBase(threadedTests: true));
+        Assert.Equal(TimeSpan.FromSeconds(10), Parse([], new MutateConfig(), out _)!.TimeoutBase(threadedTests: true));
         Assert.Equal(TimeSpan.FromSeconds(2), Parse(["--timeout-ms", "2000"], new MutateConfig(), out _)!.TimeoutBase(threadedTests: true));
         Assert.Equal(TimeSpan.FromSeconds(5), Parse([], new MutateConfig { TimeoutMs = 5000 }, out _)!.TimeoutBase(threadedTests: true));
     }

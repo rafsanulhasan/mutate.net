@@ -66,7 +66,8 @@ public sealed class MtpTestRunnerOptions
 
     /// <summary>
     /// How many tests share one run request in the coverage pass; null picks it from the number of tests in the
-    /// suite, selected or not (one per request up to <see cref="MtpTestRunner.ExactCoverageLimit"/> tests). Frameworks such as xUnit find every test
+    /// suite, selected or not (one per request up to <see cref="MtpTestRunner.ExactCoverageLimit"/> tests, or
+    /// <see cref="MtpTestRunner.ExactCoverageLimitWhenCheap"/>). Some frameworks find every test
     /// again for each request, so a request costs time in proportion to the size of the suite: one per test makes the
     /// pass grow with the square of it. The tests of a batch share its coverage.
     /// </summary>
@@ -140,12 +141,15 @@ public sealed class MtpTestRunner : ITestRunner
     private readonly ConcurrentDictionary<string, JsonElement> _vsTestCases = new(StringComparer.Ordinal);
     // xUnit v3 only: the classes of the tests, for every host.
     private XunitClassSelection? _classes;
+    private NUnitSelection? _nunit;
     // From the coverage pass: how long each test takes, and how often each mutant's code may run.
     private Dictionary<string, TimeSpan> _baselines = [];
     private int[]? _loopLimits;
     // How often each guard counted in the coverage pass, from the first one on; and the highest counter of a page.
     private long[] _guardCounts = [];
     private int _slots;
+    private bool _optimize = true;
+    private bool _optimized;
     private int _nextPage;
     private int _starting;
     private int _coverageRequests;
@@ -215,15 +219,32 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>Up to this many tests, the automatic coverage batch size is 1: each test's coverage is its own.</summary>
     public const int ExactCoverageLimit = 256;
 
+    /// <summary>
+    /// <see cref="ExactCoverageLimit"/> where a request costs the same however many tests the project has. The more exact the coverage, the
+    /// fewer tests a surviving mutant has to run.
+    /// </summary>
+    public const int ExactCoverageLimitWhenCheap = 5_000;
+
     /// <summary>The automatic coverage batch size is at most this.</summary>
     public const int MaxCoverageBatchSize = 100;
 
     /// <summary>
     /// The number of tests that share a coverage run request, so that the pass makes at most about
-    /// <see cref="ExactCoverageLimit"/> requests (and never batches more than <see cref="MaxCoverageBatchSize"/> tests).
+    /// <see cref="ExactCoverageLimit"/> requests, or <see cref="ExactCoverageLimitWhenCheap"/> (and never batches more than
+    /// <see cref="MaxCoverageBatchSize"/> tests).
     /// </summary>
-    public static int CoverageBatchSizeFor(int tests) =>
-        Math.Clamp((tests + ExactCoverageLimit - 1) / ExactCoverageLimit, 1, MaxCoverageBatchSize);
+    public static int CoverageBatchSizeFor(int tests, bool cheap = false)
+    {
+        int limit = cheap ? ExactCoverageLimitWhenCheap : ExactCoverageLimit;
+        return Math.Clamp((tests + limit - 1) / limit, 1, MaxCoverageBatchSize);
+    }
+
+    /// <summary>
+    /// Whether a request finds only its own tests: xUnit v3 and NUnit look through the classes that hold them, and the VSTest adapters of
+    /// xUnit v2 and MSTest rebuild them from what discovery found.
+    /// </summary>
+    private bool RequestsAreCheap => _classes is not null || _nunit is not null
+        || (_vsTest && !File.Exists(Path.Combine(Path.GetDirectoryName(_sandboxApplication)!, NUnitSelection.FileName)));
 
     /// <inheritdoc />
     /// <remarks>
@@ -235,6 +256,25 @@ public sealed class MtpTestRunner : ITestRunner
     /// an earlier run left in the process (see <see cref="CoverageResult.ProcessStateMutantIds"/>).
     /// </remarks>
     public async Task<CoverageResult> RunCoveragePassAsync(CancellationToken cancellationToken)
+    {
+        CoverageResult coverage = await CoverAsync(cancellationToken).ConfigureAwait(false);
+        if (!_optimized || coverage.Tests.All(t => t.Passed))
+        {
+            return coverage;
+        }
+
+        // A test can see that the code was optimized, by the methods on the stack for example. The code as it was built decides.
+        await EndIdleHostsAsync().ConfigureAwait(false);
+        lock (_lock)
+        {
+            _optimize = false;
+            _sandboxApplication = null;
+        }
+
+        return await CoverAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<CoverageResult> CoverAsync(CancellationToken cancellationToken)
     {
         await OffContext.Leave();
         IReadOnlyList<DiscoveredTest> discovered;
@@ -276,8 +316,8 @@ public sealed class MtpTestRunner : ITestRunner
             int byName = string.Compare(a.FullyQualifiedName, b.FullyQualifiedName, StringComparison.Ordinal);
             return byName != 0 ? byName : string.Compare(a.Id, b.Id, StringComparison.Ordinal);
         });
-        // A request costs time in proportion to the whole suite (the framework finds every test again), filtered or not.
-        int size = Math.Max(1, _options.CoverageBatchSize ?? CoverageBatchSizeFor(discovered.Count));
+        // A request can cost time in proportion to the whole suite (the framework finds every test again), filtered or not.
+        int size = Math.Max(1, _options.CoverageBatchSize ?? CoverageBatchSizeFor(discovered.Count, RequestsAreCheap));
         DiscoveredTest[][] batches = [.. selected.Chunk(size)];
         var results = new CoverageBatch[batches.Length];
         int lanes = Math.Clamp(_options.Concurrency, 1, batches.Length);
@@ -373,6 +413,12 @@ public sealed class MtpTestRunner : ITestRunner
             return;
         }
 
+        await EndIdleHostsAsync().ConfigureAwait(false);
+    }
+
+    /// <summary>Ends every host, when all are idle.</summary>
+    private async Task EndIdleHostsAsync()
+    {
         var idle = new List<TestHost>();
         while (_idle.Reader.TryRead(out TestHost? host))
         {
@@ -946,6 +992,28 @@ public sealed class MtpTestRunner : ITestRunner
         }
     }
 
+    /// <summary>
+    /// A test that killed a mutant and passes later in the same host, with another mutant, shows what a check would: the host was sound. A
+    /// host that a mutant hangs or ends cannot be checked any more, and every kill still open then costs another run.
+    /// </summary>
+    internal static void Confirm(TestHost host, IReadOnlyList<TestResult> later)
+    {
+        lock (host.Unchecked)
+        {
+            if (!host.Unchecked.Exists(u => u.KillingTestId is not null))
+            {
+                return;
+            }
+
+            var passed = later.Where(t => t.Outcome == TestOutcome.Passed).Select(t => t.Id).ToHashSet(StringComparer.Ordinal);
+            host.Unchecked.RemoveAll(u => u.KillingTestId is { } killer && passed.Contains(killer));
+            if (!host.Unchecked.Exists(u => u.KillingTestId is not null))
+            {
+                host.Unchecked.Clear();
+            }
+        }
+    }
+
     private static void Judged(TestHost host, int mutantId, string? killingTestId)
     {
         lock (host.Unchecked)
@@ -1042,6 +1110,7 @@ public sealed class MtpTestRunner : ITestRunner
                 run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds, secondLook) : null, cancellationToken);
                 elapsed += run.Elapsed;
                 host.Page.StopWatching();
+                Confirm(host, run.Tests);
             }
             while (ran < stages.Count && run.StopReason == HitLimitCause.None && run.Tests.Count > 0 && run.Tests.All(t => t.Outcome != TestOutcome.Failed));
 
@@ -1434,6 +1503,7 @@ public sealed class MtpTestRunner : ITestRunner
             runs = true;
             _memory.Started(host.ProcessId);
             host.Classes = _classes;
+            host.NUnit = _nunit;
             if (track)
             {
                 lock (_lock)
@@ -1508,16 +1578,22 @@ public sealed class MtpTestRunner : ITestRunner
                 $"{stats.LinkedFiles} files linked ({stats.LinkedBytes / 1048576.0:F1} MB), {stats.CopiedFiles} copied ({stats.CopiedBytes / 1048576.0:F1} MB)"));
             Sandbox = stats;
             _slots = _options.MutantCount;
-            if (_options.Guards is { } guards)
+            _inputs = "";
+            string folder = Path.GetDirectoryName(_sandboxApplication)!;
+            string[] copies = [.. mutated.Where(m => File.Exists(Path.Combine(folder, Path.GetFileName(m))))];
+            _optimized = _optimize && copies.Any(SandboxAssembly.IsNotOptimized);
+            using (_options.Timings?.Measure("guards"))
             {
-                string folder = Path.GetDirectoryName(_sandboxApplication)!;
-                using (_options.Timings?.Measure("guards"))
+                if (_options.Guards is { } guards)
                 {
-                    Parallel.ForEach(mutated.Where(m => File.Exists(Path.Combine(folder, Path.GetFileName(m)))), m => guards.Add(m, Path.Combine(folder, Path.GetFileName(m))));
+                    Parallel.ForEach(copies, m => guards.Add(m, Path.Combine(folder, Path.GetFileName(m)), _optimize));
+                    _slots = guards.Slots;
+                    _guardCounts = new long[_slots - _options.MutantCount];
                 }
-
-                _slots = guards.Slots;
-                _guardCounts = new long[_slots - _options.MutantCount];
+                else if (_optimize)
+                {
+                    Parallel.ForEach(copies, m => SandboxAssembly.TryRewrite(Path.Combine(folder, Path.GetFileName(m)), SandboxAssembly.Optimize));
+                }
             }
 
             if (_options.PropertySeed is { } seed
@@ -1543,6 +1619,8 @@ public sealed class MtpTestRunner : ITestRunner
             {
                 _classes = new XunitClassSelection();
             }
+
+            _nunit = _vsTest && NUnitSelection.Enable(folder) ? new NUnitSelection() : null;
 
             if (_options.Precompiler is { } precompiler)
             {

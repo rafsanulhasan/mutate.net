@@ -94,7 +94,7 @@ kill means that the tests do run the code on several threads at once, and a surv
 - **A `Faster` test with a small margin can fail while coverage is recorded**, since both sides then carry the cost of
   mutant switches and the one with more of them slows more. The run stops and names the test: leave it out with
   `--test-filter "Name!~Performance"`, or widen its margin.
-- **The time limit of a mutant** is 30 s plus 1.5 times its tests' time, instead of 5 s, when the tests use threads of
+- **The time limit of a mutant** is 10 s plus 1.5 times its tests' time, instead of 5 s, when the tests use threads of
   their own or measure time: with a test host on every core they take several times as long as alone. `--timeout-ms`
   sets it. Endless loops still stop at the hit limit.
 - **A mutant that loops forever in one test and fails another** can be `Killed` in one run and `HitLimit` or `Timeout` in the next,

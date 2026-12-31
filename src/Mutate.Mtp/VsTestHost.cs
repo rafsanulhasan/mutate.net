@@ -38,7 +38,9 @@ public sealed class VsTestHost : TestHost
     private readonly ConcurrentDictionary<string, JsonElement> _testCases;
     private readonly ConcurrentQueue<string> _errors;
     private readonly string[] _adapters;
+    private readonly string _discoverySettings;
     private readonly string _runSettings;
+    private readonly Lazy<string> _nunitSettings;
     private Task _reading = Task.CompletedTask;
     private int _version = ProtocolVersion;
     private bool _executionInitialized;
@@ -57,7 +59,10 @@ public sealed class VsTestHost : TestHost
         _adapters = adapters;
         _testCases = testCases;
         _errors = errors;
-        _runSettings = RunSettings.ForVsTest(settings, Path.Combine(Path.GetDirectoryName(testApplication)!, "TestResults"));
+        string results = Path.Combine(Path.GetDirectoryName(testApplication)!, "TestResults");
+        _discoverySettings = RunSettings.ForVsTest(settings, results, forDiscovery: true);
+        _runSettings = RunSettings.ForVsTest(settings, results, forDiscovery: false);
+        _nunitSettings = new Lazy<string>(() => NUnitSelection.With(_runSettings));
     }
 
     /// <inheritdoc />
@@ -207,7 +212,7 @@ public sealed class VsTestHost : TestHost
                 json.WriteEndObject();
                 json.WriteNumber("FrequencyOfDiscoveredTestsEvent", 1000);
                 json.WriteString("DiscoveredTestEventTimeout", "00:00:30");
-                json.WriteString("RunSettings", _runSettings);
+                json.WriteString("RunSettings", _discoverySettings);
                 json.WriteNull("TestCaseFilter");
                 json.WriteEndObject();
             }, cancellationToken);
@@ -231,7 +236,7 @@ public sealed class VsTestHost : TestHost
     {
         if (!stopAtFirstFailure)
         {
-            await SendPartAsync(testIds, cancellationToken);
+            await SendPartAsync(run, testIds, cancellationToken);
             return;
         }
 
@@ -239,12 +244,33 @@ public sealed class VsTestHost : TestHost
         int size = FirstPartSize;
         for (int start = 0; start < ids.Length && !run.Failed.IsCompleted; start += size / 2)
         {
-            await SendPartAsync(ids[start..Math.Min(ids.Length, start + size)], cancellationToken);
+            await SendPartAsync(run, ids[start..Math.Min(ids.Length, start + size)], cancellationToken);
             size *= 2;
         }
     }
 
-    private async Task SendPartAsync(IReadOnlyCollection<string> testIds, CancellationToken cancellationToken)
+    private async Task SendPartAsync(HostRun run, IReadOnlyCollection<string> testIds, CancellationToken cancellationToken)
+    {
+        if (NUnit is not { } nunit || !nunit.Finds(testIds))
+        {
+            await SendTestsAsync(testIds, _runSettings, cancellationToken);
+            return;
+        }
+
+        await SendTestsAsync(testIds, _nunitSettings.Value, cancellationToken);
+        string[] missing = run.Missing(testIds);
+        if (missing.Length > 0 && !run.Failed.IsCompleted)
+        {
+            await SendTestsAsync(missing, _runSettings, cancellationToken);
+            // With a mutant, the code that makes the test cases can be what it changed.
+            if (Page.ActiveMutant == 0)
+            {
+                nunit.Missed(missing.Except(run.Missing(missing)));
+            }
+        }
+    }
+
+    private async Task SendTestsAsync(IReadOnlyCollection<string> testIds, string runSettings, CancellationToken cancellationToken)
     {
         Task done = BeginRequest();
         if (!_executionInitialized)
@@ -267,7 +293,7 @@ public sealed class VsTestHost : TestHost
 
             json.WriteEndArray();
             json.WriteNull("Package");
-            json.WriteString("RunSettings", _runSettings);
+            json.WriteString("RunSettings", runSettings);
             json.WriteStartObject("TestExecutionContext");
             // Every result at once, so a run stops at its first failure.
             json.WriteNumber("FrequencyOfRunStatsChangeEvent", 1);

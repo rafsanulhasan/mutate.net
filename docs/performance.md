@@ -91,7 +91,8 @@ mutant ran, with no output but "still testing ...".
 
 What changed:
 
-- The coverage pass runs the tests in batches, one request per batch, on every host at once. Batch size is
+- The coverage pass runs the tests in batches, one request per batch, on every host at once (since preview9 only above 5,000 tests where a request is cheap, see
+  [large real projects](#large-real-projects)). Batch size is
   ⌈suite size / 256⌉, at most 100, so the pass makes about 256 requests whatever the suite's size; up to 256 tests a
   test still has a batch of its own. Tests are sorted by fully qualified name first, so a batch holds the tests of
   the same classes. Each test is attributed what its batch reached (a mutant may run a few neighbouring tests more
@@ -378,7 +379,7 @@ preview7 and 172 to 191 s with preview6 (3 runs each).
 What makes a preview7 run take longer than a preview6 one is work it did not do before:
 
 - **`arch.*` mutants** need a test process each, about 0.3 s ([Architecture tests](#architecture-tests)).
-- **`property.*` mutants** apply to projects where FsCheck or CsCheck code is found, and the 30 s time limit to those of them whose
+- **`property.*` mutants** apply to projects where FsCheck or CsCheck code is found, and a longer time limit (30 s then, 10 s since preview9) to those of them whose
   tests use threads or measure time. When this was measured, a test file that only mentioned such code in a string turned them on too: Mutate.Core's own tests did that, and
   the run took 143 s instead of 73 s. Strings and comments no longer count. `--exclude-mutator property.*` turns the mutants off
   ([property-testing.md](property-testing.md)).
@@ -436,6 +437,34 @@ The preview8 column is from another container of the same size. What changed for
 - **More hosts while cores are idle.** C# and F# runs now also look at the cores every second, and go up to three hosts per core (at most 24) where they stopped at two.
   `Bank.Application` with all tests took 82 s with 12 hosts and 105 s with 8. This costs memory: 5 GB instead of 3.7 GB. Nothing is added when memory is over
   70% full, and `--concurrency` fixes the number.
+
+### Large real projects
+
+On five open source projects ([the list](real-projects.md)) Mutato was 6 to 27 times as fast as mutate.net, with under half the mutants. The samples did not show that: their
+suites are small. Four things took the time, each measured on its own on 4 cores with 4 test processes:
+
+- **The project was built as Debug, so the compiler of .NET left the mutated code as it was.** Each check whether a mutant is active was then a call that was never
+  inlined. mutate.net now removes the assembly's `DebuggableAttribute` in its own copy; your build output stays as it is. All tests of MoreLINQ in a warm process:
+  1.15 s instead of 4.6 s; of Scriban: 1.9 s instead of 3.3 s. When a test fails without a mutant because of that, for example one that looks at its stack trace, the run
+  starts again with the code as it was built.
+- **NUnit found every test again for each request**, 59 ms with the 2,400 tests of MoreLINQ and 25 ms on Scriban. Its adapter can look only for the tests it is asked for (`PreFilter`),
+  3 to 6 ms, but then misses tests with a name of their own, 36% of them in MoreLINQ. mutate.net corrects that in its copy of `nunit.framework.dll`, and asks
+  again without the filter for a test that is not found all the same.
+- **Tests shared their coverage in groups above 256 tests**, so a mutant that survived also ran tests that never reach it. Where a request costs little (xUnit, MSTest and
+  now NUnit) every test up to 5,000 has coverage of its own. The coverage pass takes 2 to 4 s longer, and the tests of YamlDotNet's `Parser.cs` and Scriban's
+  `ScriptBinaryExpression.cs` a third less time.
+- **A mutant that hangs kept a process waiting for 30 s** in projects whose tests start threads, such as Polly. It is 10 s now: the second look tells a slow machine from a mutant that hangs.
+  The kills that such a process had found were in doubt, as nobody could ask it any more whether it was sound. A test that has passed since with another mutant now settles that.
+
+| Part of a project | Test time before | Now | Verdicts that differ |
+| --- | ---: | ---: | ---: |
+| Scriban, `ScriptBinaryExpression.cs` | 249 s | 165 s | 0 |
+| YamlDotNet, `Parser.cs` | 268 s | 163 s | 0 |
+| Mapster, `CollectionAdapter.cs` | 231 s | 181 s | 0 |
+| Polly, `RetryResilienceStrategy.cs` | 207 s | 133 s | 0 |
+
+What is left: a mutant that survives runs every test that reaches it. In Mapster nearly every test reaches nearly all of the code, and its tests depend on their order, so each survivor
+takes a new process and about 4 s.
 
 ### Little memory
 
@@ -695,7 +724,8 @@ What else such tests changed in the runner:
   run code as often as time and the scheduler decide, so in 2 of 10 runs of the CsCheck sample about 30 mutants got a fresh
   host for nothing, and a run took 35 s instead of 15 to 19 s. In projects with such tests only code that is no
   longer reached at all counts now; the 20 runs since took 13.7 to 20.0 s.
-- **The time limit** is 30 s plus 1.5 times the tests' time in projects with parallel or performance tests.
+- **The time limit** is 10 s plus 1.5 times the tests' time in projects with parallel or performance tests (30 s up to preview8, when nobody looked again at a mutant
+  that a limit had stopped).
   `SampleParallel` takes 3 to 8 s with a test host on every core, against under 1 s alone, and passed the usual 5 s now and then.
 - **`property.performance.slow-down`** wraps the whole method, mutant switches included. Slowing a clean copy of the
   body, as other mutants are placed, had no effect on short loops: in a loop that adds up numbers the

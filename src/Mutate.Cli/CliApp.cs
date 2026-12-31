@@ -1712,9 +1712,10 @@ public static class CliApp
         internal LiveTransport? Live { get; init; }
 
         /// <summary>
-        /// <see cref="SchedulerOptions.TimeoutBase"/>, or 30 seconds when the tests start threads of their own
+        /// <see cref="SchedulerOptions.TimeoutBase"/>, or 10 seconds when the tests start threads of their own
         /// (CsCheck's SampleParallel) or measure time (Faster) and the user set no limit: with a test host on every
-        /// core, such a test takes several times as long as in the coverage pass. A test that drives a browser fails
+        /// core, such a test takes several times as long as in the coverage pass. It needs no more than that: whatever a limit stops has a
+        /// second look, which measures how busy the machine is. A test that drives a browser fails
         /// only once Playwright has waited, so it gets longer than that.
         /// </summary>
         internal TimeSpan TimeoutBase(bool threadedTests, bool browserTests = false)
@@ -1797,7 +1798,7 @@ public static class CliApp
         /// <summary>True when <c>--timeout-ms</c> or <c>timeoutMs</c> set the limit.</summary>
         internal bool TimeoutGiven { get; init; }
 
-        private static readonly TimeSpan s_threadedTimeoutBase = TimeSpan.FromSeconds(30);
+        private static readonly TimeSpan s_threadedTimeoutBase = TimeSpan.FromSeconds(10);
     }
 
     /// <summary>Resolves the shared run options; null, with the reason, when one is invalid.</summary>

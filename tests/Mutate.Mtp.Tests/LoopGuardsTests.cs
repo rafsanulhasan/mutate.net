@@ -160,6 +160,38 @@ public sealed class LoopGuardsTests : IDisposable
             () => File.ReadAllBytes(second).ShouldBe(File.ReadAllBytes(first)));
     }
 
+    [Theory]
+    [InlineData(OptimizationLevel.Debug, true)]
+    [InlineData(OptimizationLevel.Release, false)]
+    public void A_debug_build_gets_its_guards_and_is_optimized_when_asked(OptimizationLevel level, bool debug)
+    {
+        string mutated = Mutated(level), asBuilt = Path.Combine(_root, "1.dll"), optimized = Path.Combine(_root, "2.dll");
+        var guards = new LoopGuards(1000);
+
+        guards.Add(mutated, asBuilt);
+        guards.Add(mutated, optimized, optimize: true);
+
+        Assert.Multiple(
+            () => SandboxAssembly.IsNotOptimized(asBuilt).ShouldBe(debug),
+            () => SandboxAssembly.IsNotOptimized(optimized).ShouldBeFalse(),
+            () => Calls(optimized).Keys.ShouldBe(Calls(asBuilt).Keys, ignoreOrder: true),
+            () => Results(optimized).ShouldBe(Results(mutated)));
+    }
+
+    [Fact]
+    public void A_debug_build_without_loops_is_optimized_all_the_same()
+    {
+        string plain = Mutated(OptimizationLevel.Debug, "public static class Code { public static int Add(int a) => a + 1; }"), copy = Path.Combine(_root, "copy.dll");
+        var guards = new LoopGuards(7);
+
+        guards.Add(plain, copy, optimize: true);
+
+        Assert.Multiple(
+            () => SandboxAssembly.IsNotOptimized(copy).ShouldBeFalse(),
+            () => Results(copy).ShouldBe(Results(plain)),
+            () => guards.Slots.ShouldBe(7));
+    }
+
     [Fact]
     public void An_assembly_that_cannot_or_need_not_be_rewritten_stays()
     {

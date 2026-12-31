@@ -26,6 +26,13 @@ function Invoke-Setup([string] $program, [string[]] $arguments) {
     if ($process.ExitCode -ne 0) { throw "$program ended with exit code $($process.ExitCode)." }
 }
 
+# The .exe refuses to install over the .msi, and says why only in its window.
+function Assert-NoMsi([string] $key, [string] $name) {
+    if ((Get-ItemProperty "HKCU:\Software\$key" -ErrorAction SilentlyContinue).Msi) {
+        throw "$name was installed with an .msi. Remove it in Settings > Apps first, or use the .msi to upgrade it."
+    }
+}
+
 function Uninstall-Setup([string] $key) {
     $entry = Get-ItemProperty "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$key" -ErrorAction SilentlyContinue
     if (-not $entry) { throw "$key is not installed for you with the .exe installer or this script." }

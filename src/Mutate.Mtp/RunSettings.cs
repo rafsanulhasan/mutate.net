@@ -139,8 +139,8 @@ public sealed class RunSettings
         && (VsTestHost.IsVsTestProject(testApplication)
             || Array.Exists(s_adapterFiles, f => File.Exists(System.IO.Path.Combine(System.IO.Path.GetDirectoryName(testApplication)!, f))));
 
-    /// <summary>What VSTest's host gets for a test application, with or without a file.</summary>
-    internal static string ForVsTest(RunSettings? settings, string resultsDirectory)
+    /// <summary>What VSTest's host gets for a test application, with or without a file. Only discovery has the adapter look up where each test is in the source, which costs up to 10 ms a request.</summary>
+    internal static string ForVsTest(RunSettings? settings, string resultsDirectory, bool forDiscovery)
     {
         XElement root = settings is null ? new XElement(Root) : new XElement(settings._document.Root!);
         if (root.Element(Configuration) is not { } configuration)
@@ -151,7 +151,7 @@ public sealed class RunSettings
 
         // Design mode is how Test Explorer runs: xUnit then rebuilds the requested tests from their test cases instead
         // of finding every test again for each request.
-        configuration.Add(new XElement("ResultsDirectory", resultsDirectory), new XElement("DesignMode", "True"), new XElement("CollectSourceInformation", "True"));
+        configuration.Add(new XElement("ResultsDirectory", resultsDirectory), new XElement("DesignMode", "True"), new XElement("CollectSourceInformation", forDiscovery ? "True" : "False"));
         return root.ToString(SaveOptions.DisableFormatting);
     }
 

@@ -21,7 +21,7 @@ public sealed class LoopGuards(int mutantCount)
     private const string RuntimeNamespace = "MutateNet.Runtime";
     private const string ControlType = RuntimeNamespace + ".MutantControl";
 
-    private readonly ConcurrentDictionary<string, Lazy<byte[]?>> _assemblies = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<(string Mutated, bool Optimize), Lazy<byte[]?>> _assemblies = new();
     private int _slots = mutantCount;
 
     /// <summary>The highest counter in use: a page needs room for it.</summary>
@@ -33,9 +33,10 @@ public sealed class LoopGuards(int mutantCount)
     /// </summary>
     /// <param name="mutated">The mutated assembly that it is a copy of.</param>
     /// <param name="path">The copy.</param>
-    internal void Add(string mutated, string path)
+    /// <param name="optimize">Also lets the just-in-time compiler optimize it (<see cref="SandboxAssembly.Optimize"/>).</param>
+    internal void Add(string mutated, string path, bool optimize = false)
     {
-        if (_assemblies.GetOrAdd(mutated, key => new Lazy<byte[]?>(() => SandboxAssembly.TryRead(key, Rewrite))).Value is { } bytes)
+        if (_assemblies.GetOrAdd((mutated, optimize), key => new Lazy<byte[]?>(() => SandboxAssembly.TryRead(key.Mutated, module => Rewrite(module) | (key.Optimize && SandboxAssembly.Optimize(module))))).Value is { } bytes)
         {
             File.WriteAllBytes(path, bytes); // a plain copy, never a link
         }

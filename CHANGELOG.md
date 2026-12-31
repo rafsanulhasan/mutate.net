@@ -56,6 +56,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   run tests every mutant.
 - PHP with Xdebug measures code coverage five times faster or more: 0.7 s instead of 8.8 s on the Calculator, about 11 s instead of about 60 s on the Bank. See
   [docs/performance.md](docs/performance.md#the-coverage-fixes-of-preview-9).
+- C# and F# runs on large projects take less time: the mutated assembly runs optimized although the project was built as Debug, NUnit looks only for the tests a mutant needs, up to
+  5,000 tests have coverage of their own, and a mutant that hangs waits 10 s instead of 30 s where tests start threads. MoreLINQ takes 185 s instead of 315 s, with the same
+  verdicts. See [docs/performance.md](docs/performance.md#large-real-projects).
 - PHP runs take less time, processor time and memory: one PHPUnit process that has loaded everything makes a copy of itself for each mutant, instead of several that each load
   everything. See [docs/php.md](docs/php.md#speed).
 - PHP: a mutant that makes the tests take more than twice their usual memory, and more than 16 MB, is stopped and reported as a hit limit.

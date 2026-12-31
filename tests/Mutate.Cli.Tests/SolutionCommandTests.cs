@@ -694,9 +694,9 @@ public sealed class SolutionCommandTests : IDisposable
         Assert.Contains("CsCheck tests found: added the property.* mutators for ", output, StringComparison.Ordinal);
         Assert.NotEmpty(_cli.Module.Requests[0].Filter.IncludeMutators);
         Assert.Empty(_cli.Module.Requests[1].Filter.IncludeMutators);
-        // Tests with threads of their own get 30 seconds, in every test project of the run.
+        // Tests with threads of their own get 10 seconds, in every test project of the run.
         Assert.All(_cli.RunnerOptions, o => Assert.True(o.HitCountsVary));
-        Assert.All(_runners.Values.SelectMany(r => r.Runs), r => Assert.True(r.Timeout >= TimeSpan.FromSeconds(30)));
+        Assert.All(_runners.Values.SelectMany(r => r.Runs), r => Assert.True(r.Timeout >= TimeSpan.FromSeconds(10)));
     }
 
     [Fact]
