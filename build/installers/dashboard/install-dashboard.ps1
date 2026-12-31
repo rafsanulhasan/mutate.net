@@ -39,6 +39,7 @@ try {
 
     $options = @('/S', '/CURRENTUSER')
     if ($NoPath) { $options += '/NOPATH' }
+    Assert-NoMsi 'mutate-dashboard' 'The dashboard'
     Write-Host "Getting the mutate.net dashboard $version"
     Invoke-Setup (Get-ReleaseFile "mutate-dashboard-$version-win-x64-setup.exe" $work) $options
     Write-Host "The dashboard $version is at http://localhost:5080. Its upload key is in $env:LOCALAPPDATA\mutate-dashboard\first-install.txt: store it somewhere safe and delete the file."

@@ -140,6 +140,8 @@ install: open a new one.
   open the file again.
 - **Remove:** Settings > Apps on Windows, `sudo apt remove mutate-net-standalone` on Debian and Ubuntu,
   `sh install.sh --uninstall` on Linux and macOS (also after the .pkg). The dashboard's reports and settings stay.
+  So do the compiled copies that mutate.net keeps to start faster, at most 512 MB: delete the folder `mutate.net/precompiled` in `%LOCALAPPDATA%` on Windows,
+  `~/.local/share` on Linux or `~/Library/Application Support` on macOS.
 
 The .exe and the PowerShell script install the dashboard as a program of its own, so remove it separately. The commands for all of this are in
 [commands.md](commands.md).

@@ -51,6 +51,7 @@ try {
     if ($Components) { $options += "/COMPONENTS=$($Components -join ',')" }
     if ($WithDashboard) { $options += '/DASHBOARD' }
     if ($NoPath) { $options += '/NOPATH' }
+    Assert-NoMsi 'mutate.net' 'mutate.net'
     Write-Host "Getting mutate.net $version"
     Invoke-Setup (Get-ReleaseFile "mutate-net-$version-win-x64-setup.exe" $work) $options
     $folder = (Get-ItemProperty 'HKCU:\Software\mutate.net').InstallDir
