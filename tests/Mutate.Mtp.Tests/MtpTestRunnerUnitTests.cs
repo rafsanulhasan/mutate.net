@@ -186,6 +186,37 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => again.Status.ShouldBe(dependsOnOrder ? MutantStatus.Killed : MutantStatus.Survived));
     }
 
+    [Fact]
+    public async Task A_kill_in_doubt_is_not_judged_again_in_a_used_process_when_tests_depend_on_their_order()
+    {
+        // Mutant 1 is killed in a process that mutant 2 then ends. What mutant 4 leaves behind in the next one would hide it there.
+        var platforms = new FakePlatforms(
+            new FakeTest("reads", new() { [2] = 1, [4] = 1 }, host => host.State.Contains("sorted") ? TestOutcome.Failed : TestOutcome.Passed),
+            new FakeTest("finds", new() { [1] = 1 }, host =>
+            {
+                host.Hit(3, host.State.Add("set") ? 1 : 0);
+                return host.ActiveMutant == 1 && !host.State.Contains("hidden") ? TestOutcome.Failed : TestOutcome.Passed;
+            }),
+            new FakeTest("arranges", new() { [4] = 1 }, host => { host.State.Add(host.ActiveMutant == 4 ? "hidden" : "sorted"); return TestOutcome.Passed; }))
+        {
+            Configure = h => h.BeforeRun = host => host.ActiveMutant == 2 ? Task.Delay(Timeout.Infinite, Token) : Task.CompletedTask,
+        };
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        MutantRunResult killed = await runner.RunMutantAsync(1, ["finds"], s_long, freshHost: false, Token);
+        MutantRunResult hung = await runner.RunMutantAsync(2, ["reads"], TimeSpan.FromMilliseconds(200), freshHost: false, Token);
+        await runner.RunMutantAsync(4, ["arranges"], s_long, freshHost: false, Token);
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
+        MutantRunResult again = await runner.RunMutantAsync(1, ["finds"], s_long, freshHost: false, Token);
+
+        Assert.Multiple(
+            () => killed.Status.ShouldBe(MutantStatus.Killed),
+            () => hung.Status.ShouldBe(MutantStatus.Timeout),
+            () => doubtful.ShouldBe([1, 4]),
+            () => again.Status.ShouldBe(MutantStatus.Killed));
+    }
+
     [Theory]
     [InlineData(true, MutantStatus.RuntimeError)]
     [InlineData(false, MutantStatus.Survived)]

@@ -84,7 +84,8 @@ a fresh process counts only when its test passes there without the mutant, after
 after is remembered, so one that kills many mutants is checked a few times, not once per mutant. Once a test fails that
 way, only the likely killers still run first, and everything else runs in a second process in the project's own order.
 The same static settings can hide a mutant in a warm process, where an earlier test has already set them. So in such a
-project every mutant that survived in a warm process runs once more in a fresh one, at the end of the run.
+project every mutant that survived in a warm process runs once more in a fresh one, at the end of the run. So does every
+mutant whose verdict is in doubt for another reason, such as a test process that ended before it was checked.
 
 **What an earlier mutant left behind** (C# and F#). A mutant can leave a dirty object in a pool, and the next test that
 takes it out fails, whatever mutant is active by then. So in a project with code that runs less often the second time,

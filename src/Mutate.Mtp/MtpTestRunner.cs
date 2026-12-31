@@ -900,16 +900,16 @@ public sealed class MtpTestRunner : ITestRunner
 
         await Task.WhenAll(idle.Select(async host =>
             await ReturnAsync(host, await CheckHostAsync(host, cancellationToken))));
-        if (_keepsState && !_survivedWarm.IsEmpty)
+        if (_keepsState && !(_survivedWarm.IsEmpty && _doubtful.IsEmpty))
         {
             await FindOrderDependenceAsync(cancellationToken);
         }
 
         // Static state that makes one test fail after another can also hide a mutant: what an earlier test set up in the process stays,
-        // and the mutated code changes nothing any more.
+        // and the mutated code changes nothing any more. A verdict that is in doubt for another reason must not end that way either.
         if (!_needOrder.IsEmpty)
         {
-            foreach (int mutantId in _survivedWarm.Keys)
+            foreach (int mutantId in _survivedWarm.Keys.Concat(_doubtful.Keys))
             {
                 _doubtful[mutantId] = true;
             }

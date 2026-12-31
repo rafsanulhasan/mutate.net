@@ -63,6 +63,8 @@ These were fixed in Preview 9 because one of these projects showed them:
 - After a mutant that filled the memory, the run went on with one or two test hosts until its end (Scriban: 76 minutes before the fix, 45 after it).
 - A few mutants collected without end until the system ended test processes, on Linux at 7 GB each, or 50 GB were in use, on Windows. They are stopped at a memory limit now (Scriban).
 - A mutant that calls itself without end was killed or a runtime error, depending on which test came first (Scriban). It is a hit limit now, also when it ends the test process.
+- One mutant that a test finds survived in one of two runs: the process it was killed in had ended early, and it was judged again in one where an earlier test hid it (Mapster). It gets a
+  fresh process now.
 - On Windows a test process that crashed stayed for 2 to 4 seconds while Windows wrote a report, longer than the time limit of some mutants. It ends at once now.
 
 ## Repeat it
