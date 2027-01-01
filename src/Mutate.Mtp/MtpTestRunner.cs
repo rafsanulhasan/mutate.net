@@ -212,6 +212,9 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>How often a mutant, or a batch of the coverage pass, may lose its host to a lack of memory before the run gives up.</summary>
     internal const int MaxLost = 4;
 
+    /// <summary>How many tests may end the process with a mutant before the search for one that fails is given up.</summary>
+    internal const int MaxCrashes = 5;
+
     /// <summary>How many mutants in a row may lose all their hosts that way before the run gives up.</summary>
     internal const int MaxLostInARow = 3;
 
@@ -1256,7 +1259,7 @@ public sealed class MtpTestRunner : ITestRunner
             if (!failed || failedBefore)
             {
                 Volatile.Write(ref _lostInARow, 0);
-                return result;
+                return failed ? await FindFailureBesideCrashAsync(mutantId, stages, result!, hitLimit, secondLook, cancellationToken) : result;
             }
 
             failedBefore = true;
@@ -1267,6 +1270,35 @@ public sealed class MtpTestRunner : ITestRunner
         return Interlocked.Increment(ref _lostInARow) < MaxLostInARow
             ? new StagedRunResult(new MutantRunResult(MutantStatus.RuntimeError, null, TimeSpan.Zero, OutOfMemoryReason), stages.Count, stages[^1].Timeout)
             : throw _memory.NotEnough();
+    }
+
+    /// <summary>
+    /// With some mutants one test ends the process and another one just fails. Which of the two comes first is chance, so after a crash the tests
+    /// run one at a time, without those that end the process, until one fails that passes without the mutant.
+    /// </summary>
+    private async Task<StagedRunResult> FindFailureBesideCrashAsync(int mutantId, IReadOnlyList<TestStage> stages, StagedRunResult crashed, int hitLimit, bool secondLook, CancellationToken cancellationToken)
+    {
+        TestStage[] left = [.. stages.SelectMany(s => s.TestIds.Select(t => new TestStage([t], s.Timeout)))];
+        int tests = left.Length;
+        TimeSpan elapsed = crashed.Result.Duration;
+        for (int crashes = 0; crashes < MaxCrashes && left.Length > 0 && tests > 1; crashes++)
+        {
+            StagedRunResult result = (await TryRunMutantOnceAsync(mutantId, left, freshHost: true, hitLimit, secondLook, cancellationToken))!;
+            elapsed += result.Result.Duration;
+            if (result.Result is { Status: MutantStatus.Killed, KillingTestId: { } killer } && await PassesAfterAsync(killer, [], cancellationToken))
+            {
+                return result with { Result = result.Result with { Duration = elapsed }, StagesRun = stages.Count };
+            }
+
+            if (result.Result.Status is not (MutantStatus.RuntimeError or MutantStatus.Killed))
+            {
+                break;
+            }
+
+            left = left[Math.Max(1, result.StagesRun)..];
+        }
+
+        return crashed with { Result = crashed.Result with { Duration = elapsed } };
     }
 
     /// <summary>One try at a mutant, all stages in the same host; null when a warm host cannot tell: it fails the killing test without the mutant too, or it crashed.</summary>
