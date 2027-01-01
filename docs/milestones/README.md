@@ -143,8 +143,8 @@ What came of it:
   `Bank.Application` got the same verdict again ([`--audit`](../audit.md)).
 - **Five runs agree.** All 3,473 mutants of `Bank.Application` and all 604 of the Calculator ended the same in each of five runs, but for six of the Calculator that were
   killed in one and reached the hit limit in another. This needed a fixed order in the Bank's month-end test, which had depended on random numbers.
-- **The Bank's score against Stryker.NET** is explained [mutant by mutant](../comparison.md#why-the-banks-score-is-81-here-and-76-with-strykernet): the same mutant gets
-  the same verdict in 2,417 of 2,430 cases, and the two make different mutants.
+- **The Bank's score against Stryker.NET** is explained [mutant by mutant](../comparison.md#why-the-banks-score-is-80-here-and-76-with-strykernet): on the whole Bank
+  the same mutant gets the same verdict in 2,870 of 2,956 cases, and the two make different mutants.
 - **Edits made by hand** agree in C#, JavaScript, Rust, Go and Python. In C#, one killed and one surviving mutant of every mutator was compared in each of 19 projects.
   This found two wrong verdicts, both fixed. In Razor Pages, a form whose only `asp-route-*` attribute was removed kept its `action`. In Blazor, a changed `@rendermode`
   survived, because ASP.NET reads it once per process; `--audit` finds that one as well. The mutants of
