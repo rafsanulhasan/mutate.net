@@ -17,7 +17,15 @@ Linux, 4 virtual processors, 4 test hosts, .NET 10 target, the code of Preview 9
 
 Windows 11, 8 of 16 logical processors, 8 test hosts, below-normal priority, on a PC that was in use, so take its times as approximate:
 
-The table comes with the last runs.
+| Project | Revision | Loads | Tests found | Mutants | Finishes | Same verdicts twice | Score | Time | CPU time | Memory |
+| --- | --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| [Scriban](https://github.com/scriban/scriban) | `f6b75de` | yes | 1,731 | 21,355 | 3 of 3 runs | no: 1 differ | 66.0% | 40 min 25 s | 14,764 s | 12,717 MB |
+| [YamlDotNet](https://github.com/aaubry/YamlDotNet) | `96e9509` | yes | 2,153 | 10,912 | 2 of 2 runs | yes | 66.4% | 47 min 41 s | 20,180 s | 6,634 MB |
+| [Mapster](https://github.com/MapsterMapper/Mapster) | `cbc1e5f` | yes | 368 | 4,689 | 2 of 2 runs | yes | 66.0% | 37 min 8 s | 11,610 s | 7,969 MB |
+| [Polly](https://github.com/App-vNext/Polly) | `63b0c8b` | yes | 746 | 2,006 | 2 of 2 runs | no: 1 differ | 85.2% | 11 min 51 s | 1,047 s | 2,308 MB |
+| [MoreLINQ](https://github.com/morelinq/MoreLINQ) | `d217ab1` | yes | 2,376 | 4,665 | 2 of 2 runs | no: 1 differ | 84.0% | 5 min 18 s | 2,111 s | 2,473 MB |
+
+Draft: these Windows rows are from before the last speed work and get new numbers with the last runs.
 
 - **Mutants** counts everything that was found, also what cannot be compiled or was left out by the project's own comments.
 - **Same verdicts twice** treats killed, hit limit and confirmed timeout as one verdict, because [all three count as killed](loop-detection.md).

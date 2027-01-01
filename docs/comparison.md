@@ -226,7 +226,34 @@ mutate.net alone. Stryker.NET and Mutato were run on newer code two days later: 
 
 ### Three tools on mutate.net's own code
 
-mutate.net, Stryker.NET 5.2.0 and Mutato 0.9.10 on the same commit of mutate.net (`1dda211`, 2026-12-26), with the same tests: one run per tool
+**Windows, Preview 9.** Each tool on all 21 projects of mutate.net (commit `3169b00`) with the same tests: Windows 11, 8 of 16 logical processors, 8 processes at once.
+Each cell is the time, the score and the mutants that it is from. Draft: what says "open" comes with the last runs.
+
+| Project | mutate.net | Mutato 0.9.15 | Stryker.NET 5.2.0 |
+| --- | ---: | ---: | ---: |
+| `Mutate.CSharp` | open | 2 h 14 min, 97.5% of 2,549 of 4,596 decided | open |
+| `Mutate.Cli` | open | open | open |
+| `Mutate.Mtp` | open | 24 min 0 s, 85.1% of 2,977 | 1 h 47 min, 81.3% of 5,168 |
+| `Mutate.FSharp` | open | 30 min 36 s, 98.0% of 2,010 | 2 h 45 min, 62.0% of 3,035 |
+| `Mutate.Core` | open | 8 min 28 s, 89.0% of 4,925 | 29 min 17 s, 88.6% of 6,287 |
+| `Mutate.Dashboard` | open | 25 min 30 s, 97.8% of 1,290 | 1 h 38 min, 97.0% of 1,788 |
+| `Mutate.JavaScript` | open | 8 min 48 s, 98.2% | 2 h 30 min, 98.7% |
+| `Mutate.Dashboard.Client` | open | 9 min 56 s, 100% | cannot load it |
+| `Mutate.Runtime` | open | finds no mutants | 26 min 5 s, 94.7% of 319 |
+| `Mutate.Go` | open | 2 min 34 s, 99.6% of 243 | 19 min 18 s, 99.7% of 303 |
+| `Mutate.Rust` | open | 3 min 18 s, 99.7% of 331 | 22 min 19 s, 100% of 420 |
+| `Mutate.Python` | open | 7 min 22 s, 100% of 352 | 29 min 7 s, 97.7% of 440 |
+| `Mutate.Php` | open | 4 min 28 s, 95.7% of 278 | 14 min 7 s, 88.7% of 372 |
+| `Mutate.Java` | open | open | open |
+| `Mutate.Cpp` | open | open | open |
+| `Mutate.Compiled` | open | 6 min 21 s | 10 min 34 s |
+| `Mutate.Assembly` | open | 1 min 43 s | cannot load it |
+| `Mutate.Tree` | open | 63 s | 88 s |
+| `Mutate.Site` | open | 35 s | 2 min 32 s |
+| `Mutate.Testing` | open | 13 s | 26 s |
+| `Mutate.Tool` | open | no test reaches a mutant | 52 min 20 s |
+
+**Linux and Windows, Preview 8.** mutate.net, Stryker.NET 5.2.0 and Mutato 0.9.10 on the same commit of mutate.net (`1dda211`, 2026-12-26), with the same tests: one run per tool
 and project. The 16 projects that all three could test:
 
 | | mutate.net | Stryker.NET | Mutato |
