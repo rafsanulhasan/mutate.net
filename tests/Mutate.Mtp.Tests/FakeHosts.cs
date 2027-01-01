@@ -70,6 +70,9 @@ internal sealed class FakeHost : TestHost
 
     public int HitLimit => _view.ReadInt32(16);
 
+    /// <summary>Whether threads pause at the active mutant, and then run the original code.</summary>
+    public Pauses Pauses => (Pauses)(_view.ReadInt32(28) & 6);
+
     public bool Captures => _view.ReadInt32(8) != 0;
 
     public int Discoveries { get; private set; }

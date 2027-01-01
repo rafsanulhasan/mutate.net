@@ -776,6 +776,16 @@ internal static class SolutionRun
                 return;
             }
 
+            if (p.Pausing is { } pausing)
+            {
+                if (p.Last is null)
+                {
+                    steps.Line(CliApp.PausedLookStarts(pausing));
+                }
+
+                return;
+            }
+
             if (p.SecondLook is not null || p.InDoubt is not null)
             {
                 afterwards(p);
@@ -1062,6 +1072,11 @@ internal static class SolutionRun
 
         public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
             inner.LookAgainAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
+
+        public bool CanPause => inner.CanPause;
+
+        public Task<MutantRunResult> RunWithPausesAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, int hitLimit, bool original, CancellationToken cancellationToken) =>
+            inner.RunWithPausesAsync(mutantId, testIds, timeout, hitLimit, original, cancellationToken);
 
         public Task<StagedRunResult> RunMutantInStagesAsync(int mutantId, IReadOnlyList<TestStage> stages, int hitLimit, CancellationToken cancellationToken) =>
             inner.RunMutantInStagesAsync(mutantId, stages, hitLimit, cancellationToken);

@@ -170,6 +170,12 @@ internal static class VerdictAudit
                 async Task<MutantRunResult> TestAsync(Mutant mutant, CancellationToken token)
                 {
                     int limit = hitLimit(mutant);
+                    if (PausedLook.Found(mutant))
+                    {
+                        // Without the pauses it would be luck again.
+                        return await new PausedLook(runner).LookAsync(mutant.Id, all, look.TimeLimit(all, limit > 0), limit, token);
+                    }
+
                     MutantRunResult result = await runner.RunMutantAsync(mutant.Id, all, Limit(all, limit > 0), freshHost: true, limit, token);
                     return SecondLook.IsStop(result.Status) ? await look.LookAsync(mutant, [all], limit, freshHost: true, result, token) : result;
                 }

@@ -777,6 +777,17 @@ public sealed class MtpTestRunner : ITestRunner
     public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
         JudgeAsync(mutantId, testIds, timeout, freshHost, hitLimit, secondLook: true, cancellationToken);
 
+    /// <inheritdoc />
+    public bool CanPause => true;
+
+    /// <inheritdoc />
+    public async Task<MutantRunResult> RunWithPausesAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, int hitLimit, bool original, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(testIds);
+        await OffContext.Leave();
+        return (await TryRunMutantOnceAsync(mutantId, [new TestStage(testIds, timeout)], freshHost: true, hitLimit, secondLook: false, cancellationToken, original ? Pauses.AtOriginal : Pauses.AtMutant))!.Result;
+    }
+
     private async Task<MutantRunResult> JudgeAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(testIds);
@@ -1305,7 +1316,7 @@ public sealed class MtpTestRunner : ITestRunner
     }
 
     /// <summary>One try at a mutant, all stages in the same host; null when a warm host cannot tell: it fails the killing test without the mutant too, or it crashed.</summary>
-    private async Task<StagedRunResult?> TryRunMutantOnceAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken)
+    private async Task<StagedRunResult?> TryRunMutantOnceAsync(int mutantId, IReadOnlyList<TestStage> stages, bool freshHost, int hitLimit, bool secondLook, CancellationToken cancellationToken, Pauses pauses = Pauses.None)
     {
         int ran = 0;
         TimeSpan elapsed = TimeSpan.Zero;
@@ -1336,7 +1347,7 @@ public sealed class MtpTestRunner : ITestRunner
 
                 try
                 {
-                    host = started = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken);
+                    host = started = await StartHostAsync(reserved: false, track: false, activeMutant: mutantId, hitLimit, cancellationToken, pauses);
                 }
                 catch (HostFailedException)
                 {
@@ -1356,7 +1367,7 @@ public sealed class MtpTestRunner : ITestRunner
             do
             {
                 (IReadOnlyList<string> testIds, timeout) = stages[ran++];
-                run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 ? LoopWatchFor(testIds, secondLook) : null, cancellationToken);
+                run = await host.RunAsync(testIds, stopAtFirstFailure: true, timeout, hitLimit > 0 && pauses == Pauses.None ? LoopWatchFor(testIds, secondLook) : null, cancellationToken);
                 elapsed += run.Elapsed;
                 host.Page.StopWatching();
                 Confirm(host, run.Tests);
@@ -1731,7 +1742,7 @@ public sealed class MtpTestRunner : ITestRunner
     private async Task<TestHost> StartHostAsync(bool reserved, CancellationToken cancellationToken) =>
         await StartHostAsync(reserved, track: true, activeMutant: 0, hitLimit: 0, cancellationToken).ConfigureAwait(false);
 
-    private async Task<TestHost> StartHostAsync(bool reserved, bool track, int activeMutant, int hitLimit, CancellationToken cancellationToken)
+    private async Task<TestHost> StartHostAsync(bool reserved, bool track, int activeMutant, int hitLimit, CancellationToken cancellationToken, Pauses pauses = Pauses.None)
     {
         bool runs = false;
         if (!reserved)
@@ -1745,11 +1756,11 @@ public sealed class MtpTestRunner : ITestRunner
             int number = Interlocked.Increment(ref _nextPage);
             ControlPage page = ControlPage.Create(Path.Combine(_options.WorkingDirectory, "control", $"host-{number}.ctl"), _options.MutantCount, _slots);
             // Set before the process starts, so static initialization already sees the mutant.
-            page.Activate(activeMutant, hitLimit);
+            page.Activate(activeMutant, hitLimit, pauses);
             TestHost host;
             using (_options.Timings?.Measure(track ? "host start" : "host start (fresh)"))
             {
-                host = await StartPlatformHostAsync(application, page, activeMutant, hitLimit, cancellationToken).ConfigureAwait(false);
+                host = await StartPlatformHostAsync(application, page, activeMutant, hitLimit, pauses, cancellationToken).ConfigureAwait(false);
             }
 
             runs = true;
@@ -1787,7 +1798,7 @@ public sealed class MtpTestRunner : ITestRunner
     /// Starts a host on the platform the test project uses. A project that fails to start in MTP server mode but has
     /// VSTest's host in its output is run through that instead, for the rest of the run.
     /// </summary>
-    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, int activeMutant, int hitLimit, CancellationToken cancellationToken)
+    private async Task<TestHost> StartPlatformHostAsync(string application, ControlPage page, int activeMutant, int hitLimit, Pauses pauses, CancellationToken cancellationToken)
     {
         await OffContext.Leave();
         if (!_vsTest)
@@ -1803,7 +1814,7 @@ public sealed class MtpTestRunner : ITestRunner
                 _vsTest = true;
                 // The failed start took the page with it.
                 page = ControlPage.Create(page.Path, _options.MutantCount, _slots);
-                page.Activate(activeMutant, hitLimit);
+                page.Activate(activeMutant, hitLimit, pauses);
             }
         }
 

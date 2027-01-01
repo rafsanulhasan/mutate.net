@@ -79,6 +79,13 @@ public sealed class CompositeTestRunner(IReadOnlyList<ITestRunner> runners, Func
     public Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
         EachAsync(mutantId, testIds, timeout, (runner, ids, limit) => runner.LookAgainAsync(mutantId, ids, limit, freshHost, hitLimit, cancellationToken));
 
+    /// <inheritdoc />
+    public bool CanPause => runners.Any(r => r.CanPause);
+
+    /// <inheritdoc />
+    public Task<MutantRunResult> RunWithPausesAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, int hitLimit, bool original, CancellationToken cancellationToken) =>
+        EachAsync(mutantId, testIds, timeout, (runner, ids, limit) => runner.RunWithPausesAsync(mutantId, ids, limit, hitLimit, original, cancellationToken));
+
     private async Task<MutantRunResult> EachAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, Func<ITestRunner, IReadOnlyList<string>, TimeSpan, Task<MutantRunResult>> run)
     {
         ArgumentNullException.ThrowIfNull(testIds);

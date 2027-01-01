@@ -80,6 +80,22 @@ public sealed class SolutionRunnerTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Runs_with_pauses_go_to_the_test_project(bool original)
+    {
+        await using SolutionRun.IsolatedRunner runner = Runner();
+        string[] tests = ["t"];
+        var expected = new MutantRunResult(MutantStatus.Killed, "t", TimeSpan.Zero);
+        _tests.CanPause.Returns(true);
+        _tests.RunWithPausesAsync(3, tests, s_timeout, 5, original, Token).Returns(expected);
+
+        MutantRunResult result = await ShouldSucceed.NotThrowAsync(() => runner.RunWithPausesAsync(3, tests, s_timeout, 5, original, Token));
+
+        Assert.Multiple(() => runner.CanPause.ShouldBeTrue(), () => result.ShouldBeSameAs(expected));
+    }
+
+    [Theory]
     [InlineData(null)]
     [InlineData(5)]
     public async Task Mutants_go_to_the_test_project_with_and_without_a_hit_limit(int? hitLimit)

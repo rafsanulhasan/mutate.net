@@ -196,7 +196,65 @@ public sealed class RuntimeWindowTests : RuntimeCopy
             Together(() => increment(ref number), () => increment(ref number), () => increment(ref number));
         }
 
-        Type("PropertyMutants").GetField("s_inside", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null).ShouldBe(0);
+        ((int[])Type("PropertyMutants").GetField("s_inside", BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!).ShouldAllBe(inside => inside == 0);
+    }
+
+    private delegate T Update<T>(ref T location);
+
+    private Update<T> Updates<T>(string method) where T : struct =>
+        Type("PropertyMutants").GetMethod(method, [typeof(T).MakeByRefType()])!.CreateDelegate<Update<T>>();
+
+    /// <summary>A test of something else that runs beside it must not close the window: the verdict would be chance again.</summary>
+    [Fact]
+    public void Threads_that_update_different_numbers_wait_as_if_alone()
+    {
+        TwoNumbers<int>();
+        TwoNumbers<long>();
+        TwoNumbers<uint>();
+        TwoNumbers<ulong>();
+
+        void TwoNumbers<T>() where T : struct
+        {
+            foreach (Update<T> update in (Update<T>[])[Updates<T>("Increment"), Updates<T>("Decrement")])
+            {
+                // Pinned, and next to each other: they never share a place.
+                T[] numbers = GC.AllocateArray<T>(2, pinned: true);
+                TimeSpan first = default, second = default;
+                Together(() => first = Time(() => update(ref numbers[0])), () => second = Time(() => update(ref numbers[1])));
+                Assert.Multiple(() => first.ShouldBeGreaterThanOrEqualTo(s_firstWindow), () => second.ShouldBeGreaterThanOrEqualTo(s_firstWindow));
+            }
+        }
+    }
+
+    private int PlaceOf(object shared) => (int)Type("PropertyMutants").GetMethod("PlaceOf", BindingFlags.Static | BindingFlags.NonPublic, [typeof(object)])!.Invoke(null, [shared])!;
+
+    [Fact]
+    public void Only_threads_that_use_the_same_dictionary_meet()
+    {
+        MethodInfo method = Type("PropertyMutants").GetMethods().Single(m => m.Name == "TryAdd").MakeGenericMethod(typeof(string), typeof(int));
+        var add = method.CreateDelegate<Func<ConcurrentDictionary<string, int>, string, int, bool>>();
+        var one = new ConcurrentDictionary<string, int>();
+        var other = new ConcurrentDictionary<string, int>();
+        while (PlaceOf(other) == PlaceOf(one))
+        {
+            other = new ConcurrentDictionary<string, int>();
+        }
+
+        TimeSpan first = default, second = default;
+        Together(() => first = Time(() => add(one, "a", 1)), () => second = Time(() => add(other, "a", 1)));
+        Assert.Multiple(() => first.ShouldBeGreaterThanOrEqualTo(s_firstWindow), () => second.ShouldBeGreaterThanOrEqualTo(s_firstWindow));
+
+        // On the same one both find nothing, and both say that they added it.
+        int both = 0;
+        for (int round = 0; round < 200 && both == 0; round++)
+        {
+            var shared = new ConcurrentDictionary<string, int>();
+            bool left = false, right = false;
+            Together(() => left = add(shared, "a", 1), () => right = add(shared, "a", 2));
+            both += left && right ? 1 : 0;
+        }
+
+        both.ShouldBe(1);
     }
 
     [Fact]

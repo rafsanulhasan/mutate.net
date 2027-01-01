@@ -29,7 +29,8 @@ type internal HitLimitException() =
 
 /// Switches mutants at runtime. The control page (MUTATE_CONTROL_FILE) holds 4-byte ints: magic, active id,
 /// capture flag, mutant count, hit limit, the active mutant's hits, why the run stopped (1: hit limit, 2: stack almost
-/// full, 3: another counter, 4: a loop guard; 0: it did not), the watch flag; then one hit counter per mutant id. Without a page, MUTATE_ACTIVE_MUTANT selects the active mutant.
+/// full, 3: another counter, 4: a loop guard; 0: it did not), flags (1: watch the counters, 2: pause at the active mutant, 4: run the original
+/// code there); then one hit counter per mutant id. Without a page, MUTATE_ACTIVE_MUTANT selects the active mutant.
 [<RequireQualifiedAccess>]
 [<System.Diagnostics.DebuggerNonUserCode>]
 [<System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage>]
@@ -120,7 +121,7 @@ module internal MutantControl =
                 NativePtr.set p index (value + 1)
             // Set, with every counter at minus its limit, once a run takes much longer than it should: a loop that is
             // endless now need not hold the active mutant.
-            if value >= 0 && NativePtr.get p 7 <> 0 then
+            if value >= 0 && (NativePtr.get p 7 &&& 1) <> 0 then
                 limitReached p reason
 
     /// Endless recursion would end the process. Mutated code that calls itself is stopped before the stack is full.
@@ -166,7 +167,14 @@ module internal MutantControl =
                     if hits > limit then
                         limitReached p 1
                     ensureStack p
-                true
+                let flags = NativePtr.get p 7
+                if flags < 2 then
+                    true
+                else
+                    // Another thread can come between what this one did before and what it does next.
+                    if hits <= 100000 then
+                        Thread.Yield() |> ignore
+                    (flags &&& 4) = 0
         else
             id = active
 

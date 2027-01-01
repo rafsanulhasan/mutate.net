@@ -357,6 +357,11 @@ the report). A test that fails there is flaky: each mutant it killed is tested a
 other test kills it. The summary's `Confirmed` line and the report's `flakyTests` name the flaky tests. See
 [docs/kill-confirmation.md](docs/kill-confirmation.md).
 
+### Code with threads
+
+A mutant that only matters when two threads meet at the wrong moment is found by luck. In C# and F#, a survivor in code with locks, atomic operations or shared collections is
+tested once more, with pauses at the mutant, and counts as killed only when a test fails twice and the same tests pass with the pauses and the original code. See [docs/racing-tests.md](docs/racing-tests.md).
+
 ### Checking the verdicts
 
 `--audit <percent>` (`"audit"`) tests a share of the mutants again after the run, every one with all tests in a fresh process, and reports those that end
