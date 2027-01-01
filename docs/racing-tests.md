@@ -52,7 +52,14 @@ A wrong guess costs one more run of a survivor's tests. It never changes a verdi
 
 ## What it costs
 
-@@COST@@
+One run each on Linux with 4 cores and up to 12 test processes:
+
+| Project | Survivors tested again | Time of the look | Time of the whole run |
+| --- | ---: | ---: | ---: |
+| The whole C# Bank | 4 | 5 s | 237 s |
+| The whole F# Bank | 16 | 5 s | 141 s |
+| Polly | 36 | 8 s | 367 s |
+| YamlDotNet | 40 | 48 s | 2,102 s |
 
 `--timings` shows it as `paused look`. Code without threads costs nothing.
 
@@ -68,6 +75,10 @@ A wrong guess costs one more run of a survivor's tests. It never changes a verdi
 Pauses help where threads meet **at** the mutant. A mutant that changes **when** something runs can still get another verdict, for example one that removes the call that starts a
 background task while the test looks at the result. Two such mutants are left in Polly ([both](real-projects.md#verdicts-that-differ)). The Bank has one as well: when the withdrawal in
 `AccountService.cs` resumes on the caller's context, its result comes a moment after the form was submitted. The test `A_withdrawal_takes_money_out` looks at once and nearly always fails,
-but on a busy machine the result can be there first. It was killed in one of two whole runs and in 6 of 6 runs on its own.
+but on a busy machine the result can be there first. It was killed in two of three whole runs and in 6 of 6 runs on its own.
 
-The cure is in the test: wait for the result, not for a time.
+In a test process that is used for many mutants, a mutant can also leave an object in a pool that two threads then share. mutate.net checks for that
+([how](static-mutants.md#how-they-are-tested)), but where the next failure is luck too, a wrong kill can pass the check. In eight runs of the
+mutants of YamlDotNet's pool, one was killed once by a test that has nothing to do with it, most likely for this reason.
+
+The cure for a test is to wait for the result, not for a time.
