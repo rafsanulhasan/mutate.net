@@ -22,6 +22,8 @@ The table comes with the last runs.
 
 Polly on Linux: 3 of 2,006.
 
+- One removes `CancellationToken = default` from `ResilienceContext.Reset`. The test `Return_EnsureDefaults` gives an object back to a pool that all tests share, looks at it afterwards, and tries again
+  for 60 seconds when it is not clean. With the mutant that test nearly always runs into the time limit, but if another test takes the object in that moment and sets the token itself, it passes.
 - One replaces `Interlocked.CompareExchange` with a plain read and write in `ObjectPool`. That makes a race, and whether a test sees it is chance. No tool can give it a stable verdict.
 - Two sit in `Debug.Assert(delay >= TimeSpan.Zero)`. A few of Polly's tests call `Trace.Listeners.Clear()`, and after that no assertion fails in the same process. The mutants survived when
   such a test had run before in the same test host. That was a wrong verdict, and it is fixed: [these mutants get a fresh process](static-mutants.md#what-counts-as-static).

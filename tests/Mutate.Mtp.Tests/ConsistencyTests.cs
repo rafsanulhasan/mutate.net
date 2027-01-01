@@ -144,14 +144,13 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
         // No registered code is 10, so nothing tells > from >=.
         MutantRunResult next = await runner.RunMutantAsync(label, [labels], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
 
-        // Both look killed, but the host now fails their tests without a mutant too.
-        Assert.Equal((MutantStatus.Killed, MutantStatus.Killed), (breaks.Status, next.Status));
-        Assert.Equal(new[] { code, label }.Order(), await runner.FindDoubtfulVerdictsAsync(TestContext.Current.CancellationToken));
-
-        // Run again, each is judged in a host that was sound.
-        breaks = await runner.RunMutantAsync(code, [adds], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
-        next = await runner.RunMutantAsync(label, [labels], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        // The host fails the second test without a mutant too, so that one is judged again at once, in a sound host. The first verdict came from the
+        // host that broke, and is in doubt.
         Assert.Equal((MutantStatus.Killed, MutantStatus.Survived), (breaks.Status, next.Status));
+        Assert.Equal([code], await runner.FindDoubtfulVerdictsAsync(TestContext.Current.CancellationToken));
+
+        breaks = await runner.RunMutantAsync(code, [adds], TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.Equal(MutantStatus.Killed, breaks.Status);
     }
 
     [Fact]

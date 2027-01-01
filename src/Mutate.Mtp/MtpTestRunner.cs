@@ -205,7 +205,7 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>
     /// How many kills a warm host makes before their killing tests run again, together, with no mutant active. One
-    /// request per kill would cost as much as the kill itself.
+    /// request per kill would cost as much as the kill itself. Projects whose code keeps state pay that for every kill after another mutant.
     /// </summary>
     internal const int KillsPerCheck = 25;
 
@@ -1379,7 +1379,9 @@ public sealed class MtpTestRunner : ITestRunner
                         return null;
                     }
 
-                    if (_doubtful.ContainsKey(mutantId))
+                    // In such a project what an earlier test left behind can also make this one fail every time, and a later test can clean it up
+                    // before the host is checked. So the kill is checked at once.
+                    if (_doubtful.ContainsKey(mutantId) || (_keepsState && usedBefore))
                     {
                         if (!await PassWithoutMutantAsync(host, [failure.Id], cancellationToken))
                         {
@@ -1388,7 +1390,8 @@ public sealed class MtpTestRunner : ITestRunner
                             return null;
                         }
                     }
-                    else
+
+                    if (!_doubtful.ContainsKey(mutantId))
                     {
                         Judged(host, mutantId, failure.Id);
                         keep = host.Unchecked.Count(u => u.KillingTestId is not null) < KillsPerCheck || await CheckHostAsync(host, cancellationToken);

@@ -98,8 +98,8 @@ mutant whose verdict is in doubt for another reason, such as a test process that
 
 **What an earlier mutant left behind** (C# and F#). A mutant can leave a dirty object in a pool, and the next test that
 takes it out fails, whatever mutant is active by then. So in a project with code that runs less often the second time,
-such as a pool, a kill in a warm process counts only when the same test fails again with the same mutant. If it passes,
-the mutant gets a fresh process.
+such as a pool, a kill in a warm process counts only when the same test fails again with the same mutant, and then passes
+without it. Otherwise the mutant gets a fresh process.
 
 A static mutant that nothing reaches is `NoCoverage`, as any other.
 
