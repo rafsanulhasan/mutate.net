@@ -174,7 +174,7 @@ preview7 was slower than Mutato 0.9.10 on five of six runs, and preview8 faster 
 ### Three tools on five open source projects
 
 Five real projects at fixed revisions ([which ones, and how to repeat it](real-projects.md)), on the same container as the samples (4 vCPUs, 16 GB), with 4 processes for every tool.
-mutate.net (the final preview9 code) and Mutato 0.9.15 ran three times each, and the times are medians. Stryker.NET 5.2.0 ran once, because it takes the longest and its time is not close to the others.
+mutate.net (the final preview9 code) and Mutato 0.9.15 ran three times each, and the times are medians. Stryker.NET 5.2.0 ran once, because it takes the longest.
 
 | Project | Time, mutate.net | Mutato | Stryker.NET | Mutants, mutate.net | Mutato | Stryker.NET | Score, mutate.net | Mutato | Stryker.NET |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
