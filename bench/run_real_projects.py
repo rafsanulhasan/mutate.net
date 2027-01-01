@@ -48,11 +48,11 @@ def clone(project, tool):
         with open(f"{folder}/global.json", "w", encoding="utf-8") as file:
             json.dump(settings, file)
     for path, line in project.get("thisYear", {}).items():
-        # An example in a comment that the project's tests compare with today's date, and that only passes in the year it was written.
+        # Examples in the project's documentation that its tests compare with today's date, and that only pass in the year they were written.
         with open(f"{folder}/{path}", encoding="utf-8", newline="") as file:
             text = file.read()
         with open(f"{folder}/{path}", "w", encoding="utf-8", newline="") as file:
-            file.write(text.replace(line, f"{line[:-4]}{datetime.date.today().year}"))
+            file.write(re.sub(f"^{line}(?=\\r?$)", str(datetime.date.today().year), text, flags=re.MULTILINE))
     if "quiet" in project:
         # Hints that only a newer SDK has, and that the project makes errors of.
         with open(f"{folder}/.editorconfig", "a", encoding="utf-8") as file:
