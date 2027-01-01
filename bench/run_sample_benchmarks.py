@@ -223,6 +223,14 @@ def googletest():
     return GOOGLETEST
 
 
+def with_solution_of(directory, tests):
+    """Stryker.NET mutates a whole solution with every test project in it, so the copy's solution keeps only these."""
+    path = f"{directory}/Bank.slnx"
+    lines = open(path, encoding="utf-8").read().splitlines()
+    open(path, "w", encoding="utf-8").write("\n".join(l for l in lines if 'Path="tests/' not in l or any(t in l for t in tests)) + "\n")
+    return directory
+
+
 def scenarios(runs):
     found = []
 
@@ -234,7 +242,7 @@ def scenarios(runs):
         add(name, directory, [TOOL, "run", "--project", project, *options, "--output", report, "--no-cache", "--no-result-cache", "--timings", *CONCURRENCY],
             mutate_counts(report))
 
-    # In .NET the mutated unit is a project, so the Bank is three runs; the other languages mutate it in one.
+    # The Bank runs as a whole, as in the other languages, and its projects one by one.
     for language, extension in ("csharp", "csproj"), ("fsharp", "fsproj"):
         def tests(*names):
             return [option for name in names for option in ("-t", f"{name}/{name.split('/')[-1]}.{extension}")]
@@ -276,6 +284,29 @@ def scenarios(runs):
                 ["bash", "-c", f"{clean} mkdir -p {WORK}/reports; exec mutato --project {project}/{project.split('/')[-1]}.{extension} {options} "
                                f"--plain --no-history --json {report} {' '.join(CONCURRENCY).replace('--concurrency', '--workers')}"], mutato_counts(report))
 
+    # The whole .NET Bank in one run. Left out are the C# test projects that run the domain's tests once more on other frameworks, the
+    # ones for architecture and IL mutants, and the browser tests.
+    for language, extension, projects, domain, others in (
+            ("csharp", "csproj", ["Api", "Application", "BackOffice", "Contracts", "Domain", "Infrastructure", "Operations"], "Bank.Domain.XunitV3.Tests",
+             ["Bank.Application.IntegrationTests", "Bank.Operations.Tests", "Bank.BackOffice.Tests", "Bank.Api.Tests"]),
+            ("fsharp", "fsproj", ["Application", "Domain", "Infrastructure"], "Bank.Domain.UnitTests", ["Bank.Application.IntegrationTests"])):
+        for suite in ("unit", "all", "property") if language == "fsharp" else ("unit", "all"):
+            sources = [f"src/Bank.{p}/Bank.{p}.{extension}" for p in (["Application", "Domain"] if suite == "unit" else projects)]
+            tests = [f"tests/{t}/{t}.{extension}" for t in [domain, "Bank.Application.UnitTests", *([] if suite == "unit" else others), *(["Bank.PropertyTests"] if suite == "property" else [])]]
+            mutate(f"{language}-bank-{suite}-mutate", lambda l=language: copy("Bank", l, "all", "mutate"), sources[0],
+                   *(o for p in sources[1:] for o in ("--project", p)), *(o for t in tests for o in ("-t", t)))
+            if suite == "property":
+                continue
+            scenario = f"{language}-bank-{suite}-mutato"
+            report = f"{WORK}/reports/{scenario}.json"
+            options = " ".join([*(f"--project {p}" for p in sources), *(f"--test-project {t}" for t in tests)])
+            add(scenario, lambda l=language: copy("Bank", l, "all", "mutato"),
+                ["bash", "-c", f"{clean} mkdir -p {WORK}/reports; exec mutato {options} --plain --no-history --json {report} "
+                               f"{' '.join(CONCURRENCY).replace('--concurrency', '--workers')}"], mutato_counts(report))
+            if (language, suite) == ("csharp", "all"):
+                add("csharp-bank-all-stryker", lambda t=tests: with_solution_of(copy("Bank", "csharp", "all", "stryker"), t),
+                    ["dotnet-stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json", *CONCURRENCY], stryker_counts("StrykerOutput/**/mutation-report.json"))
+
     # The C# Bank has a test project of every framework and platform, with the same tests for its domain.
     for kind, project, options in (("xunit-v3-mtp", "Bank.Domain", ["-t", "tests/Bank.Domain.XunitV3.Tests"]),
                                    ("tunit-mtp", "Bank.Domain", ["-t", "tests/Bank.Domain.TUnit.Tests"]),
@@ -291,7 +322,7 @@ def scenarios(runs):
 
     for name, sample, project, folder, tests_folder in (("calculator", "Calculator", "Calculator", "Calculator", ".."),
                                                        ("bank-application", "Bank", "Bank.Application", "src/Bank.Application", "../../tests")):
-        # Stryker.NET 5.2 stops without a word when it starts in the solution's folder, so it starts in the project's.
+        # In the solution's folder Stryker.NET would mutate every project, so it starts in the project's.
         add(f"csharp-{name}-all-stryker", lambda s=sample, f=folder: f"{copy(s, 'csharp', 'all', 'stryker')}/{f}",
             ["dotnet-stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json", *CONCURRENCY,
              *(o for kind in ("Unit", "Integration") for o in ("-tp", f"{tests_folder}/{project}.{kind}Tests/{project}.{kind}Tests.csproj"))],

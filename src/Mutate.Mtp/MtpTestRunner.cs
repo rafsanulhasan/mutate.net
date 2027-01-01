@@ -235,10 +235,10 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>
     /// How much time the search for the tests of a mutant in code that runs once per process may take, as a share of what one run of all tests
-    /// in a new process takes. About a fifth of such mutants survive and run every test, with several processes on a busy machine, and most of
-    /// that time is saved.
+    /// takes once the process is there. About a fifth of such mutants survive and run every test, and about half
+    /// of that time is saved. The start of the process is not: each of them has one of its own either way.
     /// </summary>
-    private const double ShareWorthSpending = 0.2;
+    private const double ShareWorthSpending = 0.1;
 
     /// <summary>The automatic coverage batch size is at most this.</summary>
     public const int MaxCoverageBatchSize = 100;
@@ -430,19 +430,22 @@ public sealed class MtpTestRunner : ITestRunner
         var reached = covered.SelectMany(t => t.CoveredMutantIds).Distinct().ToDictionary(id => id, _ => new HashSet<string>(StringComparer.Ordinal));
         // What only runs with something left by an earlier test does not run in a new process.
         int[] ids = [.. mutantIds.Where(id => reached.ContainsKey(id) && !_onlyLater.Contains(id)).Distinct()];
-        double worth = ids.Length * ShareWorthSpending;
-        if (worth < 1 || covered.Length < 2)
+        double worthRuns = ids.Length * ShareWorthSpending;
+        if (worthRuns < 1 || covered.Length < 2)
         {
             return new Dictionary<int, IReadOnlySet<string>>();
         }
 
-        // The first test tells what a process costs.
+        // All tests in one process tell what can be saved, and the first one alone what a process costs.
         using RunTimings.Scope? scope = _options.Timings?.Measure("coverage in new processes");
         long began = _time.GetTimestamp();
+        await HitsInNewProcessAsync([.. covered.Select(t => t.TestId)], cancellationToken);
+        TimeSpan all = _time.GetElapsedTime(began);
+        began = _time.GetTimestamp();
         int[]? firstHits = await HitsInNewProcessAsync([covered[0].TestId], cancellationToken);
         TimeSpan start = _time.GetElapsedTime(began) - covered[0].Duration;
         var testTime = TimeSpan.FromTicks(covered.Sum(t => t.Duration.Ticks));
-        TimeSpan budget = (testTime + start) * worth;
+        TimeSpan budget = (all - start) * worthRuns;
         string[][] groups = [.. covered.Select(t => new[] { t.TestId })];
         bool single = (start * groups.Length) + testTime <= budget;
         if (!single)

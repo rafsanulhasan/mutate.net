@@ -110,17 +110,29 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Discovered = new DiscoveredTest(id, id, ClassName: id[..1], MethodName: id),
     };
 
+    /// <summary>A runner whose clock counts a second for each test, and one for the start of each process.</summary>
+    private MtpTestRunner RunnerWithSlowTests(FakePlatforms platforms)
+    {
+        var time = new SteppingTime(TimeSpan.FromSeconds(1));
+        platforms.Configure = h => h.AfterEachTest = _ =>
+        {
+            time.GetTimestamp();
+            return Task.CompletedTask;
+        };
+        return new MtpTestRunner(Options(mutants: 200), platforms, time);
+    }
+
     private static FakeTest NeedsNothing(string id) => new(id) { Discovered = new DiscoveredTest(id, id, ClassName: id[..1], MethodName: id) };
 
     [Theory]
-    [InlineData(100, 6, "a1,a2,b1")] // 6 tests, each in a process
-    [InlineData(20, 4, "a1,a2,a3,b1,b2")] // one to see what it costs, then 3 classes
-    [InlineData(10, 1, null)] // not worth it
-    [InlineData(4, 0, null)] // nor worth a look
+    [InlineData(100, 7, "a1,a2,b1")] // all at once to see what can be saved, then 6 tests, each in a process
+    [InlineData(20, 5, "a1,a2,a3,b1,b2")] // all at once, one to see what it costs, then 3 classes
+    [InlineData(10, 2, null)] // not worth it
+    [InlineData(9, 0, null)] // nor worth a look
     public async Task A_new_process_for_each_test_or_class_tells_which_tests_need_a_value(int mutants, int processes, string? expected)
     {
         var platforms = new FakePlatforms(NeedsValue("a1"), NeedsValue("a2"), NeedsNothing("a3"), NeedsValue("b1"), NeedsNothing("b2"), NeedsNothing("c1"));
-        await using MtpTestRunner runner = NewRunner(Options(mutants: 200), platforms);
+        await using MtpTestRunner runner = RunnerWithSlowTests(platforms);
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
         int before = platforms.Hosts.Count;
 
@@ -132,6 +144,22 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => platforms.Hosts.Skip(before).ShouldAllBe(h => h.Disposed),
             () => found.Keys.Order().ShouldBe(expected is null ? [] : Enumerable.Range(1, mutants)),
             () => found.Values.Select(t => string.Join(',', t.Order(StringComparer.Ordinal))).Distinct().ShouldBe(expected is null ? [] : [expected]));
+    }
+
+    [Fact]
+    public async Task Tests_that_take_no_longer_than_the_start_of_a_process_are_not_worth_a_search()
+    {
+        // Each mutant has a new process in any case, so leaving tests out would save next to nothing.
+        var platforms = new FakePlatforms(NeedsValue("a1"), NeedsNothing("a2"), NeedsNothing("b1"));
+        await using MtpTestRunner runner = NewRunner(Options(mutants: 200), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        int before = platforms.Hosts.Count;
+
+        IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, 100)], Token);
+
+        Assert.Multiple(
+            () => found.ShouldBeEmpty(),
+            () => (platforms.Hosts.Count - before).ShouldBe(2));
     }
 
     [Theory]
@@ -147,7 +175,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             "crashes" => throw new HostFailedException("crashed"),
             _ => null,
         }), NeedsNothing("c1"));
-        await using MtpTestRunner runner = NewRunner(Options(mutants: 200), platforms);
+        await using MtpTestRunner runner = RunnerWithSlowTests(platforms);
         await runner.RunCoveragePassAsync(Token);
 
         IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, 100)], Token);
@@ -164,7 +192,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             host.Hit(150, host.State.Add("seen") ? 0 : 1);
             return TestOutcome.Passed;
         }));
-        await using MtpTestRunner runner = NewRunner(Options(mutants: 200), platforms);
+        await using MtpTestRunner runner = RunnerWithSlowTests(platforms);
         CoverageResult coverage = await runner.RunCoveragePassAsync(Token);
 
         IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, 100), 150], Token);
@@ -178,12 +206,12 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     [Fact]
     public async Task The_search_ends_when_it_takes_longer_than_expected()
     {
-        // Only the clock can tell: from the second new process on each takes an hour.
+        // Only the clock can tell: from the third new process on each takes an hour.
         var time = new SteppingTime(TimeSpan.FromSeconds(1));
         int slowFrom = int.MaxValue;
-        var platforms = new FakePlatforms([.. Enumerable.Range(1, 9).Select(i => NeedsValue($"a{i}"))]) { Configure = h => h.BeforeRun = _ =>
+        var platforms = new FakePlatforms([.. Enumerable.Range(1, 9).Select(i => NeedsValue($"a{i}"))]) { Configure = h => h.AfterEachTest = _ =>
         {
-            for (int i = 0; h.ProcessId - 100 > slowFrom && i < 3600; i++)
+            for (int i = 0; i < (h.ProcessId - 100 > slowFrom ? 3600 : 1); i++)
             {
                 time.GetTimestamp();
             }
@@ -193,12 +221,12 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         await using var runner = new MtpTestRunner(Options(mutants: 200), platforms, time);
         await runner.RunCoveragePassAsync(Token);
         int before = platforms.Hosts.Count;
-        slowFrom = before + 1;
+        slowFrom = before + 2;
 
         IReadOnlyDictionary<int, IReadOnlySet<string>> found = await runner.FindTestsInNewProcessAsync([.. Enumerable.Range(1, 100)], Token);
 
         Assert.Multiple(
-            () => (platforms.Hosts.Count - before).ShouldBe(2),
+            () => (platforms.Hosts.Count - before).ShouldBe(3),
             () => found[1].Count.ShouldBe(9));
     }
 

@@ -1,7 +1,9 @@
 using System.Collections.Concurrent;
+using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.MSBuild;
+using Microsoft.CodeAnalysis.Text;
 using MutateNet.Core;
 
 namespace MutateNet.CSharp.Loading;
@@ -55,7 +57,7 @@ public static class ProjectLoader
             CSharpCompilation rebuilt = InputsCache.Rebuild(cached, cancellationToken);
             var written = new HashSet<string>(cached.Sources, StringComparer.Ordinal);
             HashSet<string> output = rebuilt.SyntaxTrees.Select(t => t.FilePath).Where(p => !written.Contains(p)).ToHashSet(StringComparer.Ordinal);
-            return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, InOneOrder(rebuilt, output), [])
+            return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, WithApplicationParts(InOneOrder(rebuilt, output)), [])
             {
                 FromCache = true,
                 TargetFramework = cached.TargetFramework,
@@ -131,6 +133,21 @@ public static class ProjectLoader
             .OrderBy(t => string.Join('/', t.FilePath.Split('/', '\\')[^Math.Min(3, t.FilePath.Split('/', '\\').Length)..]), StringComparer.Ordinal));
     }
 
+    /// <summary>
+    /// The compilation with the file in which a build of an ASP.NET Core app names the projects that bring Razor Pages, views or controllers along.
+    /// MSBuild leaves it out of a design-time build; without it the app answers 404 for the pages of those projects.
+    /// </summary>
+    internal static CSharpCompilation WithApplicationParts(CSharpCompilation compilation)
+    {
+        string name = $"{compilation.AssemblyName}.MvcApplicationPartsAssemblyInfo.cs";
+        // It is next to the other files about the assembly, of the same configuration and target framework.
+        SyntaxTree? sibling = compilation.SyntaxTrees.FirstOrDefault(t => t.FilePath.EndsWith("AssemblyAttributes.cs", StringComparison.Ordinal) || t.FilePath.EndsWith(".AssemblyInfo.cs", StringComparison.Ordinal));
+        string? path = sibling is null ? null : Path.Combine(Path.GetDirectoryName(sibling.FilePath) ?? "", name);
+        return path is null || !File.Exists(path) || compilation.SyntaxTrees.Any(t => Path.GetFileName(t.FilePath) == name)
+            ? compilation
+            : compilation.AddSyntaxTrees(CSharpSyntaxTree.ParseText(SourceText.From(File.ReadAllText(path), Encoding.UTF8), (CSharpParseOptions)sibling!.Options, path));
+    }
+
     private static string? FrameworkOf(Project project) =>
         project.Name.EndsWith(')') && project.Name.LastIndexOf('(') is > 0 and int open && TargetFramework.TryParse(project.Name[(open + 1)..^1], out _)
             ? project.Name[(open + 1)..^1]
@@ -161,7 +178,7 @@ public static class ProjectLoader
             fullPath,
             project.AssemblyName,
             project.OutputFilePath,
-            InOneOrder(compilation, output),
+            WithApplicationParts(InOneOrder(compilation, output)),
             [.. warnings])
         {
             GeneratorOutput = output,

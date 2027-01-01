@@ -84,7 +84,8 @@ In C# and F# runs, the tests that reach other mutants of the same file run first
 **Which tests can reach code that fills a cache** (C# and F#). The coverage pass runs many tests in one process, so for such code
 it only says which test came first. When enough mutants are in such code, each test therefore runs once more in a process of its own
 before the mutants start, or each test class when that is too expensive, and a mutant then runs only the tests that reached it in one of the two. This may take at
-most a fifth of the time that running every test against these mutants would take. A test that fails alone counts for every mutant, and code that only runs
+most a tenth of the time that running every test against these mutants would take. The start of their processes does not count, because that time is not saved,
+so in a project with quick tests (the Bank) every test runs against them. A test that fails alone counts for every mutant, and code that only runs
 when an entry is already there still gets every test. With several test projects, each one decides for itself.
 
 **Tests that depend on their order** (C# and F#). A test can expect static settings that another test changes. In
