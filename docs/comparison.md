@@ -261,7 +261,32 @@ on a PC in normal use, so the times are approximate. Draft: what says "open" com
 - **Mutato leaves kills out that it could not confirm:** 2,047 of 4,596 in `Mutate.CSharp`, 368 of 2,378 in `Mutate.FSharp` and 177 of 2,977 in `Mutate.Mtp`.
 - **Stryker.NET's 62% in `Mutate.FSharp`** comes from static code: 1,081 of its 1,129 survivors are there. Without them it is about 96%.
 
-**Linux, Preview 9.** Draft: all three tools on the same 21 projects are running.
+**Linux, Preview 9.** The same projects, commit and tests on a cloud container with 4 processors, 4 processes at once and nothing else running.
+Draft: what says "open" comes with the last runs.
+
+| Project | mutate.net: time | Score | CPU time and memory | Mutato: time | Score | CPU time and memory | Stryker.NET: time | Score | CPU time and memory |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Mutate.CSharp` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Cli` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Mtp` | open |  |  | open |  |  | open |  |  |
+| `Mutate.FSharp` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Core` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Dashboard` | open |  |  | open |  |  | open |  |  |
+| `Mutate.JavaScript` | open |  |  | 6 min 35 s | 98.2% of 280 | 19 min, 2.3 GB | no result |  |  |
+| `Mutate.Dashboard.Client` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Java` | 10 min 19 s | 99.1% of 1,032 | 31 min, 1.6 GB | 3 min 53 s | 99.1% of 565 | 11 min, 1.5 GB | 17 min 31 s | 98.8% of 654 | 58 min, 2.0 GB |
+| `Mutate.Cpp` | open |  |  | 5 min 3 s | 98.4% of 503 | 17 min, 1.4 GB | 32 min 13 s | 99.0% of 622 | 104 min, 1.9 GB |
+| `Mutate.Python` | 11 min 33 s | 100.0% of 764 | 31 min, 1.7 GB | 5 min 14 s | 100.0% of 367 | 9 min, 1.3 GB | 24 min 40 s | 97.5% of 440 | 75 min, 2.6 GB |
+| `Mutate.Go` | 5 min 17 s | 100.0% of 491 | 13 min, 1.2 GB | 1 min 57 s | 99.6% of 243 | 5 min, 1.2 GB | 11 min 15 s | 99.7% of 303 | 35 min, 1.7 GB |
+| `Mutate.Rust` | 7 min 40 s | 100.0% of 654 | 23 min, 1.6 GB | 2 min 27 s | 99.7% of 331 | 6 min, 1.2 GB | 18 min 18 s | 100.0% of 420 | 47 min, 1.7 GB |
+| `Mutate.Php` | 39 min 20 s | 92.6% of 609 | 108 min, 1.7 GB | 5 min 33 s | 96.1% of 285 | 15 min, 1.4 GB | 1 h 2 min | 90.1% of 372 | 205 min, 2.3 GB |
+| `Mutate.Compiled` | 10 min 12 s | 98.6% of 369 | 23 min, 3.4 GB | 4 min 7 s | 98.2% of 171 | 13 min, 2.9 GB | 10 min 24 s | 92.9% of 238 | 23 min, 2.7 GB |
+| `Mutate.Assembly` | 3 min 30 s | 99.7% of 2,421 | 12 min, 1.7 GB | 82 s | 99.9% of 1,123 | 4 min, 1.4 GB | no result |  |  |
+| `Mutate.Runtime` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Tool` | 8 min 51 s | 52.9% of 17 | 30 min, 3.8 GB | no result |  |  | 41 min 32 s | 54.5% of 11 | 151 min, 5.7 GB |
+| `Mutate.Tree` | 1 min 56 s | 99.8% of 434 | 4 min, 1.6 GB | 75 s | 99.5% of 192 | 2 min, 1.3 GB | 90 s | 99.0% of 303 | 4 min, 1.7 GB |
+| `Mutate.Site` | 31 s | 100.0% of 769 | 1 min, 1.0 GB | 17 s | 100.0% of 446 | 1 min, 0.9 GB | 89 s | 99.6% of 544 | 5 min, 1.8 GB |
+| `Mutate.Testing` | 29 s | 95.5% of 22 | 0 min, 0.5 GB | 8 s | 77.8% of 9 | 0 min, 0.4 GB | 26 s | 90.9% of 11 | 1 min, 0.5 GB |
 
 **Linux and Windows, Preview 8.** mutate.net, Stryker.NET 5.2.0 and Mutato 0.9.10 on the same commit of mutate.net (`1dda211`, 2026-12-26), with the same tests: one run per tool
 and project. The 16 projects that all three could test:
