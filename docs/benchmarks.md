@@ -150,8 +150,9 @@ Python 3.13 with pytest 9.1, OpenJDK 21 with Maven 3.9, GCC 13.3, PHP 8.3 with P
 ### Bank, with unit and integration tests
 
 Some of the integration tests add 2 or 12 ms to every store call, as a database would, so a Bank run is partly waiting: its CPU
-time is far below its wall time. In .NET a run mutates one project, so the C# and F#
-Bank are three runs.
+time is far below its wall time. In C# one run mutates all seven projects of the solution (domain, application, infrastructure, contracts, the API and two web apps) with six test projects, and in F#
+all three projects with three test projects. Left out are the same domain tests on other test frameworks, and the architecture, IL and browser tests. Mutato takes one project at a time, so its
+time is the sum of its runs, one after the other.
 
 | Project | Tool | Runs | Mutants | Killed | of them by a limit | Survived | No coverage | Score | Errors | Wall time | Range | CPU time | Peak memory | Core time per mutant | mutate.net's speed |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
