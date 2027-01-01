@@ -37,7 +37,7 @@ its own notes in [docs/release-notes](docs/release-notes).
 - C# and F#: when tests fail before any mutant is active, the run shows what the first three of them said, not only their names.
 
 - C# and F#: a survivor in code with locks, atomic operations, shared collections or threads is tested once more at the end, with pauses at the mutant. Some changes only matter when two
-  threads meet there, and a test found them in one run and not in the next (1 of YamlDotNet's 10,912 mutants). A kill counts only when the same tests pass three times with
+  threads meet there, and a test found them in one run and not in the next (1 of YamlDotNet's 10,912 mutants). A kill counts only when a test fails twice, and the same tests pass three times with
   the same pauses and the original code. See [docs/racing-tests.md](docs/racing-tests.md).
 
 ### Changed

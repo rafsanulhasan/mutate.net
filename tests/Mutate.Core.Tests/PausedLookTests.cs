@@ -65,7 +65,7 @@ public sealed class PausedLookTests : IDisposable
     private static MutantRunResult RacesIn(int mutant, Call call) => call.Mutant == mutant && !call.Original ? Killed("a") : s_survived;
 
     [Fact]
-    public async Task A_mutant_that_only_fails_a_test_with_pauses_is_killed_once_the_original_code_passes_three_times()
+    public async Task A_mutant_that_only_fails_a_test_with_pauses_is_killed_once_it_fails_again_and_the_original_code_passes_three_times()
     {
         Mutant mutant = M(1);
 
@@ -73,9 +73,9 @@ public sealed class PausedLookTests : IDisposable
 
         Assert.Multiple(
             () => (mutant.Status, mutant.KillingTest, mutant.StatusReason).ShouldBe((MutantStatus.Killed, "Name.a", PausedLook.Reason)),
-            () => _paused.ShouldBe([new Call(1, "a", 1000, false), new Call(1, "a", 0, true), new Call(1, "a", 0, true), new Call(1, "a", 0, true)]),
-            // Its first run, and the four with pauses.
-            () => mutant.TestMilliseconds!.Value.ShouldBe(5, 0.001),
+            () => _paused.ShouldBe([new Call(1, "a", 1000, false), new Call(1, "a", 1000, false), new Call(1, "a", 0, true), new Call(1, "a", 0, true), new Call(1, "a", 0, true)]),
+            // Its first run, and the five with pauses.
+            () => mutant.TestMilliseconds!.Value.ShouldBe(6, 0.001),
             () => Stored(mutant).ShouldBeTrue());
     }
 
@@ -92,7 +92,20 @@ public sealed class PausedLookTests : IDisposable
 
         Assert.Multiple(
             () => (mutant.Status, mutant.KillingTest, mutant.StatusReason).ShouldBe((MutantStatus.Survived, null, null)),
-            () => _paused.Count.ShouldBe(1 + failsAt),
+            () => _paused.Count.ShouldBe(2 + failsAt),
+            () => Stored(mutant).ShouldBeTrue());
+    }
+
+    [Fact]
+    public async Task A_test_that_fails_only_once_proves_nothing()
+    {
+        Mutant mutant = M(1);
+
+        await RunAsync([mutant], Runner([T("a", 1)], c => _paused.Count == 1 ? RacesIn(1, c) : s_survived));
+
+        Assert.Multiple(
+            () => (mutant.Status, mutant.KillingTest, mutant.StatusReason).ShouldBe((MutantStatus.Survived, null, null)),
+            () => _paused.Count.ShouldBe(2),
             () => Stored(mutant).ShouldBeTrue());
     }
 

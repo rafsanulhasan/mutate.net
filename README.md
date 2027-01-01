@@ -360,7 +360,7 @@ other test kills it. The summary's `Confirmed` line and the report's `flakyTests
 ### Code with threads
 
 A mutant that only matters when two threads meet at the wrong moment is found by luck. In C# and F#, a survivor in code with locks, atomic operations or shared collections is
-tested once more, with pauses at the mutant, and counts as killed only when the same tests pass with the pauses and the original code. See [docs/racing-tests.md](docs/racing-tests.md).
+tested once more, with pauses at the mutant, and counts as killed only when a test fails twice and the same tests pass with the pauses and the original code. See [docs/racing-tests.md](docs/racing-tests.md).
 
 ### Checking the verdicts
 

@@ -25,9 +25,9 @@ the same dictionary, or the same number, ends the wait. Up to Preview 8 any thre
 **It looks at such survivors once more, with pauses.** At the end of the run, every other survivor in code that works with threads is tested again in a fresh test process. There
 each thread gives way to the others (`Thread.Yield`) whenever it reaches the mutant, so that they come between its steps. When a test fails:
 
-1. the same tests run three more times with the same pauses and the **original** code;
-2. if they pass every time, the mutant is killed. Its reason in the reports is "Found when threads pause at the mutant: it only matters when two of them meet there.";
-3. if one of them fails there, the pauses broke the test and not the mutant, and the mutant stays a survivor.
+1. the same tests run again with the mutant, and one has to fail again. Then they run three times with the same pauses and the **original** code;
+2. if they pass all three times, the mutant is killed. Its reason in the reports is "Found when threads pause at the mutant: it only matters when two of them meet there.";
+3. otherwise the test fails now and then, or the pauses broke it and not the mutant, and the mutant stays a survivor.
 
 A timeout, a hit limit or a crash in this look proves nothing, because the tests passed before. The mutant stays a survivor.
 

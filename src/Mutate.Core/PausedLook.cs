@@ -33,6 +33,14 @@ internal sealed class PausedLook(ITestRunner runner)
         MutantRunResult result = await runner.RunWithPausesAsync(mutantId, testIds, timeout, hitLimit, original: false, cancellationToken);
         TimeSpan total = result.Duration;
         bool killed = result.Status == MutantStatus.Killed;
+        if (killed)
+        {
+            // A test that fails now and then, whatever the code does, seldom does so twice. One that finds the mutant does.
+            MutantRunResult again = await runner.RunWithPausesAsync(mutantId, testIds, timeout, hitLimit, original: false, cancellationToken);
+            total += again.Duration;
+            killed = again.Status == MutantStatus.Killed;
+        }
+
         for (int i = 0; i < Checks && killed; i++)
         {
             MutantRunResult without = await runner.RunWithPausesAsync(mutantId, testIds, timeout, hitLimit: 0, original: true, cancellationToken);

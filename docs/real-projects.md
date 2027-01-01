@@ -30,10 +30,11 @@ What is left are mutants whose result depends on the timing of threads or on cha
 
 | Project | System | Mutant | Why it changes |
 | --- | --- | --- | --- |
-| Polly | Linux | `ResiliencePipelineRegistry.cs:273`, `GetOrAdd` becomes a check and an add | The mutant is a race, and whether a test sees it is chance |
 | Polly | Linux | `ResilienceContext.cs:97`, `CancellationToken` is not reset | A test looks at an object after it went back to a pool that all tests share, and tries again for 60 seconds. It nearly always runs into the time limit, and passes when another test takes the object at that moment |
 | Polly | Linux | `CircuitStateController.cs:177`, the call that starts the scheduled task is removed | The tests check the state while a task runs beside them |
-| YamlDotNet | Linux | `DefaultObjectPool.cs:74`, the pool that all tests share | Two threads have to meet in it at the wrong moment |
+
+Two more were races between two threads, and Preview 9 finds them every time now ([how](racing-tests.md)): `ResiliencePipelineRegistry.cs:273` in Polly, where `GetOrAdd` becomes a check and
+an add, and `DefaultObjectPool.cs:74` in YamlDotNet, a pool from which two threads got the same object. They are the two that differ in the table above, which has runs from before that.
 
 Mapster had 206 verdicts of 4,689 that differed before four fixes. Its mapping rules live in static settings that its tests change, and that made these kinds of wrong verdicts:
 
@@ -76,6 +77,7 @@ These were fixed in Preview 9 because one of these projects showed them:
 - A mutant that calls itself without end was killed or a runtime error, depending on which test came first (Scriban). It is a hit limit now, also when it ends the test process.
 - One mutant that a test finds survived in one of two runs: the process it was killed in had ended early, and it was judged again in one where an earlier test hid it (Mapster). It gets a
   fresh process now.
+- Two mutants that only matter when two threads meet were killed in one run and survived in the next (Polly, YamlDotNet). [Both are found every time now](racing-tests.md).
 - On Windows a test process that crashed stayed for 2 to 4 seconds while Windows wrote a report, longer than the time limit of some mutants. It ends at once now.
 
 ## Repeat it
