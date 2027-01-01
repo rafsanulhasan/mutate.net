@@ -2660,6 +2660,13 @@ public static class CliApp
             {
                 steps.Line(AuditStarts);
             }
+            else if (p.Pausing is { } pausing)
+            {
+                if (p.Last is null)
+                {
+                    steps.Line(PausedLookStarts(pausing));
+                }
+            }
             else if (p.SecondLook is not null || p.InDoubt is not null)
             {
                 afterwards(p);
@@ -2734,6 +2741,10 @@ public static class CliApp
     /// <summary>What a run says when its second look begins.</summary>
     internal static string SecondLookStarts(int stopped) =>
         $"  second look: testing {stopped} {(stopped == 1 ? "mutant" : "mutants")} that a limit stopped again, with higher limits";
+
+    /// <summary>What a run says when it tests survivors once more with pauses.</summary>
+    internal static string PausedLookStarts(int survivors) =>
+        $"  threads: testing {survivors} {(survivors == 1 ? "survivor" : "survivors")} again, with pauses where threads can meet";
 
     /// <summary>The summary's line on the second look; empty when no limit stopped a mutant.</summary>
     internal static string SecondLookLine(SchedulerResult testing) =>

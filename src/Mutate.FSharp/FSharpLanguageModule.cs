@@ -300,10 +300,32 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
     {
         int[] lineStarts = FSharpMutantFinder.LineStarts(text);
         var occurrences = new Dictionary<(string, string, string), int>();
-        return [.. candidates.Select((candidate, i) => CreateMutant(firstId + i, relative, text, lineStarts, candidate, occurrences))];
+        bool usesThreads = UsesThreads(text);
+        return [.. candidates.Select((candidate, i) => CreateMutant(firstId + i, relative, text, lineStarts, candidate, occurrences, usesThreads))];
     }
 
-    private static Mutant CreateMutant(int id, string relative, string text, int[] lineStarts, FSharpCandidate candidate, Dictionary<(string, string, string), int> occurrences)
+    /// <summary>
+    /// Whether a file works with locks, atomic operations, shared collections or threads (<see cref="Mutant.UsesThreads"/>), by the names in it. For the whole file:
+    /// a name too many costs one more run of a survivor's tests, and never a verdict.
+    /// </summary>
+    internal static bool UsesThreads(string text)
+    {
+        foreach (System.Text.RegularExpressions.ValueMatch word in Word().EnumerateMatches(text))
+        {
+            string name = text.Substring(word.Index, word.Length);
+            if (name is "lock" or "VolatileField" or "MailboxProcessor" || ThreadingNames.Contains(name))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex(@"\b[A-Za-z]\w*\b")]
+    private static partial System.Text.RegularExpressions.Regex Word();
+
+    private static Mutant CreateMutant(int id, string relative, string text, int[] lineStarts, FSharpCandidate candidate, Dictionary<(string, string, string), int> occurrences, bool usesThreads)
     {
         (int start, int end) = candidate.Shown ?? (candidate.Start, candidate.End);
         (int startLine, int startColumn) = LineColumn(lineStarts, start);
@@ -326,6 +348,7 @@ public sealed partial class FSharpLanguageModule : ILanguageModule
             ReplacementText = candidate.Replacement,
             RunsOncePerProcess = candidate.RunsOncePerProcess,
             NeedsFreshHost = candidate.NeedsFreshHost || LeftoverTasks.Leaves(candidate.MutatorId),
+            UsesThreads = usesThreads,
             Status = MutantStatus.Pending,
         };
         if (candidate.IgnoredMethod is { } pattern)

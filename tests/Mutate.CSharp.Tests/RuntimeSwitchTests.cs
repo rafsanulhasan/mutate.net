@@ -151,6 +151,53 @@ public class RuntimeSwitchTests : RuntimeCopy
     }
 
     [Fact]
+    public void With_pauses_the_active_mutant_still_runs_counts_and_stops_at_its_limit()
+    {
+        using ControlPage page = Attach(3);
+        page.Activate(2, hitLimit: 2, Pauses.AtMutant);
+
+        Assert.Multiple(
+            () => Get("Active").ShouldBe(2),
+            () => Is(1).ShouldBeFalse(),
+            () => Is(2).ShouldBeTrue(),
+            () => Is(2).ShouldBeTrue(),
+            () => page.ActiveHits.ShouldBe(2));
+        Should.Throw<Exception>(() => Is(2)).GetType().FullName.ShouldBe(Namespace + "HitLimitException");
+    }
+
+    [Fact]
+    public void With_pauses_for_the_original_code_no_mutant_runs_but_its_hits_count()
+    {
+        using ControlPage page = Attach(3);
+        page.Activate(2, hitLimit: 0, Pauses.AtOriginal);
+
+        Assert.Multiple(
+            () => Get("Active").ShouldBe(0),
+            () => Is(2).ShouldBeFalse(),
+            () => ((bool)Call("IsUnrecorded", 2)!).ShouldBeFalse(),
+            () => page.ActiveHits.ShouldBe(1));
+
+        page.Activate(2, hitLimit: 0);
+
+        Assert.Multiple(() => Get("Active").ShouldBe(2), () => Is(2).ShouldBeTrue());
+    }
+
+    [Theory]
+    [InlineData(100_000)]
+    [InlineData(100_001)]
+    public void Code_that_runs_very_often_is_no_longer_paused_and_gives_the_same(int hit)
+    {
+        using ControlPage page = Attach(3);
+        foreach ((Pauses pauses, bool mutant) in ((Pauses, bool)[])[(Pauses.AtMutant, true), (Pauses.AtOriginal, false)])
+        {
+            page.Activate(1, hitLimit: 0, pauses);
+            WriteInt(page.Path, 20, hit - 1);
+            Is(1).ShouldBe(mutant);
+            page.ActiveHits.ShouldBe(hit);
+        }
+    }
+
+    [Fact]
     public void Hits_past_the_limit_throw_every_time_and_flag_the_page()
     {
         using ControlPage page = Attach(3);

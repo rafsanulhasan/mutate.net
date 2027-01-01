@@ -11,6 +11,8 @@ public static class MutatorVersions
     {
         // Up to preview7 it failed every test that awaited the call.
         "async.configure-await-capture" => mutatorId + "#2",
+        // Up to preview8 a thread that updated something else could close the window in which two threads meet.
+        "property.parallel.check-then-act" or "property.parallel.interlocked-to-plain" => mutatorId + "#2",
         _ => mutatorId,
     };
 }

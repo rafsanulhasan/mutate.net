@@ -1304,6 +1304,45 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Equal(started, runner.HostsStarted);
     }
 
+    /// <summary>Fails with the mutant 3, but only when threads pause there; with the original code as <paramref name="original"/> says.</summary>
+    private static FakeTest Racing(TestOutcome original) => new("a", Runs: h => h.Pauses switch
+    {
+        Pauses.AtMutant when h.ActiveMutant == 3 => TestOutcome.Failed,
+        Pauses.AtOriginal => original,
+        _ => TestOutcome.Passed,
+    });
+
+    [Fact]
+    public async Task With_pauses_every_run_has_a_process_of_its_own()
+    {
+        var platforms = new FakePlatforms(Racing(TestOutcome.Passed));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        MutantRunResult[] results = [];
+
+        await Should.NotThrowAsync(async () => results =
+        [
+            await runner.RunMutantAsync(3, ["a"], s_long, freshHost: false, hitLimit: 77, Token),
+            await runner.RunWithPausesAsync(3, ["a"], s_long, hitLimit: 77, original: false, Token),
+            await runner.RunWithPausesAsync(3, ["a"], s_long, hitLimit: 0, original: true, Token),
+            await runner.RunMutantAsync(3, ["a"], s_long, freshHost: false, hitLimit: 77, Token),
+        ]);
+
+        Assert.Multiple(
+            () => runner.CanPause.ShouldBeTrue(),
+            () => results.Select(r => (r.Status, r.KillingTestId)).ShouldBe([(MutantStatus.Survived, null), (MutantStatus.Killed, "a"), (MutantStatus.Survived, null), (MutantStatus.Survived, null)]),
+            () => platforms.Hosts.Select(h => h.Runs.Count).ShouldBe([2, 1, 1]),
+            () => platforms.Hosts.Select(h => h.MutantAtStart).ShouldBe([0, 3, 3]));
+    }
+
+    [Fact]
+    public async Task With_pauses_the_original_code_can_fail_a_test_too()
+    {
+        await using MtpTestRunner runner = NewRunner(Options(), new FakePlatforms(Racing(TestOutcome.Failed)));
+
+        (await runner.RunWithPausesAsync(3, ["a"], s_long, hitLimit: 0, original: true, Token)).Status.ShouldBe(MutantStatus.Killed);
+        await Should.ThrowAsync<ArgumentNullException>(() => runner.RunWithPausesAsync(3, null!, s_long, hitLimit: 0, original: false, Token));
+    }
+
     [Fact]
     public async Task The_first_failure_by_name_kills_whichever_came_first()
     {

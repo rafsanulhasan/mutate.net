@@ -344,7 +344,7 @@ public sealed class ResultCache
             mutant.KillingTest,
             [.. covering.Select(t => new CachedTest(t.DisplayName, t.Fingerprint!)).DistinctBy(t => t.Name, StringComparer.Ordinal).OrderBy(t => t.Name, StringComparer.Ordinal)])
         {
-            Reason = SecondLook.IsStop(mutant.Status) ? mutant.StatusReason : null,
+            Reason = SecondLook.IsStop(mutant.Status) || PausedLook.Found(mutant) ? mutant.StatusReason : null,
             Fresh = true,
         };
         lock (_lock)
@@ -401,7 +401,7 @@ public sealed class ResultCache
 
     private sealed record Entry(MutantKey Key, string File, string Mutator, MutantStatus Status, string? KillingTest, IReadOnlyList<CachedTest> Tests)
     {
-        /// <summary>The status reason of a hit limit or a timeout.</summary>
+        /// <summary>The status reason of a hit limit, a timeout or a kill by <see cref="PausedLook"/>.</summary>
         public string? Reason { get; init; }
 
         /// <summary>Written or confirmed by this run, so its test fingerprints are current.</summary>

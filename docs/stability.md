@@ -40,6 +40,7 @@ score = (killed + timeout + hit limit) / (killed + timeout + hit limit + survive
 | Preview 9 | A mutant that only made a loop longer, and passes its tests, is reported as survived | A little lower where it happens |
 | Preview 9 | C# and F#: a kill by a test that fails in the same order without the mutant no longer counts, in projects whose tests share static state | A little lower there |
 | Preview 9 | C#: mutants for texts in patterns and for LINQ on `ImmutableArray`. PHP: 45 more kinds of mutants | Up or down |
+| Preview 9 | C# and F#: a survivor in code with threads is tested once more [with pauses](racing-tests.md), and a `property.parallel.*` mutant waits only for a thread that updates the same thing | The same or a little higher, and the same in every run |
 
 Check your `--break-at` once after the update. Older reports keep their score, and the dashboard marks where the rule changed.
 

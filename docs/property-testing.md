@@ -76,8 +76,10 @@ turns them on. The kinds of tests found in the test projects' sources do:
 
 Taking a lock away gives code that fails only when two threads meet within a few nanoseconds. The `property.parallel.*`
 mutants hold that moment open until a second thread arrives (20 ms at most for the first 20 passes of a run, 0.2 ms
-after that, and not at all after 2,000), and a section whose lock is gone fails as soon as two threads are in it. So a
-kill means that the tests do run the code on several threads at once, and a survivor that they don't.
+after that, and not at all after 2,000). Only a thread that updates the same dictionary or number counts, so another test that
+runs beside it changes nothing. And a section whose lock is gone fails as soon as two threads are in it. So a
+kill means that the tests do run the code on several threads at once, and a survivor that they don't. Other mutants in code with threads get
+[a look with pauses](racing-tests.md).
 
 ## Reading the survivors
 

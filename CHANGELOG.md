@@ -36,6 +36,10 @@ its own notes in [docs/release-notes](docs/release-notes).
   and a support level for every language.
 - C# and F#: when tests fail before any mutant is active, the run shows what the first three of them said, not only their names.
 
+- C# and F#: a survivor in code with locks, atomic operations, shared collections or threads is tested once more at the end, with pauses at the mutant. Some changes only matter when two
+  threads meet there, and a test found them in one run and not in the next (1 of YamlDotNet's 10,912 mutants). A kill counts only when the same tests pass three times with
+  the same pauses and the original code. See [docs/racing-tests.md](docs/racing-tests.md).
+
 ### Changed
 
 - Mutants that a comment leaves out are ignored in the reports with the comment's place and reason.
@@ -82,6 +86,8 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 - C#: mutating an ASP.NET Core app whose Razor Pages, views or controllers are in another project no longer fails before the first mutant. The mutated app answered 404 for those
   pages, because a build names their projects in a file that MSBuild leaves out when only the compiler's inputs are asked for.
+- C# and F#: the mutants `property.parallel.check-then-act` and `property.parallel.interlocked-to-plain` could survive in one run and be killed in the next, because a thread that updated
+  something else ended their wait for a second thread (1 of Polly's 2,006 mutants). Only a thread that updates the same thing ends it now.
 - C#, `--il generated`: the same mutants and the same verdicts in every run. The files from source generators came in another order each time. So the static constructor of a class
   from several files was mutated for only one of them, and verdicts were not reused. A mutant that turns the check of a filled cache around (`_customer ??= ...`) survived when an earlier
   test had filled it; now it runs in a fresh process.

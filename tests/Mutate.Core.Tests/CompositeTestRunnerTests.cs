@@ -60,6 +60,29 @@ public sealed class CompositeTestRunnerTests
         Assert.Equal([1234], second.HitLimits);
     }
 
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task A_run_with_pauses_goes_to_every_project_and_says_who_killed(bool firstPauses, bool original)
+    {
+        ITestRunner first = Substitute.For<ITestRunner>(), second = Substitute.For<ITestRunner>();
+        first.CanPause.Returns(firstPauses);
+        foreach ((ITestRunner runner, MutantRunResult result) in ((ITestRunner, MutantRunResult)[])
+            [(first, new(MutantStatus.Survived, null, TimeSpan.FromMilliseconds(3))), (second, new(MutantStatus.Killed, "t", TimeSpan.FromMilliseconds(4)))])
+        {
+            runner.RunWithPausesAsync(1, Arg.Is<IReadOnlyList<string>>(t => t.Single() == "t"), Arg.Any<TimeSpan>(), 50, original, Arg.Any<CancellationToken>()).Returns(result);
+        }
+
+        await using ITestRunner composite = new CompositeTestRunner([first, second]);
+        MutantRunResult? found = null;
+        await Should.NotThrowAsync(async () => found = await composite.RunWithPausesAsync(1, ["0|t", "1|t"], TimeSpan.FromSeconds(10), hitLimit: 50, original, TestContext.Current.CancellationToken));
+
+        Assert.Multiple(
+            () => composite.CanPause.ShouldBe(firstPauses),
+            () => (found!.Status, found.KillingTestId, found.Duration).ShouldBe((MutantStatus.Killed, "1|t", TimeSpan.FromMilliseconds(7))));
+    }
+
     [Fact]
     public async Task A_mutant_skips_the_projects_that_cannot_reach_it()
     {

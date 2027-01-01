@@ -79,7 +79,7 @@ often costs less than one that is wrong.
 - code that uses something outside, such as an environment variable, a server or another process, has no fingerprint: its mutants are tested in every run.
 
 Kills, survivors, and the hit limits and timeouts that a [second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed) confirmed are
-recorded. Unconfirmed mutants and runtime errors can depend on the machine and its load, so they are always tested
+recorded. A survivor in code with threads is recorded once it had its [look with pauses](racing-tests.md). Unconfirmed mutants and runtime errors can depend on the machine and its load, so they are always tested
 again, as are mutants with no coverage, which take no test time anyway. The coverage pass itself runs every time:
 it is what tells mutate.net which tests cover each mutant now.
 

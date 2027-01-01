@@ -228,6 +228,9 @@ public sealed record SchedulerProgress(int Done, int Total, Mutant? Last)
     /// <summary>Set in the reports made while the second look goes on: how many of its mutants were tested again so far.</summary>
     public int? LookedAgain { get; init; }
 
+    /// <summary>Set in the report made when survivors are tested once more with pauses (<see cref="Mutant.UsesThreads"/>): how many there are.</summary>
+    public int? Pausing { get; init; }
+
     /// <summary>
     /// Set in the reports while verdicts in doubt are judged again (<see cref="ITestRunner.FindDoubtfulVerdictsAsync"/>): how many there are.
     /// The first one has no <see cref="Last"/>.
@@ -424,6 +427,7 @@ public static class MutantScheduler
         var stops = new System.Collections.Concurrent.ConcurrentDictionary<int, MutantRunResult>();
         var secondLook = new SecondLook(runner, tests, coverage.RunOverhead, options);
         var looked = new HashSet<int>();
+        var pausedLook = new PausedLook(runner);
         TimeSpan lookTime = TimeSpan.Zero;
         int concurrency = AutoConcurrency(options.Concurrency, options.MaxConcurrency, coverage.HostCpuUtilization);
         progress?.Report(new SchedulerProgress(0, jobs.Count, null) { Concurrency = concurrency, HostCpuUtilization = coverage.HostCpuUtilization });
@@ -458,6 +462,7 @@ public static class MutantScheduler
 
             await RunJobsAsync([.. again], (job, token) => TestAsync(job, rerun: true, token));
             await LookAgainAsync(again);
+            await PauseAsync();
             if (cancellationToken.IsCancellationRequested || outOfMemory is not null)
             {
                 stopped = MarkStopped(again);
@@ -691,7 +696,51 @@ public static class MutantScheduler
 
             job.Mutant.TestMilliseconds = result.Duration.TotalMilliseconds;
             Settle(job.Mutant, result.Status, reason, NameOf(result.KillingTestId, tests));
+            if (pausedLook.Needs(job.Mutant))
+            {
+                // It may have been lucky: no verdict to reuse before it had its look with pauses.
+                options.Cache?.Forget(job.Mutant);
+                return;
+            }
+
             options.Cache?.Record(job.Mutant, job.DependsOn);
+        }
+
+        // The survivors in code where threads meet, once more. One that the run has no time left for stays a survivor, but is not saved.
+        async Task PauseAsync()
+        {
+            Job[] survivors = [.. jobs.Where(j => pausedLook.Needs(j.Mutant))];
+            if (survivors.Length == 0 || cancellationToken.IsCancellationRequested || outOfMemory is not null || OutOfTime(out _))
+            {
+                return;
+            }
+
+            long began = options.Clock.GetTimestamp();
+            progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, null) { Pausing = survivors.Length });
+            await RunJobsAsync([.. survivors], async (job, token) =>
+            {
+                if (OutOfTime(out _))
+                {
+                    return;
+                }
+
+                MutantRunResult result = await pausedLook.LookAsync(job.Mutant.Id, job.TestIds, secondLook.TimeLimit(job.TestIds, job.HitLimit > 0), job.HitLimit, token);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
+                }
+
+                job.Mutant.TestMilliseconds += result.Duration.TotalMilliseconds;
+                if (result.KillingTestId is { } killerId)
+                {
+                    killers[job.Mutant.Id] = killerId;
+                    Settle(job.Mutant, result.Status, result.Reason, NameOf(killerId, tests));
+                    progress?.Report(new SchedulerProgress(jobs.Count, jobs.Count, job.Mutant) { Pausing = survivors.Length });
+                }
+
+                options.Cache?.Record(job.Mutant, job.DependsOn);
+            });
+            options.Timings?.Add("paused look", options.Clock.GetElapsedTime(began), survivors.Length);
         }
 
         async Task<IReadOnlyCollection<int>> FindDoubtfulAsync()

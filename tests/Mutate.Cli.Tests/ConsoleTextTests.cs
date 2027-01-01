@@ -400,6 +400,20 @@ public sealed class ConsoleTextTests : IDisposable
     }
 
     [Theory]
+    [InlineData(1, "  threads: testing 1 survivor again, with pauses where threads can meet\n")]
+    [InlineData(21, "  threads: testing 21 survivors again, with pauses where threads can meet\n")]
+    public void The_look_with_pauses_is_one_line_however_many_it_finds(int survivors, string line)
+    {
+        Action<SchedulerProgress> print = CliApp.MutantProgressPrinter(new StepReporter(_output, verbose: false), 2, _time);
+
+        print(new SchedulerProgress(30, 30, null) { Pausing = survivors });
+        print(new SchedulerProgress(30, 30, Mutant(1)) { Pausing = survivors });
+        print(new SchedulerProgress(30, 30, Mutant(2)) { Pausing = survivors });
+
+        Output.ShouldBe(line);
+    }
+
+    [Theory]
     [InlineData("a: Building b: c", "building b: c")]
     [InlineData(": Building", "building")]
     public async Task A_finished_step_drops_the_tools_name(string label, string shown)

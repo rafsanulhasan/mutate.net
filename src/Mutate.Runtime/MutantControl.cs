@@ -24,8 +24,8 @@ namespace MutateNet.Runtime.Source
         /// The environment variable naming a control file shared with the runner. When set, the active mutant,
         /// the capture flag and the hits live in that file, mapped into memory, so a warm test host can switch
         /// mutants without restarting. Layout (4-byte ints): magic, active id, capture flag, mutant count, hit limit,
-        /// the active mutant's hits, why the run stopped (<see cref="StoppedByHits"/> and the others; 0: it did not), the
-        /// watch flag; then one hit counter per mutant id.
+        /// the active mutant's hits, why the run stopped (<see cref="StoppedByHits"/> and the others; 0: it did not), flags
+        /// (<see cref="Watch"/> and the others); then one hit counter per mutant id.
         /// </summary>
         public const string ControlFileVariable = "MUTATE_CONTROL_FILE";
 
@@ -66,6 +66,21 @@ namespace MutateNet.Runtime.Source
         /// follow those of the mutants, and mutate.net adds the calls to <see cref="Loop"/> and <see cref="Enter"/> to the built assembly.
         /// </summary>
         public const int StoppedByGuard = 4;
+
+        /// <summary>The flag that makes every counter stop the run at 0 (<see cref="StoppedByWatch"/>).</summary>
+        public const int Watch = 1;
+
+        /// <summary>
+        /// The flag that makes a thread pause where the active mutant's code begins, so that another one can come between what it did
+        /// before and what it does next. A mutant that only matters then is found every time, not by luck.
+        /// </summary>
+        public const int Pause = 2;
+
+        /// <summary>The flag that runs the original code at the active mutant, with the same pauses: tests that fail then prove nothing.</summary>
+        public const int Original = 4;
+
+        /// <summary>After this many hits a run has no more pauses, so that code that runs very often still ends in time.</summary>
+        public const int PausesPerRun = 100000;
 
         /// <summary>The message of the <see cref="HitLimitException"/> a mutant past its hit limit throws.</summary>
         public const string HitLimitMessage = "mutate.net: the active mutant's code ran more often than its hit limit allows (likely an endless loop). The run stops here.";
@@ -113,7 +128,7 @@ namespace MutateNet.Runtime.Source
                     EnsureStack(page);
                 }
 
-                return true;
+                return page[7] < Pause || PauseAt(page, hits);
             }
 
             if (s_capture)
@@ -183,7 +198,7 @@ namespace MutateNet.Runtime.Source
             get
             {
                 int* page = s_page;
-                return page != null ? Volatile.Read(ref page[1]) : Volatile.Read(ref s_active);
+                return page == null ? Volatile.Read(ref s_active) : (page[7] & Original) != 0 ? 0 : Volatile.Read(ref page[1]);
             }
         }
 
@@ -328,11 +343,23 @@ namespace MutateNet.Runtime.Source
                     *counter = value + 1;
                 }
 
-                if (value >= 0 && Volatile.Read(ref page[7]) != 0)
+                if (value >= 0 && (Volatile.Read(ref page[7]) & Watch) != 0)
                 {
                     HitLimitReached(page, reason);
                 }
             }
+        }
+
+        /// <summary>Lets another thread run, and says whether the mutant's code comes next, not the original.</summary>
+        [global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool PauseAt(int* page, int hits)
+        {
+            if (hits <= PausesPerRun)
+            {
+                Thread.Yield();
+            }
+
+            return (page[7] & Original) == 0;
         }
 
         /// <summary>
