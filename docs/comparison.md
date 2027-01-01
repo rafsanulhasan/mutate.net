@@ -195,10 +195,13 @@ mutate.net (the final preview9 code) and Mutato 0.9.15 ran three times each, and
 - **Mutato is the fastest on all five,** 2.4 to 15 times as fast as mutate.net, with 23 to 43% as many mutants. It also uses 30 to 61% less processor time for each mutant.
 - **mutate.net is faster than Stryker.NET on all five:** 1.05× on Mapster, 1.7× on MoreLINQ, 1.9× on YamlDotNet and 2.4× on Scriban, with 1.8 times as many mutants.
 - **Why mutate.net needs longer than Mutato:** it runs more mutants, sends every request to a separate test process, and gives a mutant a fresh process where the code keeps state between tests. [What was done about it, and what is left](performance.md#large-real-projects).
-- **The verdicts:** between its three runs mutate.net changed 2 of 43,627 verdicts. Mutato changed up to 59 in one project. Stryker.NET's were not compared, with one run.
+- **The verdicts:** between its three runs mutate.net changed 2 of 43,627 verdicts. Mutato changed up to 59 in one project. Stryker.NET's were compared on two projects: 0 changed on Polly and 17 on YamlDotNet (below).
 - **\* Stryker.NET on Polly** ran three times on another machine with nothing beside it, in turns with mutate.net: 912 to 1,446 s (median 1,190 s) against 803 to 957 s (884 s) there. So
   mutate.net was 1.35× as fast, in every pair of runs, and 2.8× for each mutant that ran. Two settings are needed: the runner for Microsoft.Testing.Platform, which Stryker.NET calls a
   preview, and `MinVerSkip=true`, because its test processes cannot load Polly with the version that MinVer gives it. Without that, none of its mutants gets a verdict.
+- **Stryker.NET on YamlDotNet, twice on a machine with nothing beside it:** 3,006 and 2,730 s, next to 1,753 s for one run of mutate.net there. That machine is slower than the one of the table,
+  so its times are not in it. Between the two runs 17 of Stryker.NET's 4,702 tested mutants changed between found and survived. Made by hand, all 17 pass the whole test suite, so
+  the "found" verdicts are wrong. mutate.net has 15 of the 17 and reports each as survived.
 
 ### mutate.net on its own code
 
