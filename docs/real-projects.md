@@ -7,7 +7,13 @@ project, finds its tests, reaches the end, and gives every mutant the same verdi
 
 Linux, 4 virtual processors, 4 test hosts, .NET 10 target, the code of Preview 9:
 
-The table comes with the last runs.
+| Project | Revision | Loads | Tests found | Mutants | Finishes | Same verdicts twice | Score | Time | CPU time | Memory |
+| --- | --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
+| [Scriban](https://github.com/scriban/scriban) | `f6b75de` | yes | 1,731 | 21,355 | 3 of 3 runs | yes | 66.0% | 20 min 11 s | 4,284 s | 10,641 MB |
+| [YamlDotNet](https://github.com/aaubry/YamlDotNet) | `96e9509` | yes | 2,153 | 10,912 | 3 of 3 runs | no: 1 differ | 66.3% | 22 min 42 s | 4,936 s | 2,332 MB |
+| [Mapster](https://github.com/MapsterMapper/Mapster) | `cbc1e5f` | yes | 368 | 4,689 | 3 of 3 runs | yes | 66.0% | 19 min 46 s | 4,368 s | 3,080 MB |
+| [Polly](https://github.com/App-vNext/Polly) | `63b0c8b` | yes | 746 | 2,006 | 3 of 3 runs | no: 1 differ | 85.3% | 13 min 57 s | 587 s | 1,748 MB |
+| [MoreLINQ](https://github.com/morelinq/MoreLINQ) | `d217ab1` | yes | 2,376 | 4,665 | 3 of 3 runs | yes | 84.0% | 2 min 39 s | 453 s | 2,604 MB |
 
 Windows 11, 8 of 16 logical processors, 8 test hosts, below-normal priority, on a PC that was in use, so take its times as approximate:
 
@@ -20,25 +26,27 @@ The table comes with the last runs.
 
 ## Verdicts that differ
 
-Polly on Linux: 3 of 2,006.
+What is left are mutants whose result depends on the timing of threads or on chance. Another run can give them the other verdict, with any tool:
 
-- One removes `CancellationToken = default` from `ResilienceContext.Reset`. The test `Return_EnsureDefaults` gives an object back to a pool that all tests share, looks at it afterwards, and tries again
-  for 60 seconds when it is not clean. With the mutant that test nearly always runs into the time limit, but if another test takes the object in that moment and sets the token itself, it passes.
-- One replaces `Interlocked.CompareExchange` with a plain read and write in `ObjectPool`. That makes a race, and whether a test sees it is chance. No tool can give it a stable verdict.
-- Two sit in `Debug.Assert(delay >= TimeSpan.Zero)`. A few of Polly's tests call `Trace.Listeners.Clear()`, and after that no assertion fails in the same process. The mutants survived when
-  such a test had run before in the same test host. That was a wrong verdict, and it is fixed: [these mutants get a fresh process](static-mutants.md#what-counts-as-static).
+| Project | System | Mutant | Why it changes |
+| --- | --- | --- | --- |
+| Polly | Linux | `ResiliencePipelineRegistry.cs:273`, `GetOrAdd` becomes a check and an add | The mutant is a race, and whether a test sees it is chance |
+| Polly | Linux | `ResilienceContext.cs:97`, `CancellationToken` is not reset | A test looks at an object after it went back to a pool that all tests share, and tries again for 60 seconds. It nearly always runs into the time limit, and passes when another test takes the object at that moment |
+| Polly | Linux | `CircuitStateController.cs:177`, the call that starts the scheduled task is removed | The tests check the state while a task runs beside them |
+| YamlDotNet | Linux | `DefaultObjectPool.cs:74`, the pool that all tests share | Two threads have to meet in it at the wrong moment |
 
-Mapster: none of 4,689 now, 206 before two fixes. Its mapping rules live in static settings that its tests change, and that made two kinds of wrong verdicts:
+Mapster had 206 verdicts of 4,689 that differed before four fixes. Its mapping rules live in static settings that its tests change, and that made these kinds of wrong verdicts:
 
 - Some of its tests fail once certain other tests have run before them. mutate.net orders the tests by speed, so those failed with any mutant, and it counted that as a kill. More than 250
   mutants were counted as killed that way. Now a kill counts only when [the test passes without the mutant in the same order](static-mutants.md#how-they-are-tested).
-- A few mutants survived because an earlier test had already filled the settings that they would have changed. Now such a survivor runs once more in a fresh process.
+- A test failed because of a mapping that an earlier test had left behind, and a later test removed it before mutate.net checked the test process. Now such a kill is checked at once.
+- A few mutants survived because an earlier test had already filled the settings that they would have changed. Now such a survivor, and every verdict in doubt, is judged once more in a
+  fresh process.
 
-YamlDotNet: 2 of 10,912 now, 20 before the fixes. A pool of objects is shared by all tests, and that made about 10 mutants count as killed
-although no test finds them ([why](static-mutants.md#how-they-are-tested)).
+A sample of 100 of Mapster's verdicts, 40 killed and 60 survived, was then checked against the same edits made by hand in the source: 99 were right, and one edit does not compile by hand.
 
-A sample of 100 of Mapster's verdicts, 40 killed and 60 survived, was then checked against the same edits made by hand in the source: 99 were right, and one edit does not compile by hand. The right verdicts cost time here: a run takes
-26 to 29 minutes instead of 15, because a mutant that really survives runs every test.
+YamlDotNet had 20 of 10,912 before the fixes. A pool of objects is shared by all tests, and that made about 10 mutants count as killed although no test finds them
+([why](static-mutants.md#how-they-are-tested)).
 
 ## What the projects need
 
@@ -46,6 +54,7 @@ A sample of 100 of Mapster's verdicts, 40 killed and 60 survived, was then check
 - **YamlDotNet** needs its git submodule `YamlDotNet.Test/yaml-test-suite`.
 - **Scriban** runs without its test class `TestAot`, in all three tools. Its one test publishes another project with `dotnet publish` for several seconds and never runs the
   mutated code, but every mutant that all tests cover would wait for it.
+  Two of its tests compare an example in its documentation with today's year, so the script writes the current year there.
 - The others run as they are.
 
 ## What they found

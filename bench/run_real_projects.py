@@ -82,6 +82,9 @@ def command(tool, project, folder, report, concurrency):
         with open(f"{report}/stryker-config.json", "w", encoding="utf-8") as file:
             json.dump({"stryker-config": {"test-case-filter": f"FullyQualifiedName!~{without}"}}, file)
         settings = ["-f", f"{report}/stryker-config.json"]
+    if project.get("testingPlatform"):
+        # Stryker.NET uses VSTest unless told otherwise, and then finds no tests in such a project.
+        settings += ["--test-runner", "mtp"]
     return os.path.dirname(f"{folder}/{project['tests']}"), ["dotnet-stryker", "--skip-version-check", "-p", os.path.basename(project["project"]),
                                                             "--target-framework", framework, "--concurrency", str(concurrency), "-r", "json", "-O", report, *settings]
 

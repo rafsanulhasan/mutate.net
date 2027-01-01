@@ -467,15 +467,16 @@ A fifth change came after these. **A mutant in code that fills a cache ran every
 need that code. In Mapster those were 2,985 mutants. Now each test runs once more in a process of its own, 368 processes in 25 s, and half of these mutants turn out to need
 51 tests or fewer. [How it works](static-mutants.md#how-they-are-tested).
 
-| Whole project, 4 processes | Before all five changes | Now | Verdicts that differ |
-| --- | ---: | ---: | ---: |
-| MoreLINQ | 298 to 315 s | 160 s | 0 of 4,665 |
-| Polly | 1,311 to 1,564 s | 768 s | 2 of 2,006 |
-| Mapster | 1,571 to 1,804 s | 1,259 s | 0 of 4,689 |
-| YamlDotNet | 2,242 s | 1,566 s | 1 of 10,912 |
-| Scriban | 2,092 to 2,279 s | 1,290 s | 0 of 21,355 |
+| Whole project, 4 processes, median of 3 runs | Before all five changes | Now | Mutato 0.9.15 | Verdicts that differ between the runs |
+| --- | ---: | ---: | ---: | ---: |
+| MoreLINQ | 298 to 315 s | 159 s | 27 s | 0 of 4,665 |
+| Polly | 1,311 to 1,564 s | 837 s | 55 s | 1 of 2,006 |
+| Mapster | 1,571 to 1,804 s | 1,186 s | 212 s | 0 of 4,689 |
+| YamlDotNet | 2,242 s | 1,362 s | 573 s | 1 of 10,912 |
+| Scriban | 2,092 to 2,279 s | 1,211 s | 251 s | 0 of 21,355 |
 
-The three that differ depend on two threads that meet at the wrong moment, and differ between runs of the old code too. MoreLINQ and Polly were measured before the fifth change.
+So Mutato is still 2.4 to 15 times as fast on these projects, with under half the mutants. The verdicts that differ depend on two threads that
+meet at the wrong moment ([which ones](real-projects.md#verdicts-that-differ)).
 
 What is left: a mutant that survives runs every test that reaches it. In Mapster many tests reach most of the code, and they depend on their order, so a survivor takes a new process
 and up to 6 s, and a kill has to be checked.
