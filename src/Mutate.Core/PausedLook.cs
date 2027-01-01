@@ -20,9 +20,13 @@ internal sealed class PausedLook(ITestRunner runner)
     /// <summary>Whether the mutant was found this way.</summary>
     public static bool Found(Mutant mutant) => mutant is { Status: MutantStatus.Killed, StatusReason: Reason };
 
-    /// <summary>Whether the mutant still needs this look. The property.parallel.* mutants wait for a second thread themselves, and longer than a pause.</summary>
+    // Their mutants run helpers that settle the order of threads, or the time, by themselves. Pauses add nothing, and since a helper takes longer than
+    // the original code, a test that is only just in time would fail with the mutant every time and never without it.
+    private static readonly string[] s_settled = ["async.", "parallel.", "property.parallel.", "property.performance."];
+
+    /// <summary>Whether the mutant still needs this look.</summary>
     public bool Needs(Mutant mutant) =>
-        mutant is { Status: MutantStatus.Survived, UsesThreads: true } && !mutant.MutatorId.StartsWith("property.parallel.", StringComparison.Ordinal) && runner.CanPause;
+        mutant is { Status: MutantStatus.Survived, UsesThreads: true } && runner.CanPause && !Array.Exists(s_settled, s => mutant.MutatorId.StartsWith(s, StringComparison.Ordinal));
 
     /// <summary>
     /// The kill, or that it survived. Anything else says nothing about the mutant: its tests passed without the pauses, so a stop or a

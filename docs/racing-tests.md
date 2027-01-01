@@ -31,6 +31,8 @@ each thread gives way to the others (`Thread.Yield`) whenever it reaches the mut
 
 A timeout, a hit limit or a crash in this look proves nothing, because the tests passed before. The mutant stays a survivor.
 
+Mutants that settle their own timing do not get this look: `property.parallel.*` and `property.performance.*`, `parallel.*` and `async.*`. Pauses add nothing there.
+
 The console shows when it starts:
 
 ```text

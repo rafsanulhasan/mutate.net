@@ -145,10 +145,14 @@ public sealed class PausedLookTests : IDisposable
             () => timings["paused look"]!.Count.ShouldBe(2));
     }
 
-    [Fact]
-    public async Task A_mutant_that_waits_for_a_second_thread_itself_needs_no_pauses()
+    [Theory]
+    [InlineData("property.parallel.check-then-act")]
+    [InlineData("property.performance.slow-down")]
+    [InlineData("parallel.one-at-a-time")]
+    [InlineData("async.configure-await-capture")]
+    public async Task A_mutant_that_settles_its_timing_itself_needs_no_pauses(string mutator)
     {
-        Mutant mutant = M(1, mutator: "property.parallel.check-then-act");
+        Mutant mutant = M(1, mutator: mutator);
 
         await RunAsync([mutant], Runner([T("a", 1)], c => RacesIn(1, c)));
 
