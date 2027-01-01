@@ -85,6 +85,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   the same tests; otherwise the mutant is tested in an order in which all tests pass. In such a project, a mutant that survives in a warm test process also runs once more in a
   fresh one, since an earlier test can have filled the settings that it changes. A kill by some of the tests has to hold in the project's own order too. The same goes for a
   kill that is judged again because its test process ended early. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
+- C# and F#: with some mutants one test ends the test process and another one fails. The verdict was a runtime error or a kill, depending on which came first (Polly). Now, after a
+  crash, the tests run one at a time until one fails, and the mutant is killed.
 - C# and F#: after a mutant that filled the memory, the run went on with one or two test hosts until its end, and one that did so again and again ended the run. Now the number of hosts
   recovers (Scriban).
 - C# and F#: a mutant that fills the memory is stopped and reported as a hit limit when its test process takes more than four times what the tests need without a mutant, and more

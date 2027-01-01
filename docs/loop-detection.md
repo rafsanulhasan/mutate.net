@@ -136,6 +136,7 @@ A mutant that never ends could spoil the verdicts of others, or end the run. Mos
 | Correct code that nests deep failed on Windows, where threads have a small stack (C#, F#) | Test processes have the 8 MB stack of Linux on every system |
 | Windows kept a crashed test process for 2 to 4 seconds to write a report, and its mutant became a timeout | The process ends at once |
 | A mutant whose test process crashed could be the victim of the one before it (C#, F#) | It is tested again in a process of its own |
+| When one test ended the process and another one failed, the test that came first decided between a runtime error and a kill (C#, F#) | After a crash the tests run one at a time, and a test that fails kills the mutant |
 | On Windows, an endless test that a test command started went on after the run (JavaScript) | Everything the command started is stopped |
 
 ### Performance

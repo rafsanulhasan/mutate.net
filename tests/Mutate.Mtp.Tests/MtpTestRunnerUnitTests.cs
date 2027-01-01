@@ -570,6 +570,35 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => failed.ShouldBe(2));
     }
 
+    [Theory]
+    [InlineData("crashes,fails", "fails", false)]
+    [InlineData("fails,crashes", "fails", false)]
+    [InlineData("passes,crashes,crashes too,fails", "fails", true)]
+    [InlineData("crashes,crashes too", null, true)]
+    [InlineData("crashes,passes", null, false)]
+    // It fails alone without the mutant too, so it proves nothing.
+    [InlineData("crashes,needs others", null, false)]
+    [InlineData("crashes,needs others,fails", "fails", false)]
+    public async Task A_test_that_fails_kills_the_mutant_whether_or_not_another_one_ends_the_process_first(string order, string? killer, bool freshHost)
+    {
+        var platforms = new FakePlatforms(
+            new FakeTest("passes", new() { [1] = 1 }, host => { host.State.Add("ready"); return TestOutcome.Passed; }),
+            new FakeTest("crashes", new() { [1] = 1 }, Crash),
+            new FakeTest("crashes too", new() { [1] = 1 }, Crash),
+            new FakeTest("fails", new() { [1] = 1 }, host => host.ActiveMutant == 1 ? TestOutcome.Failed : TestOutcome.Passed),
+            new FakeTest("needs others", new() { [1] = 1 }, host => host.State.Contains("ready") ? TestOutcome.Passed : TestOutcome.Failed));
+        await using MtpTestRunner runner = NewRunner(Options(concurrency: 1), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        MutantRunResult result = await runner.RunMutantAsync(1, order.Split(','), s_long, freshHost, Token);
+
+        Assert.Multiple(
+            () => (result.Status, result.KillingTestId).ShouldBe((killer is null ? MutantStatus.RuntimeError : MutantStatus.Killed, killer)),
+            () => platforms.Hosts.Count(h => !h.Disposed).ShouldBeLessThanOrEqualTo(1));
+
+        static TestOutcome? Crash(FakeHost host) => host.ActiveMutant == 1 ? throw new HostFailedException("gone") : TestOutcome.Passed;
+    }
+
     [Fact]
     public async Task A_second_process_does_not_count_as_a_stage()
     {
@@ -1473,8 +1502,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         StagedRunResult result = await runner.RunMutantInStagesAsync(1, [new(["a"], s_long), new(["b"], limit), new(["c"], s_long)], hitLimit: 9, Token);
 
         (result.Result.Status, result.StagesRun, result.Limit).ShouldBe((expected, 2, limit));
-        platforms.Hosts.Count.ShouldBe(expected == MutantStatus.RuntimeError ? 2 : 1);
-        platforms.Hosts.ShouldAllBe(h => h.Runs.Select(r => r.Tests).SequenceEqual(new[] { "a", "b" }));
+        // After a second crash the tests that did not end the process get their turn.
+        platforms.Hosts.Select(h => string.Join(',', h.Runs.Select(r => r.Tests))).ShouldBe(expected == MutantStatus.RuntimeError ? ["a,b", "a,b", "a,b", "c"] : ["a,b"]);
     }
 
     [Theory]
