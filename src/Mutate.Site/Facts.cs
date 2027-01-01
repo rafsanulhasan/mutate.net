@@ -18,8 +18,8 @@ internal static partial class Facts
             ["version"] = Find(Version(), readme, "the newest release (\"Status: … is the newest release\")"),
             ["tagline"] = WebUtility.HtmlEncode(Find(Tagline(), readme, "the tagline, in bold under the title")),
             ["languages"] = Languages(root),
-            ["speed-calculator"] = Speed(root, "Calculator", "C#"),
-            ["speed-bank"] = Speed(root, "Bank.Application", "C#, Bank.Application"),
+            ["speed-calculator"] = Speed(root, "Calculator", 0),
+            ["speed-bank"] = Speed(root, "Bank", 1),
             ["speed-itself"] = SpeedOnItself(root),
         };
     }
@@ -39,20 +39,20 @@ internal static partial class Facts
         return html.ToString();
     }
 
-    /// <summary>The three .NET tools on a sample in C# and in F#, with its unit and integration tests. <paramref name="inCSharp"/> is what the table with Stryker.NET calls the C# one.</summary>
-    private static string Speed(string root, string sample, string inCSharp)
+    /// <summary>The three .NET tools on a sample in C# and in F#, with its unit and integration tests. The tables with Stryker.NET only say the language: <paramref name="table"/> is which of them has the sample.</summary>
+    private static string Speed(string root, string sample, int table)
     {
-        const string file = "docs/benchmarks.md", project = "Project and tests", language = "Language", first = "First run (3 runs)", wall = "Wall time";
+        const string file = "docs/benchmarks.md", project = "Project and tests", language = "Language", first = "First run", wall = "Wall time";
         MarkdownTable.Row[] nextToMutato = MarkdownTable.Rows(root, file, project, Tool, Killed, Mutants, first);
         MarkdownTable.Row[] nextToStryker = MarkdownTable.Rows(root, file, language, Tool, Killed, Mutants, wall);
         Run CSharp(string tool) => Read(nextToMutato, project, $"{sample}, C#, unit and integration", tool, first);
         Run FSharp(string tool) => Read(nextToMutato, project, $"{sample}, F#, unit and integration", tool, first);
-        return Bars("C#", CSharp(Ours), CSharp(Mutato), Read(nextToStryker, language, inCSharp, Stryker, wall)) + Bars("F#", FSharp(Ours), FSharp(Mutato), null);
+        return Bars("C#", CSharp(Ours), CSharp(Mutato), Read(nextToStryker, language, "C#", Stryker, wall, table)) + Bars("F#", FSharp(Ours), FSharp(Mutato), null);
     }
 
-    private static Run Read(MarkdownTable.Row[] rows, string column, string name, string tool, string time)
+    private static Run Read(MarkdownTable.Row[] rows, string column, string name, string tool, string time, int skip = 0)
     {
-        MarkdownTable.Row row = rows.FirstOrDefault(r => r[column] == name && r[Tool].StartsWith(tool, StringComparison.Ordinal));
+        MarkdownTable.Row row = rows.Where(r => r[column] == name && r[Tool].StartsWith(tool, StringComparison.Ordinal)).ElementAtOrDefault(skip);
         return row.Exists ? new Run(row[time], row.Seconds(time), row[Killed], row[Mutants]) : throw new SiteException($"docs/benchmarks.md has no row for {tool} on {name}");
     }
 

@@ -44,7 +44,7 @@ public sealed class FactsTests : IDisposable
     [InlineData("docs/comparison.md", "| 4 h 10 min |", "| long |", "docs/comparison.md: \"long\" in the column Stryker.NET is no time")]
     [InlineData("docs/benchmarks.md", "| 4 min |", "| soon |", "docs/benchmarks.md: \"soon\" in the column Wall time is no time")]
     [InlineData("docs/benchmarks.md", "| Mutato 0.9.10 | 25 |", "| Mutant 0.9.10 | 25 |", "docs/benchmarks.md has no row for Mutato on Calculator, F#, unit and integration")]
-    [InlineData("docs/benchmarks.md", "First run (3 runs)", "First run", "docs/benchmarks.md has no table with the columns Project and tests, Tool, Killed, Mutants, First run (3 runs)")]
+    [InlineData("docs/benchmarks.md", "First run |", "Once |", "docs/benchmarks.md has no table with the columns Project and tests, Tool, Killed, Mutants, First run")]
     public void Says_what_it_cannot_find(string file, string old, string text, string problem)
     {
         _repository.Replace(file, old, text);

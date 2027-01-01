@@ -51,7 +51,7 @@ internal sealed class TestRepository : IDisposable
 
         | Language | Tool | Mutants | Killed | Wall time |
         | --- | --- | ---: | ---: | ---: |
-        | C#, `Bank.Application` | Stryker.NET 5.2.0 | 300 | 200 | 4 min |
+        | C# | Stryker.NET 5.2.0 | 300 | 200 | 4 min |
 
         An older one:
 
@@ -59,17 +59,17 @@ internal sealed class TestRepository : IDisposable
         | --- | --- | ---: | ---: | ---: |
         | C# | Stryker.NET 4 | 1 | 1 | 99 min |
 
-        | Project and tests | Tool | Mutants | Killed | First run (3 runs) |
+        | Project and tests | Tool | Mutants | Killed | First run |
         | --- | --- | ---: | ---: | ---: |
         | Calculator, C#, unit | **mutate.net** | 5 | 4 | 3 s |
         | Calculator, C#, unit and integration | **mutate.net** | 50 | 49 | 10.0 s (9.0 to 11.0) |
         | Calculator, C#, unit and integration | Mutato 0.9.10 | 35 | 34 | 20.0 s (19.0 to 21.0) |
         | Calculator, F#, unit and integration | **mutate.net** | 45 | 44 | 10.0 s (9.0 to 11.0) |
         | Calculator, F#, unit and integration | Mutato 0.9.10 | 25 | 24 | 40.0 s (39.0 to 41.0) |
-        | `Bank.Application`, C#, unit and integration | **mutate.net** | 3,000 | 2,500 | 60.0 s |
-        | `Bank.Application`, C#, unit and integration | Mutato 0.9.10 | 2,000 | 1,500 | 90.0 s |
-        | `Bank.Application`, F#, unit and integration | **mutate.net** | 2,900 | 2,400 | 80.0 s |
-        | `Bank.Application`, F#, unit and integration | Mutato 0.9.10 | 1,900 | 1,400 | 60.0 s |
+        | Bank, C#, unit and integration | **mutate.net** | 3,000 | 2,500 | 60.0 s |
+        | Bank, C#, unit and integration | Mutato 0.9.10 | 2,000 | 1,500 | 90.0 s |
+        | Bank, F#, unit and integration | **mutate.net** | 2,900 | 2,400 | 80.0 s |
+        | Bank, F#, unit and integration | Mutato 0.9.10 | 1,900 | 1,400 | 60.0 s |
         """;
 
     public const string Settings = """
