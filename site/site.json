@@ -61,6 +61,7 @@
         { "source": "docs/static-mutants.md" },
         { "source": "docs/equivalent-mutants.md", "title": "Equivalent mutants" },
         { "source": "docs/loop-detection.md", "title": "Hit limit and timeout" },
+        { "source": "docs/racing-tests.md", "title": "Mutants and threads" },
         { "source": "docs/kill-confirmation.md" }
       ]
     },

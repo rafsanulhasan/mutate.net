@@ -19,6 +19,7 @@ failure, and takes a verdict from an earlier run when nothing it depends on has 
    new ones: at least one of each. Compile errors and ignored mutants have no verdict to check.
 2. It runs every test on the original code, in a fresh process. A test that fails there or does not finish is left out, and named.
 3. It tests each mutant with **every** test, in a **fresh process** of its own. One that a limit stops gets a [second look](loop-detection.md#the-second-look-killed-survived-or-unconfirmed) here too.
+   One that was found [with pauses](racing-tests.md) is tested with them again.
 4. A mutant that ends differently is tested once more. If it ends differently again, the verdict is wrong or depends on something that changes between processes.
    If not, the tests do not always do the same, and the report says so.
 

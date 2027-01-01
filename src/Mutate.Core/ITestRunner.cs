@@ -32,6 +32,16 @@ public interface ITestRunner : IAsyncDisposable
     Task<MutantRunResult> LookAgainAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, bool freshHost, int hitLimit, CancellationToken cancellationToken) =>
         RunMutantAsync(mutantId, testIds, timeout, freshHost, hitLimit, cancellationToken);
 
+    /// <summary>Whether <see cref="RunWithPausesAsync"/> does anything.</summary>
+    bool CanPause => false;
+
+    /// <summary>
+    /// Runs the tests in a fresh process in which every thread pauses where the mutant is (<see cref="PausedLook"/>). With
+    /// <paramref name="original"/> the pauses are the same but the original code runs, to see whether the tests stand them.
+    /// </summary>
+    Task<MutantRunResult> RunWithPausesAsync(int mutantId, IReadOnlyList<string> testIds, TimeSpan timeout, int hitLimit, bool original, CancellationToken cancellationToken) =>
+        Task.FromResult(new MutantRunResult(MutantStatus.Survived, null, TimeSpan.Zero));
+
     /// <summary>
     /// After the coverage pass, for mutants in code that runs once per process or fills state the process keeps: the tests that reach each of
     /// them when they are the first in a process. Any other test does not depend on such a mutant, whatever ran before it. A mutant that

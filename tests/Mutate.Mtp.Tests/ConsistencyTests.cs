@@ -175,6 +175,28 @@ public sealed class ConsistencyTests(ConsistencyTests.Fixture sample) : IClassFi
     }
 
     [Fact]
+    public async Task With_pauses_the_mutant_or_the_original_code_runs_in_a_process_of_its_own()
+    {
+        await using MtpTestRunner runner = sample.NewRunner();
+        CoverageResult coverage = await runner.RunCoveragePassAsync(TestContext.Current.CancellationToken);
+        string[] tests = [coverage.Tests.Single(t => t.DisplayName.EndsWith("Twice_doubles", StringComparison.Ordinal)).TestId];
+        int mutant = MutantOf("value * 2", "value / 2");
+        int before = runner.HostsStarted;
+        MutantRunResult? changed = null, original = null;
+
+        await Should.NotThrowAsync(async () =>
+        {
+            changed = await runner.RunWithPausesAsync(mutant, tests, TimeSpan.FromSeconds(30), hitLimit: 1000, original: false, TestContext.Current.CancellationToken);
+            original = await runner.RunWithPausesAsync(mutant, tests, TimeSpan.FromSeconds(30), hitLimit: 0, original: true, TestContext.Current.CancellationToken);
+        });
+
+        Assert.Multiple(
+            () => (changed!.Status, changed.KillingTestId).ShouldBe((MutantStatus.Killed, tests[0])),
+            () => original!.Status.ShouldBe(MutantStatus.Survived),
+            () => runner.HostsStarted.ShouldBe(before + 2));
+    }
+
+    [Fact]
     public async Task Failures_still_arriving_from_a_stopped_run_are_not_counted_for_the_next_mutant()
     {
         await using MtpTestRunner runner = sample.NewRunner();

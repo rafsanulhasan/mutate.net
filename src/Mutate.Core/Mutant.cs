@@ -104,6 +104,13 @@ public sealed class Mutant
     public bool NeedsFreshHost { get; init; }
 
     /// <summary>
+    /// True in code that works with locks, atomic operations, shared collections or threads. What the mutant does there can depend on the
+    /// moment at which threads meet, so when it survives it is tested once more with pauses (<see cref="PausedLook"/>).
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool UsesThreads { get; init; }
+
+    /// <summary>
     /// True for a static mutant: one whose code runs once per process, while the process starts or loads the code
     /// (C# static constructors, static initializers and module initializers; JavaScript top-level module code;
     /// Python import-time code; Go package-level variable initializers and <c>init</c> functions). Per-test coverage

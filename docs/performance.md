@@ -476,7 +476,7 @@ need that code. In Mapster those were 2,985 mutants. Now each test runs once mor
 | Scriban | 2,092 to 2,279 s | 1,211 s | 251 s | 0 of 21,355 |
 
 So Mutato is still 2.4 to 15 times as fast on these projects, with under half the mutants. The verdicts that differ depend on two threads that
-meet at the wrong moment ([which ones](real-projects.md#verdicts-that-differ)).
+meet at the wrong moment; [both are found every time since](racing-tests.md).
 
 What is left: a mutant that survives runs every test that reaches it. In Mapster many tests reach most of the code, and they depend on their order, so a survivor takes a new process
 and up to 6 s, and a kill has to be checked.

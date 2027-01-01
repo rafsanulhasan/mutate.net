@@ -84,6 +84,24 @@ public sealed class ControlPageTests : IDisposable
         Assert.Equal(1, Content()[2]);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(6)]
+    public void Pauses_are_flags_that_a_watch_leaves_alone_and_the_next_mutant_clears(int flags)
+    {
+        using ControlPage page = ControlPage.Create(PagePath, 2);
+
+        page.Activate(1, hitLimit: 1000, (Pauses)flags);
+        Content()[7].ShouldBe(flags);
+        page.StartWatching([10, 20, 30]);
+        Content()[7].ShouldBe(flags | 1);
+        page.StopWatching();
+        Assert.Multiple(() => Content()[7].ShouldBe(flags), () => Content()[2].ShouldBe(0));
+        page.Activate(2, hitLimit: 5);
+
+        Content()[1..8].ShouldBe([2, 0, 2, 5, 0, 0, 0]);
+    }
+
     [Fact]
     public void The_counters_of_the_guards_follow_those_of_the_mutants()
     {

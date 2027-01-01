@@ -20,7 +20,7 @@ namespace MutateNet.Runtime.Source
     [global::System.Diagnostics.CodeAnalysis.ExcludeFromCodeCoverage]
     [global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]
     [global::System.Runtime.CompilerServices.CompilerGenerated]
-    internal static class PropertyMutants
+    internal static unsafe class PropertyMutants
     {
         /// <summary>The message of the failure when two threads are inside a section whose lock a mutant took away.</summary>
         public const string OverlapMessage =
@@ -57,50 +57,71 @@ namespace MutateNet.Runtime.Source
             return Stopwatch.GetTimestamp() < end;
         }
 
-        private static int s_inside;
+        // How many threads are between the read and the write of an update, by what they update: threads that change something else
+        // must not close the window. Two things in one place only make a window shorter, and seldom.
+        private static readonly int[] s_inside = new int[1024];
+
+        private static int PlaceOf(long what)
+        {
+            return (int)(unchecked((ulong)what * 0x9E3779B97F4A7C15UL) >> 54);
+        }
+
+        // Where it is in memory. When the collector moves it in between, this pass has no company.
+        private static int PlaceOf(ref int location) { fixed (int* at = &location) { return PlaceOf((long)at); } }
+
+        private static int PlaceOf(ref long location) { fixed (long* at = &location) { return PlaceOf((long)at); } }
+
+        private static int PlaceOf(ref uint location) { fixed (uint* at = &location) { return PlaceOf((long)at); } }
+
+        private static int PlaceOf(ref ulong location) { fixed (ulong* at = &location) { return PlaceOf((long)at); } }
+
+        private static int PlaceOf(object shared)
+        {
+            return PlaceOf((long)RuntimeHelpers.GetHashCode(shared));
+        }
 
         private static readonly ConditionalWeakTable<object, Section> s_sections = new ConditionalWeakTable<object, Section>();
 
         /// <summary>Between the read and the write of an update that is no longer atomic.</summary>
-        private static void Window()
+        private static void Window(int place)
         {
             // Whoever arrives has read its value already, so once two are here, both write from what they read.
-            Interlocked.Increment(ref s_inside);
-            WaitWhile(ref s_inside, 1);
-            Interlocked.Decrement(ref s_inside);
+            Interlocked.Increment(ref s_inside[place]);
+            WaitWhile(ref s_inside[place], 1);
+            Interlocked.Decrement(ref s_inside[place]);
         }
 
-        public static int Increment(ref int location) { int old = Volatile.Read(ref location); Window(); return location = unchecked(old + 1); }
+        public static int Increment(ref int location) { int old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + 1); }
 
-        public static long Increment(ref long location) { long old = Volatile.Read(ref location); Window(); return location = unchecked(old + 1); }
+        public static long Increment(ref long location) { long old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + 1); }
 
-        public static uint Increment(ref uint location) { uint old = Volatile.Read(ref location); Window(); return location = unchecked(old + 1); }
+        public static uint Increment(ref uint location) { uint old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + 1); }
 
-        public static ulong Increment(ref ulong location) { ulong old = Volatile.Read(ref location); Window(); return location = unchecked(old + 1); }
+        public static ulong Increment(ref ulong location) { ulong old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + 1); }
 
-        public static int Decrement(ref int location) { int old = Volatile.Read(ref location); Window(); return location = unchecked(old - 1); }
+        public static int Decrement(ref int location) { int old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old - 1); }
 
-        public static long Decrement(ref long location) { long old = Volatile.Read(ref location); Window(); return location = unchecked(old - 1); }
+        public static long Decrement(ref long location) { long old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old - 1); }
 
-        public static uint Decrement(ref uint location) { uint old = Volatile.Read(ref location); Window(); return location = unchecked(old - 1); }
+        public static uint Decrement(ref uint location) { uint old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old - 1); }
 
-        public static ulong Decrement(ref ulong location) { ulong old = Volatile.Read(ref location); Window(); return location = unchecked(old - 1); }
+        public static ulong Decrement(ref ulong location) { ulong old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old - 1); }
 
-        public static int Add(ref int location, int value) { int old = Volatile.Read(ref location); Window(); return location = unchecked(old + value); }
+        public static int Add(ref int location, int value) { int old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + value); }
 
-        public static long Add(ref long location, long value) { long old = Volatile.Read(ref location); Window(); return location = unchecked(old + value); }
+        public static long Add(ref long location, long value) { long old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + value); }
 
-        public static uint Add(ref uint location, uint value) { uint old = Volatile.Read(ref location); Window(); return location = unchecked(old + value); }
+        public static uint Add(ref uint location, uint value) { uint old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + value); }
 
-        public static ulong Add(ref ulong location, ulong value) { ulong old = Volatile.Read(ref location); Window(); return location = unchecked(old + value); }
+        public static ulong Add(ref ulong location, ulong value) { ulong old = Volatile.Read(ref location); Window(PlaceOf(ref location)); return location = unchecked(old + value); }
 
-        public static T Exchange<T>(ref T location, T value) { T old = location; Window(); location = value; return old; }
+        public static T Exchange<T>(ref T location, T value) { T old = location; Window(PlaceOf(typeof(T))); location = value; return old; }
 
         public static T CompareExchange<T>(ref T location, T value, T comparand)
         {
             T old = location;
             bool same = typeof(T).IsValueType ? EqualityComparer<T>.Default.Equals(old, comparand) : ReferenceEquals(old, comparand);
-            Window();
+            Window(PlaceOf(typeof(T))); // no address of a T
             if (same)
             {
                 location = value;
@@ -122,7 +143,7 @@ namespace MutateNet.Runtime.Source
                 return found;
             }
 
-            Window();
+            Window(PlaceOf(dictionary));
             TValue made = factory(key);
             dictionary[key] = made;
             return made;
@@ -137,7 +158,7 @@ namespace MutateNet.Runtime.Source
         {
             TValue found;
             bool exists = dictionary.TryGetValue(key, out found);
-            Window();
+            Window(PlaceOf(dictionary));
             TValue made = exists ? update(key, found) : add(key);
             dictionary[key] = made;
             return made;
@@ -146,7 +167,7 @@ namespace MutateNet.Runtime.Source
         public static bool TryAdd<TKey, TValue>(ConcurrentDictionary<TKey, TValue> dictionary, TKey key, TValue value)
         {
             bool exists = dictionary.ContainsKey(key);
-            Window();
+            Window(PlaceOf(dictionary));
             if (exists)
             {
                 return false;

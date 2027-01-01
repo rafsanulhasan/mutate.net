@@ -171,6 +171,7 @@ public static class MutationEngine
         var keys = new MutantKey[targets.Length][];
         var equivalent = new List<FilteredMutation>?[targets.Length];
         var lazyState = new LazyStaticState[targets.Length];
+        var threaded = new ThreadedCode[targets.Length];
         var parallel = new ParallelOptions { CancellationToken = cancellationToken };
         using (timings.Measure("generate"))
         {
@@ -184,6 +185,7 @@ public static class MutationEngine
                 perTree[i] = MutantGenerator.Generate(tree, model, MutatorCatalog.Default, enabled, equivalent[i], filterEnabled, razor[i], cancellationToken);
                 keys[i] = MutantKeys.Compute(relativePaths[i], perTree[i]);
                 lazyState[i] = LazyStaticState.Find(model, cancellationToken);
+                threaded[i] = new ThreadedCode(tree.GetRoot(cancellationToken));
             });
         }
 
@@ -244,7 +246,7 @@ public static class MutationEngine
             {
                 GeneratedMutation mutation = perTree[i][j] with { LeftOut = LeftOut(tree, razor[i], relativePaths[i], perTree[i][j]) };
                 int id = options.FirstMutantId + mutants.Count;
-                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, lazyState[i].IsKeptFromFilling(mutation.Mutated));
+                Mutant mutant = CreateMutant(id, keys[i][j], relativePaths[i], tree, razor[i], mutation, lazyState[i].IsKeptFromFilling(mutation.Mutated), threaded[i].Contains(mutation.Mutated));
                 mutants.Add(mutant);
                 if (mutation.LeftOut is null)
                 {
@@ -706,7 +708,7 @@ public static class MutationEngine
     private static MemberDeclarationSyntax? MemberOf(SyntaxNode node) =>
         node.FirstAncestorOrSelf<MemberDeclarationSyntax>(m => m is not BaseTypeDeclarationSyntax and not BaseNamespaceDeclarationSyntax);
 
-    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation, bool needsFreshHost)
+    private static Mutant CreateMutant(int id, MutantKey key, string relativePath, SyntaxTree tree, RazorDocument? razor, GeneratedMutation mutation, bool needsFreshHost, bool usesThreads)
     {
         var mutant = new Mutant
         {
@@ -721,6 +723,7 @@ public static class MutationEngine
             RunsOncePerProcess = IsInStaticInitialization(mutation.Mutated),
             Status = MutantStatus.Pending,
             NeedsFreshHost = needsFreshHost || LeftoverTasks.Leaves(mutation.MutatorId),
+            UsesThreads = usesThreads,
         };
         if (mutation.LeftOut is { } reason)
         {
