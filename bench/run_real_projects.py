@@ -89,18 +89,19 @@ def command(tool, project, folder, report, concurrency):
                                                             "--target-framework", framework, "--concurrency", str(concurrency), "-r", "json", "-O", report, *settings]
 
 
-def measure(directory, line, output):
-    """Runs a command with its output in a file, and returns what its processes used."""
+def measure(directory, line, output, settings):
+    """Runs a command with its output in a file and these environment variables added, and returns what its processes used."""
+    environment = {**os.environ, **settings}
     line = [shutil.which(line[0]) or line[0], *line[1:]]
     if os.name != "nt":
         # Straight into the file, so that a long run can be followed.
         with open(output, "w", encoding="utf-8") as file:
-            done = subprocess.run([sys.executable, f"{REPO}/bench/measure_run.py", "--cwd", directory, "--", *line], stdout=subprocess.PIPE, stderr=file, text=True, check=True)
+            done = subprocess.run([sys.executable, f"{REPO}/bench/measure_run.py", "--cwd", directory, "--", *line], stdout=subprocess.PIPE, stderr=file, text=True, check=True, env=environment)
         return json.loads(done.stdout.strip().splitlines()[-1])
     script = ("$c = $env:MUTATE_BENCH_LINE | ConvertFrom-Json; $r = & $c.script -FilePath $c.line[0] -ArgumentList @($c.line | Select-Object -Skip 1) -WorkingDirectory $c.directory; "
               "[IO.File]::WriteAllText($c.output, $r.Output); $r | Select-Object * -ExcludeProperty Output | ConvertTo-Json -Compress")
     call = json.dumps({"script": f"{REPO}/bench/Measure-Run.ps1", "line": line, "directory": directory, "output": output})
-    done = subprocess.run(["pwsh", "-NoProfile", "-Command", script], stdout=subprocess.PIPE, text=True, check=True, env={**os.environ, "MUTATE_BENCH_LINE": call})
+    done = subprocess.run(["pwsh", "-NoProfile", "-Command", script], stdout=subprocess.PIPE, text=True, check=True, env={**environment, "MUTATE_BENCH_LINE": call})
     r = json.loads(done.stdout.strip().splitlines()[-1])
     return {"wallMs": round(r["WallMs"], 1), "cpuMs": round(r["UserCpuMs"] + r["KernelCpuMs"], 1), "peakRssMb": round(r["PeakWorkingSetMb"], 1), "peakCommitMb": round(r["PeakCommitMb"], 1),
             "processes": r["Processes"], "machineCpuMs": round(r["MachineCpuMs"], 1), "baselineCores": round(r["BaselineCores"], 2), "avgCores": round(r["AvgCores"], 2),
@@ -202,7 +203,9 @@ def main():
                 shutil.rmtree(report, ignore_errors=True)
                 os.makedirs(report)
                 directory, line = command(tool, project, folder, report, args.concurrency)
-                result = measure(directory, line, f"{report}/output.txt")
+                # Polly: with MinVer, the copy that Stryker.NET builds gets another assembly version than the tests ask for, and every test process crashes. Polly's own CI turns it off too.
+                settings = project.get("strykerEnvironment", {}) if tool == "stryker" else {}
+                result = measure(directory, line, f"{report}/output.txt", settings)
                 output = open(f"{report}/output.txt", encoding="utf-8", errors="replace").read()
                 entry = {"project": project["name"], "revision": project["revision"], "tool": tool, "run": run, "concurrency": args.concurrency, **result}
                 try:
