@@ -315,8 +315,8 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Multiple(
             () => (survived.Result.Status, survived.Result.KillingTestId, survived.StagesRun).ShouldBe((MutantStatus.Survived, null, 2)),
             () => (killed.Result.Status, killed.Result.KillingTestId).ShouldBe((MutantStatus.Killed, "first")),
-            // The mutant, every test without one, the first run without it, and the project's own order. The next mutant takes that at once.
-            () => RunsWith(platforms, before).ShouldBe(["1:second 1:first", "0:first,second", "0:second 0:first", "1:first,second", "2:first,second"]));
+            // The mutant, every test without one, the first run without it, twice, and the project's own order. The next mutant takes that at once.
+            () => RunsWith(platforms, before).ShouldBe(["1:second 1:first", "0:first,second", "0:second 0:first", "0:second 0:first", "1:first,second", "2:first,second"]));
     }
 
     // In the project "hides" runs before "victim", which then passes with every mutant but the first. It does not reach a mutant itself.
@@ -451,6 +451,59 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => doubtful.ShouldBe(dependsOnOrder ? [1] : []),
             () => after.ShouldBe(dependsOnOrder ? [1] : []),
             () => again.Status.ShouldBe(dependsOnOrder ? MutantStatus.Killed : MutantStatus.Survived));
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)] // once proves nothing: the machine was busy, say
+    [InlineData(2, true)]
+    public async Task A_test_needs_the_projects_order_only_when_it_fails_twice_in_another_one(int failures, bool needsOrder)
+    {
+        int left = 0;
+        var platforms = new FakePlatforms(
+            new FakeTest("a", new() { [1] = 1 }, host =>
+            {
+                host.Hit(3, host.State.Add("set") ? 1 : 0);
+                return TestOutcome.Passed;
+            }),
+            new FakeTest("b", new() { [2] = 1 }, _ => left-- > 0 ? TestOutcome.Failed : TestOutcome.Passed));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        await runner.RunMutantAsync(1, ["a"], s_long, Token);
+        left = failures;
+
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
+
+        doubtful.ShouldBe(needsOrder ? [1] : []);
+    }
+
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public async Task A_killer_that_fails_once_without_the_mutant_does_not_make_the_order_matter(int failures, bool needsOrder)
+    {
+        int left = failures;
+        // "kills" fails only alone in its process, which no run of every test shows.
+        var platforms = new FakePlatforms(
+            new FakeTest("arranges", new() { [1] = 1 }, host =>
+            {
+                host.State.Add("warm");
+                host.Hit(3, host.State.Add("set") ? 1 : 0);
+                return TestOutcome.Passed;
+            }),
+            new FakeTest("kills", new() { [2] = 1 }, host => host.ActiveMutant == 2 || (host.MutantAtStart == 0 && !host.State.Contains("warm") && host.ProcessId > 101 && left-- > 0) ? TestOutcome.Failed : TestOutcome.Passed));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+        await runner.RunMutantAsync(1, ["arranges"], s_long, Token);
+
+        StagedRunResult killed = await runner.RunMutantInStagesAsync(2, [new(["kills"], s_long)], hitLimit: 0, Token);
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
+
+        Assert.Multiple(
+            // Judged in the project's own order either way.
+            () => (killed.Result.Status, killed.Result.KillingTestId).ShouldBe((MutantStatus.Killed, "kills")),
+            () => platforms.Hosts.ShouldContain(h => h.MutantAtStart == 2 && h.Runs[0].Tests == "arranges,kills"),
+            () => doubtful.ShouldBe(needsOrder ? [1] : []));
     }
 
     [Fact]

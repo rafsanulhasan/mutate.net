@@ -92,13 +92,14 @@ when an entry is already there still gets every test. With several test projects
 the project's own order it passes, in the order above it can fail, and that says nothing about the mutant. So a kill in
 a fresh process counts only when its test passes there without the mutant, after the same tests. What a test passed
 after is remembered, so one that kills many mutants is checked a few times, not once per mutant. Once a test fails that
-way, only the likely killers still run first, and everything else runs in a second process in the project's own order.
+way twice, only the likely killers still run first, and everything else runs in a second process in the project's own order.
 Tests that were left out because they do not reach the mutant can matter there too: a test can kill it alone and pass after them.
 So in such a project a kill by some of the tests counts only when the mutant is killed in the project's own order as well. For a likely killer
 that is checked at its first, eighth and 64th kill, and when it fails, all its kills are judged again.
 The same static settings can hide a mutant in a warm process, where an earlier test has already set them. So in such a
 project every mutant that survived in a warm process runs once more in a fresh one, at the end of the run. So does every
 mutant whose verdict is in doubt for another reason, such as a test process that ended before it was checked.
+A test that fails only once does not change any of this, because it may only fail now and then, or when the machine is busy.
 
 **What an earlier mutant left behind** (C# and F#). A mutant can leave a dirty object in a pool, and the next test that
 takes it out fails, whatever mutant is active by then. So in a project with code that runs less often the second time,
