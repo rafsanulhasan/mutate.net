@@ -112,23 +112,7 @@ internal static partial class IlMutationEngine
 
             foreach (MethodDefinition method in type.Methods)
             {
-                SequencePoint? first = method.DebugInformation.SequencePoints.FirstOrDefault(p => !p.IsHidden);
-                if (first is null || documents[first.Document.Url] is not { } tree)
-                {
-                    continue;
-                }
-
-                bool generated = request.IsGenerated(tree);
-                string reportPath = request.ReportPath(tree);
-                if ((request.Mode == IlMutationMode.Generated && !generated) || !request.IsIncluded(tree, reportPath))
-                {
-                    continue;
-                }
-
-                if (Plan(method, request, tree, reportPath, generated, documents) is { } plan)
-                {
-                    plans.Add(plan);
-                }
+                plans.AddRange(Plans(method, request, documents));
             }
         }
 
@@ -197,46 +181,88 @@ internal static partial class IlMutationEngine
         return type.Namespace == "MutateNet.Runtime";
     }
 
-    /// <summary>A method with sites to mutate, before ids are assigned.</summary>
-    private sealed record MethodPlan(MethodDefinition Method, SyntaxTree Tree, string ReportPath, bool Generated, List<IlSite> Sites, Dictionary<Instruction, SequencePoint> Points);
+    /// <summary>A method's sites to mutate in one file, before ids are assigned.</summary>
+    private sealed record MethodPlan(MethodDefinition Method, MutantKey BodyHash, SyntaxTree Tree, string ReportPath, bool Generated, List<IlSite> Sites, Dictionary<Instruction, SequencePoint> Points);
 
-    private static MethodPlan? Plan(MethodDefinition method, IlRewriteRequest request, SyntaxTree tree, string reportPath, bool generated, Dictionary<string, SyntaxTree?> documents)
+    /// <summary>
+    /// The sites of a method, for each file it is from. Most methods are from one. The static constructor of a partial class holds the initializers of
+    /// every file of the class.
+    /// </summary>
+    private static List<MethodPlan> Plans(MethodDefinition method, IlRewriteRequest request, Dictionary<string, SyntaxTree?> documents)
     {
+        var plans = new List<MethodPlan>();
+        SyntaxTree[] trees = [.. method.DebugInformation.SequencePoints.Where(p => !p.IsHidden).Select(p => documents[p.Document.Url]).OfType<SyntaxTree>().Distinct()
+            .Where(t => (request.Mode != IlMutationMode.Generated || request.IsGenerated(t)) && request.IsIncluded(t, request.ReportPath(t)))];
+        if (trees.Length == 0)
+        {
+            return plans;
+        }
+
         MethodBody body = method.Body;
         body.SimplifyMacros();
 
         // Each instruction belongs to the last sequence point at or before it; hidden ones mark compiler plumbing.
         IDictionary<Instruction, SequencePoint> mapping = method.DebugInformation.GetSequencePointMapping();
-        var pointOf = new Dictionary<Instruction, SequencePoint>();
-        SequencePoint? current = null;
-        foreach (Instruction instruction in body.Instructions)
+        MutantKey bodyHash = BodyHash(body);
+        foreach (SyntaxTree tree in trees)
         {
-            if (mapping.TryGetValue(instruction, out SequencePoint? point))
+            var pointOf = new Dictionary<Instruction, SequencePoint>();
+            SequencePoint? current = null;
+            foreach (Instruction instruction in body.Instructions)
             {
-                current = point;
+                if (mapping.TryGetValue(instruction, out SequencePoint? point))
+                {
+                    current = point;
+                }
+
+                if (current is { IsHidden: false } && documents[current.Document.Url] == tree)
+                {
+                    pointOf[instruction] = current;
+                }
+                else if (instruction.OpCode.Code is Code.Brtrue or Code.Brfalse && instruction.Previous is { OpCode.Code: Code.Ldloc } load
+                    && load.Previous is { OpCode.Code: Code.Stloc } store && store.Operand == load.Operand && pointOf.TryGetValue(store, out SequencePoint? condition))
+                {
+                    // A debug build stores an if's condition in a local, then branches on it under a hidden sequence
+                    // point: the branch belongs to the condition's statement.
+                    pointOf[instruction] = condition;
+                }
             }
 
-            if (current is { IsHidden: false } && documents[current.Document.Url] == tree)
+            List<IlSite> sites = IlMutators.FindSites(method, pointOf.ContainsKey, request.Enabled);
+            if (sites.Count > 0)
             {
-                pointOf[instruction] = current;
-            }
-            else if (instruction.OpCode.Code is Code.Brtrue or Code.Brfalse && instruction.Previous is { OpCode.Code: Code.Ldloc } load
-                && load.Previous is { OpCode.Code: Code.Stloc } store && store.Operand == load.Operand && pointOf.TryGetValue(store, out SequencePoint? condition))
-            {
-                // A debug build stores an if's condition in a local, then branches on it under a hidden sequence
-                // point: the branch belongs to the condition's statement.
-                pointOf[instruction] = condition;
+                plans.Add(new MethodPlan(method, bodyHash, tree, request.ReportPath(tree), request.IsGenerated(tree), sites, pointOf));
             }
         }
 
-        List<IlSite> sites = IlMutators.FindSites(method, pointOf.ContainsKey, request.Enabled);
-        if (sites.Count == 0)
+        body.OptimizeMacros();
+        return plans;
+    }
+
+    /// <summary>
+    /// Whether the site asks if a field was filled already (<c>_table ??= Load()</c>, <c>if (!s_ready) { s_ready = true; ... }</c>): its mutants only show in a
+    /// process that has not filled it. Here that counts for instance fields too, since generated code keeps them in objects that the whole process shares.
+    /// </summary>
+    private static bool AsksWhetherFilled(MethodDefinition method, IlSite site)
+    {
+        if (site.Instructions[0].OpCode.Code is not (Code.Brtrue or Code.Brfalse or Code.Ceq or Code.Cgt_Un))
         {
-            body.OptimizeMacros();
-            return null;
+            return false;
         }
 
-        return new MethodPlan(method, tree, reportPath, generated, sites, pointOf);
+        // Back over the comparison with null, zero or false, and over the local where a debug build keeps it.
+        Instruction? before = site.Instructions[0].Previous;
+        while (before is not null && (before.OpCode.Code is Code.Dup or Code.Ldnull or Code.Ceq or Code.Cgt_Un or Code.Stloc or Code.Nop
+            || before is { OpCode.Code: Code.Ldc_I4, Operand: 0 } or { Operand: MethodReference { Name: "get_HasValue" } }
+            || (before.OpCode.Code == Code.Ldloc && before.Previous is { OpCode.Code: Code.Stloc } store && store.Operand == before.Operand)))
+        {
+            before = before.Previous;
+        }
+
+        // The locals of an async method or an iterator are fields too, of an object that one call has for itself.
+        return before is { OpCode.Code: Code.Ldfld or Code.Ldsfld or Code.Ldflda or Code.Ldsflda, Operand: FieldReference field }
+            && !field.DeclaringType.Name.Contains(">d__", StringComparison.Ordinal)
+            && method.Body.Instructions.Any(i => i.OpCode.Code is Code.Stfld or Code.Stsfld && i.Operand is FieldReference stored && stored.FullName == field.FullName);
     }
 
     private static int Place(MethodPlan plan, MethodDefinition isActive, int nextId, List<Mutant> mutants)
@@ -244,7 +270,7 @@ internal static partial class IlMutationEngine
         MethodDefinition method = plan.Method;
         MethodBody body = method.Body;
         string reportPath = plan.ReportPath;
-        MutantKey bodyHash = BodyHash(body);
+        body.SimplifyMacros();
         SourceText text = plan.Tree.GetText();
         bool runsOnce = (method.IsConstructor && method.IsStatic)
             || method.CustomAttributes.Any(a => a.AttributeType.FullName == "System.Runtime.CompilerServices.ModuleInitializerAttribute");
@@ -252,6 +278,7 @@ internal static partial class IlMutationEngine
         foreach (IlSite site in plan.Sites)
         {
             SequencePoint point = plan.Points[site.Instructions[0]];
+            bool needsFreshHost = AsksWhetherFilled(method, site);
             var ids = new int[site.Candidates.Count];
             for (int c = 0; c < site.Candidates.Count; c++)
             {
@@ -263,7 +290,7 @@ internal static partial class IlMutationEngine
                     Key = MutantKeyBuilder.Create()
                         .Append(reportPath)
                         .Append(Stable(method.FullName))
-                        .Append(bodyHash.ToString())
+                        .Append(plan.BodyHash.ToString())
                         .Append(candidate.MutatorId)
                         .Append(site.Index)
                         .Append(site.Instructions.Length)
@@ -275,6 +302,7 @@ internal static partial class IlMutationEngine
                     OriginalText = candidate.OriginalText,
                     ReplacementText = candidate.ReplacementText,
                     RunsOncePerProcess = runsOnce,
+                    NeedsFreshHost = needsFreshHost,
                     Origin = "il",
                 });
             }

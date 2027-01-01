@@ -54,12 +54,13 @@ public static class ProjectLoader
         {
             CSharpCompilation rebuilt = InputsCache.Rebuild(cached, cancellationToken);
             var written = new HashSet<string>(cached.Sources, StringComparer.Ordinal);
-            return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, rebuilt, [])
+            HashSet<string> output = rebuilt.SyntaxTrees.Select(t => t.FilePath).Where(p => !written.Contains(p)).ToHashSet(StringComparer.Ordinal);
+            return new LoadedProject(cached.ProjectName, fullPath, cached.AssemblyName, cached.OutputPath, InOneOrder(rebuilt, output), [])
             {
                 FromCache = true,
                 TargetFramework = cached.TargetFramework,
                 TargetFrameworks = cached.TargetFrameworks,
-                GeneratorOutput = rebuilt.SyntaxTrees.Select(t => t.FilePath).Where(p => !written.Contains(p)).ToHashSet(StringComparer.Ordinal),
+                GeneratorOutput = output,
             };
         }
 
@@ -118,6 +119,18 @@ public static class ProjectLoader
     internal static string NameOf(Project project) =>
         FrameworkOf(project) is { } framework ? project.Name[..^(framework.Length + 2)] : project.Name;
 
+    /// <summary>
+    /// The compilation with the generators' files last, by name. A workspace hands them over in another order every time, and the order of the files of a
+    /// partial class decides the order of its static initializers and the names of its lambdas, which keys of IL mutants hold.
+    /// </summary>
+    internal static CSharpCompilation InOneOrder(CSharpCompilation compilation, IReadOnlySet<string> generatorOutput)
+    {
+        // Only the last three parts are the same however the project was loaded: the generator's assembly, its type and the file.
+        SyntaxTree[] generated = [.. compilation.SyntaxTrees.Where(t => generatorOutput.Contains(t.FilePath))];
+        return compilation.RemoveSyntaxTrees(generated).AddSyntaxTrees(generated
+            .OrderBy(t => string.Join('/', t.FilePath.Split('/', '\\')[^Math.Min(3, t.FilePath.Split('/', '\\').Length)..]), StringComparer.Ordinal));
+    }
+
     private static string? FrameworkOf(Project project) =>
         project.Name.EndsWith(')') && project.Name.LastIndexOf('(') is > 0 and int open && TargetFramework.TryParse(project.Name[(open + 1)..^1], out _)
             ? project.Name[(open + 1)..^1]
@@ -142,15 +155,16 @@ public static class ProjectLoader
         }
 
         IEnumerable<SourceGeneratedDocument> generated = await project.GetSourceGeneratedDocumentsAsync(cancellationToken);
+        HashSet<string> output = generated.Select(d => d.FilePath).OfType<string>().ToHashSet(StringComparer.Ordinal);
         return new LoadedProject(
             NameOf(project),
             fullPath,
             project.AssemblyName,
             project.OutputFilePath,
-            compilation,
+            InOneOrder(compilation, output),
             [.. warnings])
         {
-            GeneratorOutput = generated.Select(d => d.FilePath).OfType<string>().ToHashSet(StringComparer.Ordinal),
+            GeneratorOutput = output,
             TargetFramework = framework,
             TargetFrameworks = frameworks,
         };

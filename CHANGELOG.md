@@ -80,6 +80,9 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C#, `--il generated`: the same mutants and the same verdicts in every run. The files from source generators came in another order each time. So the static constructor of a class
+  from several files was mutated for only one of them, and verdicts were not reused. A mutant that turns the check of a filled cache around (`_customer ??= ...`) survived when an earlier
+  test had filled it; now it runs in a fresh process.
 - C# and F#: a mutant with a test process of its own could be killed by a test that fails there without the mutant too, because the tests run in another order there and one of them
   changed static settings that another expects (206 of Mapster's 4,689 verdicts differed between two runs). Such a kill now counts only when the test passes without the mutant after
   the same tests; otherwise the mutant is tested in an order in which all tests pass. In such a project, a mutant that survives in a warm test process also runs once more in a

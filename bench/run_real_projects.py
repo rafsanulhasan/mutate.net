@@ -14,6 +14,7 @@ The clones and reports go to MUTATE_BENCH_WORK, or ~/mutate-real.
 """
 import argparse
 import collections
+import datetime
 import json
 import os
 import re
@@ -46,6 +47,12 @@ def clone(project, tool):
         settings["sdk"]["rollForward"] = project["sdkRollForward"]
         with open(f"{folder}/global.json", "w", encoding="utf-8") as file:
             json.dump(settings, file)
+    for path, line in project.get("thisYear", {}).items():
+        # Examples in the project's documentation that its tests compare with today's date, and that only pass in the year they were written.
+        with open(f"{folder}/{path}", encoding="utf-8", newline="") as file:
+            text = file.read()
+        with open(f"{folder}/{path}", "w", encoding="utf-8", newline="") as file:
+            file.write(re.sub(f"^{line}(?=\\r?$)", str(datetime.date.today().year), text, flags=re.MULTILINE))
     if "quiet" in project:
         # Hints that only a newer SDK has, and that the project makes errors of.
         with open(f"{folder}/.editorconfig", "a", encoding="utf-8") as file:
@@ -75,6 +82,9 @@ def command(tool, project, folder, report, concurrency):
         with open(f"{report}/stryker-config.json", "w", encoding="utf-8") as file:
             json.dump({"stryker-config": {"test-case-filter": f"FullyQualifiedName!~{without}"}}, file)
         settings = ["-f", f"{report}/stryker-config.json"]
+    if project.get("testingPlatform"):
+        # Stryker.NET uses VSTest unless told otherwise, and then finds no tests in such a project.
+        settings += ["--test-runner", "mtp"]
     return os.path.dirname(f"{folder}/{project['tests']}"), ["dotnet-stryker", "--skip-version-check", "-p", os.path.basename(project["project"]),
                                                             "--target-framework", framework, "--concurrency", str(concurrency), "-r", "json", "-O", report, *settings]
 
