@@ -200,7 +200,9 @@ Bank are three runs.
   C++ and 81.4% in PHP, next to Mull's 80.1% and 82.9% and Infection's 81.0%, with other mutants.
 - PIT, Mull and Infection make fewer mutants, each with its default mutators. mutate.net has every kind of mutant that Infection makes by default
   ([php.md](php.md#mutators)). The PHP errors that Infection reports are counted as kills here.
-- **The score was the same in all three runs of mutate.net, in every language and on both samples,** but for the Bank in Python (up to 2 of 9,176 mutants) and in C++ (1 of 2,511).
+- **Nearly every verdict was the same in all runs of mutate.net.** Go, Java and PHP had no difference on the Bank. In Python 2 of 9,176 mutants changed and in C 1 of 3,474, all in the ranking of the
+  customers with the largest contracts: for equal amounts the sample sorts by customer id, and its tests use random ids, so it is chance whether a test sees the changed order. These
+  samples ran five times instead of three.
 
 **Processes are added when tests wait.** Outside .NET, mutate.net starts with half as many processes as there are cores, 2 here. It then
 looks at the cores every second and adds processes when they sit idle, up to twice the cores, or one per core for
