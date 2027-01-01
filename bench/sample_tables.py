@@ -22,8 +22,7 @@ TOOLS = {"mutate": "**mutate.net**", "stryker": "Stryker.NET 5.2.0", "mutato": "
          "cargo-mutants": "cargo-mutants 27.1.0", "gremlins": "Gremlins 0.9.2", "mutmut": "mutmut 3.10.0", "pit": "PIT 1.24.0",
          "infection": "Infection 0.35.16", "mull": "Mull 0.40.0"}
 BLIND = {"mull", "infection"}  # They leave out mutants that no test covers, and do not say how many.
-PARTS = [("calculator", "calculator", ""), ("bank-application", "bank", " `Bank.Application`"), ("bank-domain", "bank", " `Bank.Domain`"),
-         ("bank-infrastructure", "bank", " `Bank.Infrastructure`"), ("bank", "bank", ""), ("react", "bank", " React module"), ("angular", "bank", " Angular module")]
+PARTS = [("calculator", "calculator", ""), ("bank", "bank", ""), ("react", "bank", " React module"), ("angular", "bank", " Angular module")]
 
 
 def duration(ms):
@@ -67,7 +66,7 @@ def readme(rows):
         for language, title in LANGUAGES:
             for part, of, suffix in PARTS:
                 own = rows.get(f"{language}-{part}-all-mutate")
-                if of != sample or own is None or part in ("bank-domain", "bank-infrastructure"):
+                if of != sample or own is None:
                     continue
                 tool, other = next(((t, rows[f"{language}-{part}-all-{t}"]) for t in TOOLS if t != "mutate" and f"{language}-{part}-all-{t}" in rows), (None, None))
                 cells = f"{TOOLS[tool]}: {details(other, tool)} | **{other.wall / own.wall:.1f}×**" if other else " | "
