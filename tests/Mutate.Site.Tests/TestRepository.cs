@@ -44,18 +44,18 @@ internal sealed class TestRepository : IDisposable
     public const string Benchmarks = """
         # Benchmarks
 
-        | Language | Tool | Mutants | Killed | Wall time |
+        | Project | Tool | Mutants | Killed | Wall time |
         | --- | --- | ---: | ---: | ---: |
         | C# | **mutate.net** | 9 | 8 | **7 s** |
         | C# | Stryker.NET 5.2.0 | 30 | 20 | 1 min 20 s |
 
-        | Language | Tool | Mutants | Killed | Wall time |
+        | Project | Tool | Mutants | Killed | Wall time |
         | --- | --- | ---: | ---: | ---: |
         | C# | Stryker.NET 5.2.0 | 300 | 200 | 4 min |
 
         An older one:
 
-        | Language | Tool | Mutants | Killed | Wall time |
+        | Project | Tool | Mutants | Killed | Wall time |
         | --- | --- | ---: | ---: | ---: |
         | C# | Stryker.NET 4 | 1 | 1 | 99 min |
 

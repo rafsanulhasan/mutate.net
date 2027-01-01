@@ -42,12 +42,12 @@ internal static partial class Facts
     /// <summary>The three .NET tools on a sample in C# and in F#, with its unit and integration tests. The tables with Stryker.NET only say the language: <paramref name="table"/> is which of them has the sample.</summary>
     private static string Speed(string root, string sample, int table)
     {
-        const string file = "docs/benchmarks.md", project = "Project and tests", language = "Language", first = "First run", wall = "Wall time";
+        const string file = "docs/benchmarks.md", project = "Project and tests", single = "Project", first = "First run", wall = "Wall time";
         MarkdownTable.Row[] nextToMutato = MarkdownTable.Rows(root, file, project, Tool, Killed, Mutants, first);
-        MarkdownTable.Row[] nextToStryker = MarkdownTable.Rows(root, file, language, Tool, Killed, Mutants, wall);
+        MarkdownTable.Row[] nextToStryker = MarkdownTable.Rows(root, file, single, Tool, Killed, Mutants, wall);
         Run CSharp(string tool) => Read(nextToMutato, project, $"{sample}, C#, unit and integration", tool, first);
         Run FSharp(string tool) => Read(nextToMutato, project, $"{sample}, F#, unit and integration", tool, first);
-        return Bars("C#", CSharp(Ours), CSharp(Mutato), Read(nextToStryker, language, "C#", Stryker, wall, table)) + Bars("F#", FSharp(Ours), FSharp(Mutato), null);
+        return Bars("C#", CSharp(Ours), CSharp(Mutato), Read(nextToStryker, single, "C#", Stryker, wall, table)) + Bars("F#", FSharp(Ours), FSharp(Mutato), null);
     }
 
     private static Run Read(MarkdownTable.Row[] rows, string column, string name, string tool, string time, int skip = 0)
