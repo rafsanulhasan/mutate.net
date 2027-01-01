@@ -128,24 +128,26 @@ mutate.net is faster than the established tool of each language here, except Mul
 Killed and survived counts, ranges, CPU, memory, F#, Angular, Blazor and every test framework are in
 [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
-#### Why the Bank's score is 81% here and 76% with Stryker.NET
+#### Why the Bank's score is 80% here and 76% with Stryker.NET
 
-Compared mutant by mutant on 2026-12-29, on `Bank.Application` with all 453 tests (Stryker.NET 5.2.0 on Microsoft.Testing.Platform, and the code of
-preview9): 81.1% of 3,473 mutants against 75.8% of 2,550. The verdicts are not what makes the difference:
+Compared mutant by mutant on the whole C# Bank with all tests (Stryker.NET 5.2.0 on Microsoft.Testing.Platform, and the final code of preview9):
+79.8% of 4,652 mutants against 76.4% of 3,164.
 
 | Mutants | Number | Score, mutate.net | Score, Stryker.NET |
 | --- | ---: | ---: | ---: |
-| Tested by both tools | 2,430 | 75.4% | 74.9% |
-| Tested by mutate.net, left out by Stryker.NET (almost all "removed by block already covered") | 171 | 93.6% | |
-| Only made by mutate.net | 872 | 94.5% | |
-| Only made by Stryker.NET | 120 | | 94.2% |
+| Tested by both tools | 2,956 | 73.6% | 75.7% |
+| Tested by mutate.net, left out by Stryker.NET (158 of them "removed by block already covered") | 168 | 91.1% | |
+| Only made by mutate.net | 1,528 | 90.5% | |
+| Only made by Stryker.NET | 208 | | 86.1% |
 
-- **The same mutant gets the same verdict in 2,417 of 2,430 cases** (eight of them reach a hit limit in mutate.net and count as killed). The other 13 survive in
-  Stryker.NET and are killed here. All 13 empty a text in a `static` field, such as `"TER11"` in the list of product codes. For two of them the change was
-  made by hand, and the integration tests failed both times.
-- **mutate.net makes 872 mutants that Stryker.NET does not**, and tests find most of them: 534 replace or negate a condition, 138 remove a whole block and
-  return a default value, 93 turn `>` into `<=` or `<` into `>=`. They raise the score.
-- **Stryker.NET makes 105 mutants that mutate.net leaves out by default**, `<` to `>` and the like. They are in the `strong` profile.
+- **The same mutant gets the same verdict in 2,870 of 2,956 cases. We made 85 of the other 86 changes by hand, and mutate.net was right each time.**
+  - 74 are killed for Stryker.NET and survive here. With these changes made by hand, every test that the tools ran still passes. Stryker.NET names tests of the web
+    pages in `Bank.BackOffice.Tests` for nearly all of them. One example is an emptied `"SEK"` in the list of currencies, which fails the search for a customer's name there.
+  - 11 in the pages of `Bank.BackOffice` are killed here and "not covered" for Stryker.NET. Made by hand one at a time, each of them fails a test.
+  - The last one turns `ConfigureAwait(false)` into `true`. mutate.net makes sure that the code then really resumes on the caller's context, so a test can notice it.
+- **mutate.net makes 1,528 mutants that Stryker.NET does not**, and tests find most of them: 745 replace or negate a condition, 189 remove a whole block,
+  146 turn `>` into `<=` or `<` into `>=`. They raise the score.
+- **Stryker.NET makes 208 mutants that mutate.net leaves out by default**, 173 of them `<` to `>` and the like. They are in the `strong` profile.
 
 So a score of one tool says nothing next to a score of the other. Compare a project with its own earlier runs.
 
