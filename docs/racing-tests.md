@@ -22,7 +22,7 @@ A verdict that changes from run to run moves the score a little, can turn a buil
 the same dictionary, or the same number, ends the wait. Up to Preview 8 any thread did, so a test that ran beside the right one could close the window too early. For `Exchange` and
 `CompareExchange` of types other than whole numbers, it is any thread that updates something of the same type.
 
-**It looks at such survivors once more, with pauses.** At the end of the run, every survivor in code that works with threads is tested again in a fresh test process. There
+**It looks at such survivors once more, with pauses.** At the end of the run, every other survivor in code that works with threads is tested again in a fresh test process. There
 each thread gives way to the others (`Thread.Yield`) whenever it reaches the mutant, so that they come between its steps. When a test fails:
 
 1. the same tests run three more times with the same pauses and the **original** code;
@@ -64,4 +64,8 @@ A wrong guess costs one more run of a survivor's tests. It never changes a verdi
 ## What can still change
 
 Pauses help where threads meet **at** the mutant. A mutant that changes **when** something runs can still get another verdict, for example one that removes the call that starts a
-background task while the test looks at the result. Two such mutants are left in Polly ([both](real-projects.md#verdicts-that-differ)). The cure is in the test: wait for the task, not for a time.
+background task while the test looks at the result. Two such mutants are left in Polly ([both](real-projects.md#verdicts-that-differ)). The Bank has one as well: when the withdrawal in
+`AccountService.cs` resumes on the caller's context, its result comes a moment after the form was submitted. The test `A_withdrawal_takes_money_out` looks at once and nearly always fails,
+but on a busy machine the result can be there first. It was killed in one of two whole runs and in 6 of 6 runs on its own.
+
+The cure is in the test: wait for the result, not for a time.

@@ -20,8 +20,9 @@ internal sealed class PausedLook(ITestRunner runner)
     /// <summary>Whether the mutant was found this way.</summary>
     public static bool Found(Mutant mutant) => mutant is { Status: MutantStatus.Killed, StatusReason: Reason };
 
-    /// <summary>Whether the mutant still needs this look.</summary>
-    public bool Needs(Mutant mutant) => mutant is { Status: MutantStatus.Survived, UsesThreads: true } && runner.CanPause;
+    /// <summary>Whether the mutant still needs this look. The property.parallel.* mutants wait for a second thread themselves, and longer than a pause.</summary>
+    public bool Needs(Mutant mutant) =>
+        mutant is { Status: MutantStatus.Survived, UsesThreads: true } && !mutant.MutatorId.StartsWith("property.parallel.", StringComparison.Ordinal) && runner.CanPause;
 
     /// <summary>
     /// The kill, or that it survived. Anything else says nothing about the mutant: its tests passed without the pauses, so a stop or a

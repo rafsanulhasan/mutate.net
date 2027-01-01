@@ -15,11 +15,11 @@ public sealed class PausedLookTests : IDisposable
 
     private static TimeSpan Ms(double ms) => TimeSpan.FromMilliseconds(ms);
 
-    private static Mutant M(int id, bool threads = true) => new()
+    private static Mutant M(int id, bool threads = true, string mutator = "eq.ne-to-eq") => new()
     {
         Id = id,
         Key = MutantKeyBuilder.Create().Append(id).Build(),
-        MutatorId = "eq.ne-to-eq",
+        MutatorId = mutator,
         Description = "!= to ==",
         FilePath = "Account.cs",
         Location = default,
@@ -130,6 +130,19 @@ public sealed class PausedLookTests : IDisposable
             () => _paused.Select(c => c.Mutant).Distinct().Order().ShouldBe([3, 4]),
             () => reports.Where(r => r.Pausing is not null).ShouldBe([(2, null), (2, 3)]),
             () => timings["paused look"]!.Count.ShouldBe(2));
+    }
+
+    [Fact]
+    public async Task A_mutant_that_waits_for_a_second_thread_itself_needs_no_pauses()
+    {
+        Mutant mutant = M(1, mutator: "property.parallel.check-then-act");
+
+        await RunAsync([mutant], Runner([T("a", 1)], c => RacesIn(1, c)));
+
+        Assert.Multiple(
+            () => mutant.Status.ShouldBe(MutantStatus.Survived),
+            () => _paused.ShouldBeEmpty(),
+            () => Stored(mutant).ShouldBeTrue());
     }
 
     [Fact]
