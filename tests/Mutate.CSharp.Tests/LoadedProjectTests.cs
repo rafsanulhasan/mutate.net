@@ -52,6 +52,38 @@ public sealed class LoadedProjectTests
     }
 
     [Theory]
+    [InlineData("App.AssemblyInfo.cs", true, true)]
+    [InlineData(".NETCoreApp,Version=v10.0.AssemblyAttributes.cs", true, true)]
+    [InlineData("App.AssemblyInfo.cs", false, false)] // a project without pages in others
+    [InlineData("Program.cs", true, false)] // nothing says where the build writes
+    public void The_projects_that_bring_pages_along_are_named_as_in_a_build(string sibling, bool written, bool named)
+    {
+        string folder = Directory.CreateTempSubdirectory("mutate-parts-").FullName;
+        try
+        {
+            string parts = Path.Combine(folder, "App.MvcApplicationPartsAssemblyInfo.cs");
+            if (written)
+            {
+                File.WriteAllText(parts, "[assembly: System.Reflection.AssemblyMetadata(\"part\", \"Pages\")]");
+            }
+
+            CSharpCompilation compilation = TestCompiler.Compile([("class P;", "P.cs"), ("", Path.Combine(folder, sibling))]).WithAssemblyName("App");
+
+            CSharpCompilation once = ProjectLoader.WithApplicationParts(compilation);
+            CSharpCompilation twice = Should.NotThrow(() => ProjectLoader.WithApplicationParts(once));
+
+            Assert.Multiple(
+                () => once.SyntaxTrees.Count(t => t.FilePath == parts).ShouldBe(named ? 1 : 0),
+                () => once.Assembly.GetAttributes().Length.ShouldBe(named ? 1 : 0),
+                () => twice.ShouldBeSameAs(once));
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Theory]
     [InlineData("A.g.cs")]
     [InlineData("Type/A.g.cs")]
     public void A_generated_file_with_a_short_path_can_be_ordered_too(string path)

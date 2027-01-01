@@ -67,7 +67,7 @@ no dates.
 | [9.3 One score rule](#93-one-score-rule) | What a timeout and a hit limit count as | 15 | done ([PR 150](https://github.com/rafsanulhasan/mutate.net/pull/150), [151](https://github.com/rafsanulhasan/mutate.net/pull/151)) |
 | [9.4 Mutants and settings](#94-mutants-and-settings) | The last mutants and settings before the freeze | 13, 14, 16 | done ([PR 153](https://github.com/rafsanulhasan/mutate.net/pull/153)) |
 | [9.5 Speed and memory](#95-speed-and-memory) | Vitest, small C# projects on Windows, loading large projects | 7, 11 | done, one target missed ([PR 152](https://github.com/rafsanulhasan/mutate.net/pull/152)) |
-| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | in progress ([PR 156](https://github.com/rafsanulhasan/mutate.net/pull/156) to [171](https://github.com/rafsanulhasan/mutate.net/pull/171)), [what is left](#96-proof-and-freeze) |
+| [9.6 Proof and freeze](#96-proof-and-freeze) | Real projects, all benchmarks, then the freeze | 4, 8, 9, 12 | in progress ([PR 156](https://github.com/rafsanulhasan/mutate.net/pull/156) to [177](https://github.com/rafsanulhasan/mutate.net/pull/177)), [what is left](#96-proof-and-freeze) |
 
 Also in Preview 9, outside the six milestones:
 
@@ -360,11 +360,11 @@ Where it stands:
 | Part | What | Status |
 | --- | --- | --- |
 | Freeze | The score, command line, settings, report format and mutator names are [listed, and a test checks each list](../stability.md). The same page has the support level of every language and what changed in the score. | done ([PR 156](https://github.com/rafsanulhasan/mutate.net/pull/156)) |
-| Real projects: verdicts | Five open-source projects showed faults that the samples did not: wrong kills, crashes, endless waits, full memory. [What they found](../real-projects.md#what-they-found) is fixed. | done ([PR 158](https://github.com/rafsanulhasan/mutate.net/pull/158) to [170](https://github.com/rafsanulhasan/mutate.net/pull/170)) |
+| Real projects: verdicts | Five open-source projects showed faults that the samples did not: wrong kills, crashes, endless waits, full memory. [What they found](../real-projects.md#what-they-found) is fixed. The last runs showed three more: a crash that hid a kill, a kill by what an earlier test had left behind, and mutants of generated code that changed from run to run. | done ([PR 158](https://github.com/rafsanulhasan/mutate.net/pull/158) to [177](https://github.com/rafsanulhasan/mutate.net/pull/177)) |
 | Mutants that never end | A memory limit, a larger stack, and shorter waits: [what Preview 9 made better](../loop-detection.md#what-preview-9-made-better). | done |
-| Samples | Every tool three times on the Calculator and the Bank, [in every language](../benchmarks.md#the-two-samples-in-every-language). | done ([PR 169](https://github.com/rafsanulhasan/mutate.net/pull/169)); the .NET runs are repeated with the last speed change |
-| Speed on large projects | Mutato was 6 to 27 times as fast on the five projects. They now take 160 s to 26 min instead of 5 to 37 min; [what changed](../performance.md#large-real-projects). | done ([PR 171](https://github.com/rafsanulhasan/mutate.net/pull/171) and the one after it) |
-| Real projects: times | mutate.net, Mutato and Stryker.NET on the five projects, with the final code. | in progress |
+| Samples | Every tool three times on the Calculator and the Bank, [in every language](../benchmarks.md#the-two-samples-in-every-language). | done ([PR 169](https://github.com/rafsanulhasan/mutate.net/pull/169)), and mutate.net again with the final code |
+| Speed on large projects | Mutato was 6 to 27 times as fast on the five projects. They now take 3 to 23 min instead of 5 to 38 min, and Mutato is 2.4 to 15 times as fast; [what changed](../performance.md#large-real-projects). | done ([PR 171](https://github.com/rafsanulhasan/mutate.net/pull/171), [173](https://github.com/rafsanulhasan/mutate.net/pull/173)) |
+| Real projects: times | mutate.net, Mutato and Stryker.NET [on the five projects](../comparison.md#three-tools-on-five-open-source-projects), with the final code. | done on Linux; Windows in progress |
 | All of mutate.net with three tools | Every project of mutate.net on Windows. | in progress |
 | Installing | Installing, upgrading and removing on Linux and Windows: [what was tested](../installation.md#what-was-tested). | done |
 

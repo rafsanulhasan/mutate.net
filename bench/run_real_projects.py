@@ -202,7 +202,12 @@ def main():
                 shutil.rmtree(report, ignore_errors=True)
                 os.makedirs(report)
                 directory, line = command(tool, project, folder, report, args.concurrency)
+                # What the project's own build sets for Stryker.NET (Polly: https://github.com/stryker-mutator/stryker-net/issues/3094).
+                extra = project.get("strykerEnvironment", {}) if tool == "stryker" else {}
+                os.environ.update(extra)
                 result = measure(directory, line, f"{report}/output.txt")
+                for name in extra:
+                    del os.environ[name]
                 output = open(f"{report}/output.txt", encoding="utf-8", errors="replace").read()
                 entry = {"project": project["name"], "revision": project["revision"], "tool": tool, "run": run, "concurrency": args.concurrency, **result}
                 try:
