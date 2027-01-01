@@ -204,10 +204,12 @@ public sealed class IlEngineTests
 
         Assert.Equal(
             [
+                "% report/src/D.cs (9,9)-(9,22) 0 0",
                 "* report/src/C.cs (500,37)-(500,42) 0 0",
                 "- report/src/C.cs (4,9)-(4,16) 0 0",
                 "2 report/src/C.cs (500,37)-(500,42) 0 0",
                 "4 report/src/C.cs (4,9)-(4,16) 0 0",
+                "5 report/src/D.cs (9,9)-(9,22) 0 0",
             ],
             result.Mutants.Select(m => $"{m.OriginalText} {m.FilePath} ({m.Location.StartLine},{m.Location.StartColumn})-({m.Location.EndLine},{m.Location.EndColumn}) {m.Location.SpanStart} {m.Location.SpanLength}").Order(StringComparer.Ordinal));
     }
@@ -390,5 +392,78 @@ public sealed class IlEngineTests
 
         Assert.Equal(["A.cs"], result.Mutants.Select(m => m.FilePath));
         Assert.Empty(result.SourceTexts); // hand-written: the reports read the file itself
+    }
+
+    private const string FirstPart = "public static partial class C { public static readonly string One = \"one\"; }";
+    private const string SecondPart = "public static partial class C { public static readonly string Two = \"two\"; public static readonly string Three = \"three\"; }";
+
+    [Theory]
+    [InlineData(new string[0], new[] { "A.cs \"one\"", "B.cs \"two\"", "B.cs \"three\"" })]
+    [InlineData(new[] { "A.cs" }, new[] { "B.cs \"two\"", "B.cs \"three\"" })]
+    [InlineData(new[] { "B.cs" }, new[] { "A.cs \"one\"" })]
+    [InlineData(new[] { "A.cs", "B.cs" }, new string[0])]
+    public void A_static_constructor_is_mutated_for_every_file_its_initializers_are_in(string[] excluded, string[] expected)
+    {
+        CSharpMutationResult result = TestCompiler.Mutate(TestCompiler.Compile([(FirstPart, "A.cs"), (SecondPart, "B.cs")]), new CSharpMutationOptions
+        {
+            IlMutation = IlMutationMode.All,
+            GeneratorOutput = new HashSet<string>(),
+            Filter = new MutationFilter { ExcludeFiles = excluded },
+        });
+
+        Assert.Multiple(
+            () => result.Mutants.Select(m => $"{m.FilePath} {m.OriginalText}").ShouldBe(expected),
+            () => result.Mutants.ShouldAllBe(m => m.RunsOncePerProcess),
+            () => result.Mutants.Select(m => m.Id).ShouldBe(Enumerable.Range(1, expected.Length)),
+            () => result.Mutants.Select(m => m.Key).Distinct().Count().ShouldBe(expected.Length),
+            () => result.UnresolvedErrors.ShouldBeEmpty());
+    }
+
+    [Fact]
+    public void Mutants_of_one_static_constructor_from_two_files_each_change_their_own_field()
+    {
+        CSharpMutationResult result = MutateIl(TestCompiler.Compile([(FirstPart, "A.cs"), (SecondPart, "B.cs")]));
+
+        string[] fields = ["One", "Two", "Three"];
+        foreach (Mutant mutant in result.Mutants)
+        {
+            using MutatedAssembly assembly = TestCompiler.Load(result);
+            assembly.Activate(mutant.Id);
+            string[] empty = [.. fields.Where(f => Equals(assembly.Assembly.GetType("C")!.GetField(f)!.GetValue(null), ""))];
+            empty.ShouldBe([fields[mutant.Id - 1]]);
+        }
+    }
+
+    [Theory]
+    [InlineData("object _o; object M() => _o ??= new object();", true)]
+    [InlineData("static object _o; static object M() => _o ??= new object();", true)]
+    [InlineData("int? _o; int? M() => _o ??= N(); static int N() => default;", true)]
+    [InlineData("object _o; object M() { if (_o == null) { _o = new object(); } return _o; }", true)]
+    [InlineData("object _o; object M() { if (_o is not null) { return _o; } return _o = new object(); }", true)]
+    [InlineData("static bool s_ready; static void M(bool now) { if (!s_ready) { s_ready = now; } }", true)]
+    [InlineData("static System.Func<int, int> M() => x => x;", true)] // the compiler keeps the delegate in a field
+    [InlineData("object _o; object M() => _o ?? new object();", false)] // never filled here
+    [InlineData("object _o; object M(object a) { if (a == null) { _o = a; } return _o; }", false)]
+    [InlineData("object _a, _b; object M() { if (_a == null) { _b = _a; } return _b; }", false)]
+    public void Only_a_process_that_has_not_filled_a_cache_shows_the_mutants_of_its_check(string members, bool fresh)
+    {
+        foreach (OptimizationLevel optimization in new[] { OptimizationLevel.Debug, OptimizationLevel.Release })
+        {
+            CSharpMutationResult result = MutateIl(TestCompiler.Compile("class C { " + members + " }", optimization: optimization));
+
+            Mutant[] checks = [.. result.Mutants.Where(m => m.MutatorId.StartsWith("il.branch", StringComparison.Ordinal) || m.MutatorId.StartsWith("il.compare", StringComparison.Ordinal))];
+            checks.ShouldNotBeEmpty();
+            checks.ShouldAllBe(m => m.NeedsFreshHost == fresh, $"{optimization}: {string.Join(", ", checks.Select(c => c.MutatorId))}");
+        }
+    }
+
+    [Fact]
+    public void Locals_of_an_iterator_are_not_a_cache()
+    {
+        CSharpMutationResult result = MutateIl(TestCompiler.Compile(
+            "class C { System.Collections.Generic.IEnumerable<object> M(object a) { object o = null; while (true) { if (o == null) { o = a; } yield return o; } } }"));
+
+        result.Mutants.ShouldContain(m => m.MutatorId.StartsWith("il.branch", StringComparison.Ordinal) || m.MutatorId.StartsWith("il.compare", StringComparison.Ordinal));
+        result.Mutants.ShouldAllBe(m => !m.NeedsFreshHost);
     }
 }

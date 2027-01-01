@@ -39,6 +39,9 @@ The same goes for a static cache that is filled entry by entry: `TryGetValue`, `
 that only runs when an entry is already there runs every test in a fresh process. Not found: a cache in an instance field, also when the object itself
 is shared (a singleton), and one that is checked in one method and filled in another.
 
+With `--il`, the same check is found in the compiled code, there for instance fields too: generated code often keeps them in an object that the whole process shares. System.Text.Json's
+generator writes `Default.Customer` that way.
+
 **Attributes** (C#). Libraries read an attribute once and keep what it said. So a mutant in a class that derives from `System.Attribute` runs its tests in a fresh process too. The
 `@rendermode` of a Blazor component is one: Razor writes it as an attribute, and ASP.NET asks for it once per process.
 

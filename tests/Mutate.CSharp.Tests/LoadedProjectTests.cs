@@ -36,4 +36,28 @@ public sealed class LoadedProjectTests
             ProjectLoader.LoadAsync("missing.csproj", null, useCache: false, session: null, selection: null!, TestContext.Current.CancellationToken));
         refused.ParamName.ShouldBe("selection");
     }
+
+    [Theory]
+    [InlineData("/a/Gen.One/Type/C.g.cs", "/a/Gen.One/Type/A.g.cs", "/a/Gen.Two/Type/B.g.cs")]
+    [InlineData("/a/Gen.Two/Type/B.g.cs", "/a/Gen.One/Type/A.g.cs", "/a/Gen.One/Type/C.g.cs")]
+    [InlineData("C:\\x\\Gen.Two\\Type\\B.g.cs", "/z/Gen.One/Type/C.g.cs", "C:\\x\\Gen.One\\Type\\A.g.cs")] // loaded another way
+    public void Files_from_generators_come_last_and_always_in_the_same_order(string first, string second, string third)
+    {
+        string[] generated = [first, second, third];
+        CSharpCompilation compilation = TestCompiler.Compile(new[] { generated[0], "src/Z.cs", generated[1], "src/B.cs", generated[2] }.Select(p => ("", p)));
+
+        CSharpCompilation ordered = ProjectLoader.InOneOrder(compilation, generated.ToHashSet());
+
+        ordered.SyntaxTrees.Select(t => t.FilePath.Split('/', '\\')[^1]).ShouldBe(["Z.cs", "B.cs", "A.g.cs", "C.g.cs", "B.g.cs"]);
+    }
+
+    [Theory]
+    [InlineData("A.g.cs")]
+    [InlineData("Type/A.g.cs")]
+    public void A_generated_file_with_a_short_path_can_be_ordered_too(string path)
+    {
+        CSharpCompilation ordered = Should.NotThrow(() => ProjectLoader.InOneOrder(TestCompiler.Compile([("", path), ("", "Z.cs")]), new HashSet<string> { path }));
+
+        ordered.SyntaxTrees.Select(t => t.FilePath).ShouldBe(["Z.cs", path]);
+    }
 }
