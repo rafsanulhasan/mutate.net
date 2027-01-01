@@ -88,6 +88,9 @@ its own notes in [docs/release-notes](docs/release-notes).
   pages, because a build names their projects in a file that MSBuild leaves out when only the compiler's inputs are asked for.
 - C# and F#: the mutants `property.parallel.check-then-act` and `property.parallel.interlocked-to-plain` could survive in one run and be killed in the next, because a thread that updated
   something else ended their wait for a second thread (1 of Polly's 2,006 mutants). Only a thread that updates the same thing ends it now.
+- C# and F#: one test that failed once without a mutant made mutate.net believe that the tests depend on their order, and hundreds of mutants then ran again in new processes with every
+  test. Now a test has to fail twice in the same order. And when a mutant hangs in code that keeps state, the verdicts of its test process that were checked already are no longer tested
+  again at the end.
 - C#, `--il generated`: the same mutants and the same verdicts in every run. The files from source generators came in another order each time. So the static constructor of a class
   from several files was mutated for only one of them, and verdicts were not reused. A mutant that turns the check of a filled cache around (`_customer ??= ...`) survived when an earlier
   test had filled it; now it runs in a fresh process.

@@ -842,7 +842,11 @@ public sealed class MtpTestRunner : ITestRunner
                 }
 
                 // Where one test depends on others, a longer or another list proves nothing: only this very order does.
-                else if (!(await FailuresWithoutMutantAsync(Until(killer, ran), cancellationToken)).Contains(killer))
+                else if ((await FailuresWithoutMutantAsync(Until(killer, ran), cancellationToken)).Contains(killer))
+                {
+                    _needOrder.TryAdd(killer, true);
+                }
+                else
                 {
                     // The test can still pass after the tests that come before it in the project, with this mutant too. To run them for each kill
                     // would cost more than it saves, so a few kills of each test speak for the others.
@@ -868,9 +872,9 @@ public sealed class MtpTestRunner : ITestRunner
 
                         return inOrder;
                     }
-                }
 
-                _needOrder.TryAdd(killer, true);
+                    _needOrder.TryAdd(killer, true);
+                }
             }
             else if (result.Result.Status != MutantStatus.Survived || first.Sum(s => s.TestIds.Count) == wanted.Count)
             {
@@ -916,7 +920,8 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>
     /// Runs every test once without a mutant, in about the order in which the mutants run them. That tells most of the projects with
-    /// order-dependent tests from the others.
+    /// order-dependent tests from the others. A test counts only when it fails twice: one that fails now and then, or when the machine is
+    /// busy, needs no order, and every survivor would be tested again because of it.
     /// </summary>
     private async Task FindOrderDependenceAsync(CancellationToken cancellationToken)
     {
@@ -926,7 +931,7 @@ public sealed class MtpTestRunner : ITestRunner
             return;
         }
 
-        foreach (string test in await FailuresWithoutMutantAsync([new TestStage(fastestFirst, default)], cancellationToken))
+        foreach (string test in await FailuresWithoutMutantAsync([new TestStage(fastestFirst, default)], cancellationToken, twice: true))
         {
             _needOrder.TryAdd(test, true);
         }
@@ -944,7 +949,8 @@ public sealed class MtpTestRunner : ITestRunner
 
     /// <summary>
     /// Whether a test passes without a mutant in a fresh process after <paramref name="others"/>. What it passed after is remembered, so that a
-    /// test that kills many mutants is checked again only when it comes after tests that are new to it.
+    /// test that kills many mutants is checked again only when it comes after tests that are new to it. One that fails there twice needs the
+    /// project's own order. One that fails once proves nothing, about the order or about a mutant.
     /// </summary>
     private async Task<bool> PassesAfterAsync(string test, string[] others, CancellationToken cancellationToken)
     {
@@ -961,6 +967,11 @@ public sealed class MtpTestRunner : ITestRunner
             TestStage[] stages = before.Length == 0 ? [new([test], default)] : [new(before, default), new([test], default)];
             if ((await RunWithoutMutantAsync(stages, cancellationToken)).Contains(test))
             {
+                if ((await RunWithoutMutantAsync(stages, cancellationToken)).Contains(test))
+                {
+                    _needOrder.TryAdd(test, true);
+                }
+
                 return false;
             }
 
@@ -1034,11 +1045,14 @@ public sealed class MtpTestRunner : ITestRunner
         return [.. parts.Take(Array.FindIndex(parts, p => p.Contains(test)) + 1).Select(p => new TestStage(p, default))];
     }
 
-    /// <summary>The tests that fail without a mutant when <paramref name="stages"/> run together in a fresh process. Each list runs once.</summary>
-    private async Task<IReadOnlySet<string>> FailuresWithoutMutantAsync(IReadOnlyList<TestStage> stages, CancellationToken cancellationToken)
+    /// <summary>
+    /// The tests that fail without a mutant when <paramref name="stages"/> run together in a fresh process. Each list runs once, or with
+    /// <paramref name="twice"/> again when a test failed, and then only those count that failed both times.
+    /// </summary>
+    private async Task<IReadOnlySet<string>> FailuresWithoutMutantAsync(IReadOnlyList<TestStage> stages, CancellationToken cancellationToken, bool twice = false)
     {
-        string key = string.Join("\n\n", stages.Select(s => string.Join('\n', s.TestIds)));
-        Lazy<Task<IReadOnlySet<string>>> run = _failuresTogether.GetOrAdd(key, _ => new Lazy<Task<IReadOnlySet<string>>>(() => RunWithoutMutantAsync(stages, cancellationToken)));
+        string key = (twice ? "twice\n\n" : "") + string.Join("\n\n", stages.Select(s => string.Join('\n', s.TestIds)));
+        Lazy<Task<IReadOnlySet<string>>> run = _failuresTogether.GetOrAdd(key, _ => new Lazy<Task<IReadOnlySet<string>>>(RunAsync));
         try
         {
             return await run.Value;
@@ -1047,6 +1061,17 @@ public sealed class MtpTestRunner : ITestRunner
         {
             _failuresTogether.TryRemove(key, out _);
             throw;
+        }
+
+        async Task<IReadOnlySet<string>> RunAsync()
+        {
+            if (!twice)
+            {
+                return await RunWithoutMutantAsync(stages, cancellationToken);
+            }
+
+            IReadOnlySet<string> failed = await FailuresWithoutMutantAsync(stages, cancellationToken);
+            return failed.Count == 0 ? failed : failed.Intersect(await RunWithoutMutantAsync(stages, cancellationToken), StringComparer.Ordinal).ToHashSet(StringComparer.Ordinal);
         }
     }
 
@@ -1397,15 +1422,22 @@ public sealed class MtpTestRunner : ITestRunner
                     // before the host is checked. So the kill is checked at once.
                     if (_doubtful.ContainsKey(mutantId) || (_keepsState && usedBefore))
                     {
-                        if (!await PassWithoutMutantAsync(host, [failure.Id], cancellationToken))
+                        // With the tests of the kills that are still open, so that this settles all verdicts of the host so far. They would
+                        // be in doubt when a later mutant hangs and the host has to go.
+                        string[] open = [.. host.Unchecked.Select(u => u.KillingTestId).OfType<string>().Append(failure.Id).Distinct(StringComparer.Ordinal)];
+                        if (!await PassWithoutMutantAsync(host, open, cancellationToken))
                         {
                             // An earlier mutant (or this one) left the process broken. Judge this mutant in a clean one.
                             keep = false;
                             return null;
                         }
-                    }
 
-                    if (!_doubtful.ContainsKey(mutantId))
+                        lock (host.Unchecked)
+                        {
+                            host.Unchecked.Clear();
+                        }
+                    }
+                    else
                     {
                         Judged(host, mutantId, failure.Id);
                         keep = host.Unchecked.Count(u => u.KillingTestId is not null) < KillsPerCheck || await CheckHostAsync(host, cancellationToken);
