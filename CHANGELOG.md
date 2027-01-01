@@ -87,6 +87,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   kill that is judged again because its test process ended early. See [docs/static-mutants.md](docs/static-mutants.md#how-they-are-tested).
 - C# and F#: with some mutants one test ends the test process and another one fails. The verdict was a runtime error or a kill, depending on which came first (Polly). Now, after a
   crash, the tests run one at a time until one fails, and the mutant is killed.
+- C# and F#: a mutant counted as killed because an earlier test had left a mapping behind that made the test fail without the mutant too, and a later test removed it before mutate.net
+  checked (1 of Mapster's 4,689 verdicts in one of three runs). In projects whose code keeps such state every kill is now checked at once.
 - C# and F#: after a mutant that filled the memory, the run went on with one or two test hosts until its end, and one that did so again and again ended the run. Now the number of hosts
   recovers (Scriban).
 - C# and F#: a mutant that fills the memory is stopped and reported as a hit limit when its test process takes more than four times what the tests need without a mutant, and more

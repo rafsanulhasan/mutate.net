@@ -526,6 +526,48 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task What_an_earlier_mutant_left_until_another_test_cleans_it_up_does_not_kill_the_next_mutant(bool cleans)
+    {
+        // Mutant 1 leaves a mapping in a static cache. The test "a" fails with it each time, with a mutant or without one, until "cleans" has run.
+        var platforms = new FakePlatforms(
+            new FakeTest("a", new() { [1] = 1, [2] = 1, [3] = 1 }, host => host.State.Contains("mapping") || host.ActiveMutant == 3 ? TestOutcome.Failed : TestOutcome.Passed),
+            new FakeTest("leaves", new() { [1] = 1 }, host =>
+            {
+                host.Hit(4, host.State.Add("cache") ? 1 : 0);
+                if (host.ActiveMutant == 1)
+                {
+                    host.State.Add("mapping");
+                }
+
+                return TestOutcome.Passed;
+            }),
+            new FakeTest("cleans", new() { [5] = 1 }, host =>
+            {
+                host.State.Remove("mapping");
+                return TestOutcome.Passed;
+            }));
+        await using MtpTestRunner runner = NewRunner(Options(), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        MutantRunResult leaves = await runner.RunMutantAsync(1, ["leaves"], s_long, Token);
+        MutantRunResult next = await runner.RunMutantAsync(2, ["a"], s_long, Token);
+        if (cleans)
+        {
+            await runner.RunMutantAsync(5, ["cleans"], s_long, Token);
+        }
+
+        MutantRunResult real = await runner.RunMutantAsync(3, ["a"], s_long, Token);
+
+        Assert.Multiple(
+            () => leaves.Status.ShouldBe(MutantStatus.Survived),
+            () => next.Status.ShouldBe(MutantStatus.Survived),
+            () => real.Status.ShouldBe(MutantStatus.Killed),
+            () => platforms.Hosts[0].Disposed.ShouldBeTrue());
+    }
+
+    [Theory]
     [InlineData(true, 3)]
     [InlineData(false, 2)]
     public async Task A_kill_is_repeated_only_where_the_code_keeps_state_and_another_mutant_ran_before(bool keepsState, int runs)

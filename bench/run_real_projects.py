@@ -4,6 +4,7 @@ finds their tests, finishes, and gives the same verdicts twice. Mutato and Stryk
 
     python3 bench/run_real_projects.py --results FILE [--only Polly ...] [--tools mutate mutato stryker] [--runs 2] [--concurrency 4]
     python3 bench/run_real_projects.py --results FILE --table        (writes the table of docs/real-projects.md from the results, runs nothing)
+    python3 bench/run_real_projects.py --results FILE --compare      (the same for the table of the three tools)
 
 One JSON line is appended for each run: time, CPU and memory of the whole process tree (bench/measure_run.py, or Measure-Run.ps1 on Windows), the mutant counts and, from
 mutate.net's second run on, the mutants whose verdict differs from the first run's. Killed by a test in one run and stopped by a limit in the
@@ -137,24 +138,55 @@ def table(results):
               f"| {seconds // 60:.0f} min {seconds % 60:.0f} s | {cpu:,.0f} s | {memory:,.0f} MB |")
 
 
+def compare(results):
+    """The table of the three tools: the same projects, revisions and number of processes."""
+    runs = collections.defaultdict(list)
+    for line in open(results, encoding="utf-8"):
+        entry = json.loads(line)
+        runs[entry["project"], entry["tool"]].append(entry)
+    print("| Project | Tool | Runs | Mutants | Mutants that ran | Score | Time | Core time per mutant | CPU time | Memory | Verdicts that differ from the first run |")
+    print("| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |")
+    for project in json.load(open(f"{REPO}/bench/real-projects.json", encoding="utf-8")):
+        for tool, name in (("mutate", "**mutate.net**"), ("mutato", "Mutato"), ("stryker", "Stryker.NET")):
+            every = runs[project["name"], tool]
+            done = [r for r in every if "counts" in r and r["exitCode"] == 0]
+            if not done:
+                if every:
+                    print(f"| {project['name']} | {name} | {len(every)} | | | did not finish | | | | | |")
+                continue
+            middle = lambda key: statistics.median(r[key] for r in done if key in r)
+            counts = done[-1]["counts"]
+            found = sum(counts.get(status, 0) for status in FOUND)
+            ran = found + counts.get("Survived", 0)
+            scored = ran + counts.get("NoCoverage", 0)
+            seconds = middle("wallMs") / 1000
+            differ = [str(len(r["differ"])) for r in done if "differ" in r]
+            print(f"| {project['name']} | {name} | {len(done)} | {scored:,} | {ran:,} | {found / scored:.1%} | {seconds // 60:.0f} min {seconds % 60:.0f} s | {seconds * 1000 * done[-1]['concurrency'] / ran:,.0f} ms "
+                  f"| {middle('cpuMs') / 1000:,.0f} s | {middle('peakPssMb' if 'peakPssMb' in done[0] else 'peakRssMb') / 1024:.1f} GB | {' and '.join(differ) or 'not checked'} |")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", required=True)
     parser.add_argument("--only", nargs="*")
     parser.add_argument("--tools", nargs="*", default=["mutate"], choices=["mutate", "mutato", "stryker"])
     parser.add_argument("--runs", type=int, default=2)
+    parser.add_argument("--start", type=int, default=1, help="the first run to do, when the report of run 1 is still there")
     parser.add_argument("--concurrency", type=int, default=os.cpu_count())
     parser.add_argument("--table", action="store_true")
+    parser.add_argument("--compare", action="store_true")
     args = parser.parse_args()
     if args.table:
         return table(args.results)
+    if args.compare:
+        return compare(args.results)
     for project in json.load(open(f"{REPO}/bench/real-projects.json", encoding="utf-8")):
         if args.only and project["name"] not in args.only:
             continue
         for tool in args.tools:
             folder = clone(project, tool)
-            first = None
-            for run in range(1, args.runs + 1):
+            first = verdicts(tool, f"{WORK}/reports/{project['name']}-{tool}-1") if args.start > 1 else None
+            for run in range(args.start, args.runs + 1):
                 report = f"{WORK}/reports/{project['name']}-{tool}-{run}"
                 # An old report would pass for the one of a run that crashed.
                 shutil.rmtree(report, ignore_errors=True)
