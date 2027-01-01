@@ -272,7 +272,7 @@ Draft: what says "open" comes with the last runs.
 | `Mutate.Cli` | open |  |  | open |  |  | open |  |  |
 | `Mutate.Mtp` | open |  |  | open |  |  | open |  |  |
 | `Mutate.FSharp` | open |  |  | open |  |  | open |  |  |
-| `Mutate.Core` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Core` | 10 min 26 s | 89.4% of 9,957 | 24 min, 1.9 GB | 10 min 41 s | 89.0% of 4,944 | 40 min, 2.2 GB | 37 min 44 s | 85.4% of 6,278 | 132 min, 6.8 GB |
 | `Mutate.Dashboard` | open |  |  | open |  |  | open |  |  |
 | `Mutate.JavaScript` | 32 min 31 s | 98.8% of 598 | 109 min, 3.8 GB | 6 min 35 s | 98.2% of 280 | 19 min, 2.3 GB | no result |  |  |
 | `Mutate.Dashboard.Client` | 13 min 36 s | 99.4% of 1,079 | 30 min, 4.0 GB | 6 min 34 s | 100.0% of 158 | 21 min, 3.8 GB | no result |  |  |
@@ -284,7 +284,7 @@ Draft: what says "open" comes with the last runs.
 | `Mutate.Php` | 39 min 20 s | 92.6% of 609 | 108 min, 1.7 GB | 5 min 33 s | 96.1% of 285 | 15 min, 1.4 GB | 1 h 2 min | 90.1% of 372 | 205 min, 2.3 GB |
 | `Mutate.Compiled` | 10 min 12 s | 98.6% of 369 | 23 min, 3.4 GB | 4 min 7 s | 98.2% of 171 | 13 min, 2.9 GB | 10 min 24 s | 92.9% of 238 | 23 min, 2.7 GB |
 | `Mutate.Assembly` | 3 min 30 s | 99.7% of 2,421 | 12 min, 1.7 GB | 82 s | 99.9% of 1,123 | 4 min, 1.4 GB | no result |  |  |
-| `Mutate.Runtime` | 14 min 54 s | 95.6% of 564 | 38 min, 4.0 GB | open |  |  | open |  |  |
+| `Mutate.Runtime` | 14 min 54 s | 95.6% of 564 | 38 min, 4.0 GB | no result |  |  | 23 min 5 s | 95.1% of 309 | 73 min, 4.3 GB |
 | `Mutate.Tool` | 8 min 51 s | 52.9% of 17 | 30 min, 3.8 GB | no result |  |  | 41 min 32 s | 54.5% of 11 | 151 min, 5.7 GB |
 | `Mutate.Tree` | 1 min 56 s | 99.8% of 434 | 4 min, 1.6 GB | 75 s | 99.5% of 192 | 2 min, 1.3 GB | 90 s | 99.0% of 303 | 4 min, 1.7 GB |
 | `Mutate.Site` | 31 s | 100.0% of 769 | 1 min, 1.0 GB | 17 s | 100.0% of 446 | 1 min, 0.9 GB | 89 s | 99.6% of 544 | 5 min, 1.8 GB |
