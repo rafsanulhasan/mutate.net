@@ -272,17 +272,17 @@ Draft: what says "open" comes with the last runs.
 | `Mutate.FSharp` | open |  |  | open |  |  | open |  |  |
 | `Mutate.Core` | open |  |  | open |  |  | open |  |  |
 | `Mutate.Dashboard` | open |  |  | open |  |  | open |  |  |
-| `Mutate.JavaScript` | open |  |  | 6 min 35 s | 98.2% of 280 | 19 min, 2.3 GB | no result |  |  |
-| `Mutate.Dashboard.Client` | open |  |  | open |  |  | open |  |  |
+| `Mutate.JavaScript` | 32 min 31 s | 98.8% of 598 | 109 min, 3.8 GB | 6 min 35 s | 98.2% of 280 | 19 min, 2.3 GB | no result |  |  |
+| `Mutate.Dashboard.Client` | 13 min 36 s | 99.4% of 1,079 | 30 min, 4.0 GB | 6 min 34 s | 100.0% of 158 | 21 min, 3.8 GB | no result |  |  |
 | `Mutate.Java` | 10 min 19 s | 99.1% of 1,032 | 31 min, 1.6 GB | 3 min 53 s | 99.1% of 565 | 11 min, 1.5 GB | 17 min 31 s | 98.8% of 654 | 58 min, 2.0 GB |
-| `Mutate.Cpp` | open |  |  | 5 min 3 s | 98.4% of 503 | 17 min, 1.4 GB | 32 min 13 s | 99.0% of 622 | 104 min, 1.9 GB |
+| `Mutate.Cpp` | 14 min 39 s | 99.0% of 994 | 40 min, 1.7 GB | 5 min 3 s | 98.4% of 503 | 17 min, 1.4 GB | 32 min 13 s | 99.0% of 622 | 104 min, 1.9 GB |
 | `Mutate.Python` | 11 min 33 s | 100.0% of 764 | 31 min, 1.7 GB | 5 min 14 s | 100.0% of 367 | 9 min, 1.3 GB | 24 min 40 s | 97.5% of 440 | 75 min, 2.6 GB |
 | `Mutate.Go` | 5 min 17 s | 100.0% of 491 | 13 min, 1.2 GB | 1 min 57 s | 99.6% of 243 | 5 min, 1.2 GB | 11 min 15 s | 99.7% of 303 | 35 min, 1.7 GB |
 | `Mutate.Rust` | 7 min 40 s | 100.0% of 654 | 23 min, 1.6 GB | 2 min 27 s | 99.7% of 331 | 6 min, 1.2 GB | 18 min 18 s | 100.0% of 420 | 47 min, 1.7 GB |
 | `Mutate.Php` | 39 min 20 s | 92.6% of 609 | 108 min, 1.7 GB | 5 min 33 s | 96.1% of 285 | 15 min, 1.4 GB | 1 h 2 min | 90.1% of 372 | 205 min, 2.3 GB |
 | `Mutate.Compiled` | 10 min 12 s | 98.6% of 369 | 23 min, 3.4 GB | 4 min 7 s | 98.2% of 171 | 13 min, 2.9 GB | 10 min 24 s | 92.9% of 238 | 23 min, 2.7 GB |
 | `Mutate.Assembly` | 3 min 30 s | 99.7% of 2,421 | 12 min, 1.7 GB | 82 s | 99.9% of 1,123 | 4 min, 1.4 GB | no result |  |  |
-| `Mutate.Runtime` | open |  |  | open |  |  | open |  |  |
+| `Mutate.Runtime` | 14 min 54 s | 95.6% of 564 | 38 min, 4.0 GB | open |  |  | open |  |  |
 | `Mutate.Tool` | 8 min 51 s | 52.9% of 17 | 30 min, 3.8 GB | no result |  |  | 41 min 32 s | 54.5% of 11 | 151 min, 5.7 GB |
 | `Mutate.Tree` | 1 min 56 s | 99.8% of 434 | 4 min, 1.6 GB | 75 s | 99.5% of 192 | 2 min, 1.3 GB | 90 s | 99.0% of 303 | 4 min, 1.7 GB |
 | `Mutate.Site` | 31 s | 100.0% of 769 | 1 min, 1.0 GB | 17 s | 100.0% of 446 | 1 min, 0.9 GB | 89 s | 99.6% of 544 | 5 min, 1.8 GB |
