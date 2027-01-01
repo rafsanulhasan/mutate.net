@@ -506,48 +506,6 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             () => doubtful.ShouldBe(needsOrder ? [1] : []));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Verdicts_checked_with_a_later_kill_are_not_in_doubt_when_the_host_has_to_go(bool broken)
-    {
-        // Code that keeps state, so each kill after the first mutant is checked at once. Mutant 5 hangs.
-        var platforms = new FakePlatforms(
-            new FakeTest("a", new() { [1] = 1, [2] = 1, [5] = 1 }, host =>
-            {
-                host.Hit(3, host.State.Add("set") ? 1 : 0);
-                return host.ActiveMutant == 1 || host.State.Contains("broken") ? TestOutcome.Failed : TestOutcome.Passed;
-            }),
-            new FakeTest("b", new() { [4] = 1 }, host =>
-            {
-                if (broken && host.ActiveMutant == 4)
-                {
-                    host.State.Add("broken");
-                }
-
-                return host.ActiveMutant == 4 ? TestOutcome.Failed : TestOutcome.Passed;
-            }),
-            new FakeTest("c", new() { [2] = 1, [6] = 1 }))
-        {
-            Configure = h => h.BeforeRun = host => host.ActiveMutant == 5 ? Task.Delay(Timeout.Infinite, Token) : Task.CompletedTask,
-        };
-        await using MtpTestRunner runner = NewRunner(Options(mutants: 10), platforms);
-        await runner.RunCoveragePassAsync(Token);
-        await runner.RunMutantAsync(1, ["a"], s_long, Token);
-        await runner.RunMutantAsync(2, ["c"], s_long, Token);
-
-        MutantRunResult killed = await runner.RunMutantAsync(4, ["b"], s_long, Token);
-        await runner.RunMutantAsync(6, ["c"], s_long, Token);
-        MutantRunResult hung = await runner.RunMutantAsync(5, ["a"], TimeSpan.FromMilliseconds(200), Token);
-        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
-
-        Assert.Multiple(
-            () => killed.KillingTestId.ShouldBe("b"),
-            () => hung.Status.ShouldBe(MutantStatus.Timeout),
-            // Mutant 6 survived after the last check: nobody can tell any more.
-            () => doubtful.ShouldBe(broken ? [1, 2, 6] : [6]));
-    }
-
     [Fact]
     public async Task A_kill_in_doubt_is_not_judged_again_in_a_used_process_when_tests_depend_on_their_order()
     {

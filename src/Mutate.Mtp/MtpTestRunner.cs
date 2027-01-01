@@ -1422,22 +1422,15 @@ public sealed class MtpTestRunner : ITestRunner
                     // before the host is checked. So the kill is checked at once.
                     if (_doubtful.ContainsKey(mutantId) || (_keepsState && usedBefore))
                     {
-                        // With the tests of the kills that are still open, so that this settles all verdicts of the host so far. They would
-                        // be in doubt when a later mutant hangs and the host has to go.
-                        string[] open = [.. host.Unchecked.Select(u => u.KillingTestId).OfType<string>().Append(failure.Id).Distinct(StringComparer.Ordinal)];
-                        if (!await PassWithoutMutantAsync(host, open, cancellationToken))
+                        if (!await PassWithoutMutantAsync(host, [failure.Id], cancellationToken))
                         {
                             // An earlier mutant (or this one) left the process broken. Judge this mutant in a clean one.
                             keep = false;
                             return null;
                         }
-
-                        lock (host.Unchecked)
-                        {
-                            host.Unchecked.Clear();
-                        }
                     }
-                    else
+
+                    if (!_doubtful.ContainsKey(mutantId))
                     {
                         Judged(host, mutantId, failure.Id);
                         keep = host.Unchecked.Count(u => u.KillingTestId is not null) < KillsPerCheck || await CheckHostAsync(host, cancellationToken);
