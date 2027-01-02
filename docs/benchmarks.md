@@ -201,7 +201,7 @@ all of it in one run. The rows with unit tests alone mutate the domain and the a
   C++ and 81.4% in PHP, next to Mull's 80.1% and 82.9% and Infection's 81.0%, with other mutants.
 - PIT, Mull and Infection make fewer mutants, each with its default mutators. mutate.net has every kind of mutant that Infection makes by default
   ([php.md](php.md#mutators)). The PHP errors that Infection reports are counted as kills here.
-- **Nearly every verdict was the same in all runs of mutate.net.** Go, Java and PHP had no difference on the Bank. In Python 2 of 9,176 mutants changed and in C 1 of 3,474, all in the ranking of the
+- **Nearly every verdict was the same in all runs of mutate.net.** C#, F#, Go, Java, PHP and C++ had no difference on the Bank. In Python 2 of 9,176 mutants changed and in C 1 of 3,474, all in the ranking of the
   customers with the largest contracts: for equal amounts the sample sorts by customer id, and its tests use random ids, so it is chance whether a test sees the changed order. These
   samples ran five times instead of three.
 
