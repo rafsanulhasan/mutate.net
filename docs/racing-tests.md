@@ -73,7 +73,7 @@ One run each on Linux with 4 cores and up to 12 test processes:
 ## What can still change
 
 Pauses help where threads meet **at** the mutant. A mutant that changes **when** something runs can still get another verdict, for example one that removes the call that starts a
-background task while the test looks at the result. Two such mutants are left in Polly ([both](real-projects.md#verdicts-that-differ)). The Bank has one as well: when the withdrawal in
+background task while the test looks at the result. Two such mutants are left in Polly, and a third that needs two calls to end at the same moment ([all three](real-projects.md#verdicts-that-differ)). The Bank has one as well: when the withdrawal in
 `AccountService.cs` resumes on the caller's context, its result comes a moment after the form was submitted. The test `A_withdrawal_takes_money_out` looks at once and nearly always fails,
 but on a busy machine the result can be there first. It was killed in two of three whole runs and in 6 of 6 runs on its own.
 

@@ -475,8 +475,10 @@ need that code. In Mapster those were 2,985 mutants. Now each test runs once mor
 | YamlDotNet | 2,242 s | 1,362 s | 573 s | 1 of 10,912 |
 | Scriban | 2,092 to 2,279 s | 1,211 s | 251 s | 0 of 21,355 |
 
-So Mutato is still 2.4 to 15 times as fast on these projects, with under half the mutants. The verdicts that differ depend on two threads that
-meet at the wrong moment; [both are found every time since](racing-tests.md).
+These runs compare the same machine on the same day, without the two guards for [mutants that depend on threads](racing-tests.md), which came last. The guards find both verdicts that differ
+here, and they cost next to nothing: on another day Mapster took 1,571 s without them and 1,532 s with them. Cloud machines are not equally fast every day, so the newest runs of
+all three tools, made on one day, are in [comparison.md](comparison.md#three-tools-on-five-open-source-projects). There Mutato is 2.4 to 13 times as fast as mutate.net, with under
+half the mutants.
 
 What is left: a mutant that survives runs every test that reaches it. In Mapster many tests reach most of the code, and they depend on their order, so a survivor takes a new process
 and up to 6 s, and a kill has to be checked.

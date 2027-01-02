@@ -40,6 +40,7 @@ What is left are mutants whose result depends on the timing of threads or on cha
 | --- | --- | --- | --- |
 | Polly | Linux | `ResilienceContext.cs:97`, `CancellationToken` is not reset | A test looks at an object after it went back to a pool that all tests share, and tries again for 60 seconds. It nearly always runs into the time limit, and passes when another test takes the object at that moment |
 | Polly | Linux | `CircuitStateController.cs:177`, the call that starts the scheduled task is removed | The tests check the state while a task runs beside them |
+| Polly | Linux | `ExecutionTrackingComponent.cs:35`, `Interlocked.Decrement` becomes a read and a write | The count is wrong only when two calls end at the same moment. Then a test that waits for the count to reach 0 runs into the time limit |
 
 Two more were races between two threads, and Preview 9 finds them every time now ([how](racing-tests.md)): `ResiliencePipelineRegistry.cs:273` in Polly, where `GetOrAdd` becomes a check and
 an add, and `DefaultObjectPool.cs:74` in YamlDotNet, a pool from which two threads got the same object. They are the two that differ in the table above, which has runs from before that.
