@@ -266,9 +266,9 @@ Both tools compile the test assemblies to machine code and keep them for the nex
 
 - **"Its own choice" ran some hours earlier, when the cloud machine was slower,** so compare the tools within a column.
 - **On the C# Calculator mutate.net and Mutato stay close:** 23.1 s and 21.3 s.
-- **On the Bank mutate.net needs more processes than cores.** Its tests wait for a simulated database, so with 4 processes it takes 6 min 14 s, 1.7× as long as Mutato (3 min 39 s), for 81% more mutants.
+- **On the Bank mutate.net needs more processes than cores.** Its tests wait for a simulated database, so with 4 processes it takes 6 min 12 s, 1.7× as long as Mutato (3 min 39 s), for 81% more mutants.
   Left alone, mutate.net sees that cores are idle, adds processes, and takes 4 min 14 s. If you set `--concurrency` yourself, set it above the number of cores for tests that wait.
-- **Stryker.NET gets faster with 4 processes than with its own choice of 2** (half of the cores): 2 min 33 s instead of 4 min 27 s and 16 min 38 s instead of 32 min 6 s. Next to mutate.net with 4
+- **Stryker.NET gets faster with 4 processes than with its own choice of 2** (half of the cores): 2 min 33 s instead of 4 min 27 s and 16 min 33 s instead of 32 min 6 s. Next to mutate.net with 4
   that is 6.6× on the Calculator and 2.7× on the Bank.
 
 The repeat runs are in [2027-01-01-mutato-repeat.jsonl](../bench/results/2027-01-01-mutato-repeat.jsonl) and those with 4 processes in

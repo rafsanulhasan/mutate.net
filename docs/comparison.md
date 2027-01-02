@@ -167,8 +167,8 @@ tests ahead of time; a repeat run finds that done. CPU, memory, ranges and metho
 
 **With all tests the two take about the same time on the Bank, and mutate.net tests 58 to 81% more mutants in it.** On the Calculator a first run of mutate.net takes 5 to 23% longer, and a repeat run takes the same time or less.
 Mutato is clearly faster on the unit tests of the Bank alone. mutate.net uses 1.5 to 2.3 times the processor time, because it runs up to three test processes per core while cores are idle; Mutato runs 3 in all.
-With 4 processes for every tool, mutate.net and Mutato are close on the C# Calculator (23.1 s and 21.3 s), and Mutato is 1.7× as fast on the Bank with all tests (3 min 39 s against 6 min 14 s), where mutate.net
-gains most from processes beyond the number of cores. Stryker.NET, which starts 2 by itself on this machine, takes 2 min 33 s and 16 min 38 s with 4: then mutate.net is 6.6× and 2.7× as fast.
+With 4 processes for every tool, mutate.net and Mutato are close on the C# Calculator (23.1 s and 21.3 s), and Mutato is 1.7× as fast on the Bank with all tests (3 min 39 s against 6 min 12 s), where mutate.net
+gains most from processes beyond the number of cores. Stryker.NET, which starts 2 by itself on this machine, takes 2 min 33 s and 16 min 33 s with 4: then mutate.net is 6.6× and 2.7× as fast.
 
 preview7 was slower than Mutato 0.9.10 on five of six runs, and preview8 faster on five of six. What changed is in [performance.md](performance.md#what-mutato-shows).
 
