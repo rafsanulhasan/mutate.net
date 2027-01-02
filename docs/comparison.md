@@ -265,6 +265,8 @@ on a PC in normal use, so the times are approximate. Draft: what says "open" com
 - **The score** is killed mutants, timeouts included, of all mutants with a verdict. Compile errors and what a tool leaves out are not in the number.
 - **Mutato leaves kills out that it could not confirm:** 2,047 of 4,596 in `Mutate.CSharp`, 368 of 2,378 in `Mutate.FSharp` and 177 of 2,977 in `Mutate.Mtp`.
 - **Stryker.NET's 62% in `Mutate.FSharp`** comes from static code: 1,081 of its 1,129 survivors are there. Without them it is about 96%.
+- **Mutato has no result for `Mutate.Tool`, on Windows or Linux.** The tests of this project start the finished program as a process of its own. Mutato runs the tests inside its own process
+  and sees only the code that runs there, so for it no test reaches a mutant, and it stops with that message. In mutate.net and Stryker.NET the started program learns which mutant is active.
 - **Two projects needed a changed test project for Stryker.NET.** It finds a project only when the test project refers to it directly. With such a reference `Mutate.Assembly` works, and all
   three tools ran with it. `Mutate.Dashboard.Client`, a Blazor WebAssembly app, still has no result: Stryker.NET cannot compile its changed version (CS8805).
 
