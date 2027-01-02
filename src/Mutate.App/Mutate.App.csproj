@@ -27,6 +27,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Mutate.Tool\Program.cs" Link="Program.cs" />
+    <Compile Include="..\Mutate.Tool\ToolStart.cs" Link="ToolStart.cs" />
   </ItemGroup>
 
   <!-- Only 'report suggest-tests' uses the Claude SDK, and it waits on the network: precompiled it is 35 MB. -->

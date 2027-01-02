@@ -53,9 +53,9 @@ internal sealed class VerdictInputs(string directory, IReadOnlyList<string> leav
             return null;
         }
 
+        Task<string?> files = Task.Run(() => ProjectFiles.Hash(directory, leaveOut), cancellationToken);
         try
         {
-            Task<string?> files = Task.Run(() => ProjectFiles.Hash(directory, leaveOut), cancellationToken);
             ProcessResult[] versions = await Task.WhenAll(tools.Select(t => ProcessRunner.RunAsync(t.Program, t.Arguments, directory, null, TimeSpan.FromSeconds(30), cancellationToken)));
             return await files is { } hash && versions.All(v => v.ExitCode == 0)
                 ? ResultCache.HashText(string.Join('\0', [CliApp.Version, Environment.OSVersion.Platform.ToString(), hash, .. versions.Select(v => v.Output + v.Error), .. options]))
@@ -65,6 +65,11 @@ internal sealed class VerdictInputs(string directory, IReadOnlyList<string> leav
         {
             // A tool that does not start says no version.
             return null;
+        }
+        finally
+        {
+            // Nothing of the project is open any more when this returns: on Windows nobody could delete or move the file that is being read.
+            await ((Task)files).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
         }
     }
 

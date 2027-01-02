@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using MutateNet.Core;
 using MutateNet.Go;
 using MutateNet.Testing;
@@ -51,6 +52,27 @@ public sealed class VerdictInputsTests : IDisposable
             () => failed.ShouldBeNull(),
             () => missing.ShouldBeNull(),
             () => unknown.ShouldBeNull());
+    }
+
+    [Fact]
+    public async Task No_file_is_still_being_read_when_a_tool_does_not_start()
+    {
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "A named pipe makes the reading wait, and Windows has none in a folder.");
+        string pipe = Path.Combine(Shop, "slow.go");
+        using (Process make = Process.Start("mkfifo", [pipe]))
+        {
+            await make.WaitForExitAsync(TestContext.Current.CancellationToken);
+        }
+
+        Task<string?> hash = new VerdictInputs(Shop, []).OfProjectAsync(new GoLanguageModule(new GoEngine("core", Path.Combine(_root, "no-go"))), [], TestContext.Current.CancellationToken);
+        Task first = await Task.WhenAny(hash, Task.Delay(500, TestContext.Current.CancellationToken));
+        // Opening the pipe to write lets the reading go on.
+        await File.WriteAllTextAsync(pipe, "package shop\n", TestContext.Current.CancellationToken);
+        string? answer = await hash;
+
+        Assert.Multiple(
+            () => first.ShouldNotBe(hash),
+            () => answer.ShouldBeNull());
     }
 
     [Fact]
