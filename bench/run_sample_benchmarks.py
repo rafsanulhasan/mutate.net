@@ -242,7 +242,7 @@ def scenarios(runs):
         add(name, directory, [TOOL, "run", "--project", project, *options, "--output", report, "--no-cache", "--no-result-cache", "--timings", *CONCURRENCY],
             mutate_counts(report))
 
-    # The Bank runs as a whole, as in the other languages, and its projects one by one.
+    # The Bank runs as a whole, further down, as in the other languages.
     for language, extension in ("csharp", "csproj"), ("fsharp", "fsproj"):
         def tests(*names):
             return [option for name in names for option in ("-t", f"{name}/{name.split('/')[-1]}.{extension}")]
@@ -253,28 +253,16 @@ def scenarios(runs):
                        f"{project}/{project.split('/')[-1]}.{extension}", *tests(*projects))
 
         calculator = ["Calculator.UnitTests", "Calculator.IntegrationTests"]
-        domain = "tests/Bank.Domain.XunitV3.Tests" if language == "csharp" else "tests/Bank.Domain.UnitTests"
-        unit, integration, properties = "tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests", "tests/Bank.PropertyTests"
         dotnet("calculator", "Calculator", "Calculator", {"unit": calculator[:1], "all": calculator})
-        dotnet("bank-application", "Bank", "src/Bank.Application", {"unit": [unit], "all": [unit, integration]})
-        dotnet("bank-domain", "Bank", "src/Bank.Domain", {"unit": [domain], "all": [domain, unit, integration]})
-        dotnet("bank-infrastructure", "Bank", "src/Bank.Infrastructure", {"all": [integration]})
         if language == "fsharp":
             dotnet("calculator", "Calculator", "Calculator", {"property": [*calculator, "Calculator.PropertyTests"]})
-            dotnet("bank-application", "Bank", "src/Bank.Application", {"property": [unit, integration, properties]})
-            dotnet("bank-domain", "Bank", "src/Bank.Domain", {"property": [domain, unit, integration, properties]})
 
     # Mutato, with what mutate.net's --no-cache and --no-result-cache leave out removed first: its own build output, its
     # precompiled assemblies and its history. The crossgen2 that it downloads once stays.
     clean = f"find . -type d \\( -path '*/obj/mutato' -o -path '*/bin/mutato-*' \\) -prune -exec rm -rf {{}} +; rm -rf .mutato{'' if WARM else ' ~/.cache/mutato/precompile/images'}; "
     for name, language, sample, project, suites in (
             ("calculator", "csharp", "Calculator", "Calculator", {"unit": ["Calculator.UnitTests"], "all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]}),
-            ("calculator", "fsharp", "Calculator", "Calculator", {"all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]}),
-            ("bank-application", "csharp", "Bank", "src/Bank.Application",
-             {"unit": ["tests/Bank.Application.UnitTests"], "all": ["tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]}),
-            ("bank-application", "fsharp", "Bank", "src/Bank.Application", {"all": ["tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]}),
-            ("bank-domain", "csharp", "Bank", "src/Bank.Domain",
-             {"all": ["tests/Bank.Domain.XunitV3.Tests", "tests/Bank.Application.UnitTests", "tests/Bank.Application.IntegrationTests"]})):
+            ("calculator", "fsharp", "Calculator", "Calculator", {"all": ["Calculator.UnitTests", "Calculator.IntegrationTests"]})):
         extension = "csproj" if language == "csharp" else "fsproj"
         for suite, projects in suites.items():
             scenario = f"{language}-{name}-{suite}-mutato"
@@ -320,13 +308,11 @@ def scenarios(runs):
         if kind == "architecture":
             found[-1] = found[-1]._replace(counts=architecture_counts(f"{WORK}/reports/csharp-bank-kind-{kind}-mutate"))
 
-    for name, sample, project, folder, tests_folder in (("calculator", "Calculator", "Calculator", "Calculator", ".."),
-                                                       ("bank-application", "Bank", "Bank.Application", "src/Bank.Application", "../../tests")):
-        # In the solution's folder Stryker.NET would mutate every project, so it starts in the project's.
-        add(f"csharp-{name}-all-stryker", lambda s=sample, f=folder: f"{copy(s, 'csharp', 'all', 'stryker')}/{f}",
-            ["dotnet-stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json", *CONCURRENCY,
-             *(o for kind in ("Unit", "Integration") for o in ("-tp", f"{tests_folder}/{project}.{kind}Tests/{project}.{kind}Tests.csproj"))],
-            stryker_counts("StrykerOutput/**/mutation-report.json"))
+    # In the solution's folder Stryker.NET would mutate every project, so it starts in the project's.
+    add("csharp-calculator-all-stryker", lambda: f"{copy('Calculator', 'csharp', 'all', 'stryker')}/Calculator",
+        ["dotnet-stryker", "--test-runner", "mtp", "--skip-version-check", "-r", "json", *CONCURRENCY,
+         *(o for kind in ("Unit", "Integration") for o in ("-tp", f"../Calculator.{kind}Tests/Calculator.{kind}Tests.csproj"))],
+        stryker_counts("StrykerOutput/**/mutation-report.json"))
 
     for name, sample, language, part, runner in (("typescript-calculator", "Calculator", "typescript", "", "vitest"),
                                                  ("typescript-react", "Bank", "csharp", "/web/payments", "vitest"),
