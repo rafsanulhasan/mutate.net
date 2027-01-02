@@ -84,6 +84,10 @@ its own notes in [docs/release-notes](docs/release-notes).
 
 ### Fixed
 
+- C# and F#: one test that takes longer than two minutes no longer ends the run with an unhandled error before the first mutant. A test has 10 minutes when it runs for the first time,
+  and slow tests get more time whenever they run again. A test that never ends is named, and the run stops with exit code 1.
+- JavaScript, Rust, Go, Python, Java, C, C++ and PHP: when a tool such as `go` could not be started, mutate.net went on while it was still reading the project's files. On Windows
+  these could not be deleted or moved at that moment.
 - C#: mutating an ASP.NET Core app whose Razor Pages, views or controllers are in another project no longer fails before the first mutant. The mutated app answered 404 for those
   pages, because a build names their projects in a file that MSBuild leaves out when only the compiler's inputs are asked for.
 - C# and F#: the mutants `property.parallel.check-then-act` and `property.parallel.interlocked-to-plain` could survive in one run and be killed in the next, because a thread that updated

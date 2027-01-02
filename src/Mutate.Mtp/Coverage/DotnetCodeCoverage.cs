@@ -107,6 +107,7 @@ public static class DotnetCodeCoverage
         WorkingDirectory = directory,
         Concurrency = 1,
         CoverageTimeout = tests.CoverageTimeout,
+        FirstRunTimeout = tests.FirstRunTimeout,
         KeepWorkingDirectory = tests.KeepWorkingDirectory,
         TestFilter = tests.TestFilter,
         RunSettings = tests.RunSettings,

@@ -43,8 +43,11 @@ public sealed class MtpTestRunnerOptions
     /// <summary>The source file of each mutant, as a full path, for <see cref="Dependencies"/>.</summary>
     public IReadOnlyDictionary<int, string> MutantFiles { get; init; } = new Dictionary<int, string>();
 
-    /// <summary>The limit for each test of the coverage pass.</summary>
+    /// <summary>The least limit for a run without a mutant of tests whose time is known. Slow ones get more.</summary>
     public TimeSpan CoverageTimeout { get; init; } = TimeSpan.FromMinutes(2);
+
+    /// <summary>The limit for each test when it runs for the first time, and nobody knows yet how long it takes.</summary>
+    public TimeSpan FirstRunTimeout { get; init; } = TimeSpan.FromMinutes(10);
 
     /// <summary>Leaves <see cref="WorkingDirectory"/> in place on dispose instead of deleting it, to look into a run.</summary>
     public bool KeepWorkingDirectory { get; init; }
@@ -519,7 +522,7 @@ public sealed class MtpTestRunner : ITestRunner
         await InNewProcessAsync(async host =>
         {
             host.Page.StartCoverage();
-            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: false, BatchTimeout(_options.CoverageTimeout, testIds.Length), cancellationToken);
+            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: false, KnownTimeout(BaselineOf(testIds), testIds.Length), cancellationToken);
             int[] own = host.Page.StopCoverage();
             hits = run.Tests.Count == testIds.Length && run.Tests.All(t => t.Outcome != TestOutcome.Failed) ? own : null;
         }, cancellationToken);
@@ -571,7 +574,7 @@ public sealed class MtpTestRunner : ITestRunner
             int[]? counts = null;
             if (ids is not [])
             {
-                await host.RunAsync(ids, stopAtFirstFailure: false, BatchTimeout(_options.CoverageTimeout, ids.Length), cancellationToken);
+                await host.RunAsync(ids, stopAtFirstFailure: false, BatchTimeout(_options.FirstRunTimeout, ids.Length), cancellationToken);
                 counts = host.Page.ReadHitCounts();
             }
 
@@ -617,7 +620,7 @@ public sealed class MtpTestRunner : ITestRunner
             return null;
         }
 
-        var baseline = TimeSpan.FromTicks(testIds.Sum(id => _baselines.GetValueOrDefault(id).Ticks));
+        var baseline = BaselineOf(testIds);
         return new TestHost.LoopWatch(TimeSpan.FromMilliseconds(250) + (3 * baseline), secondLook ? [.. _loopLimits.Select(SchedulerOptions.RaisedHitLimit)] : _loopLimits)
         {
             Patience = secondLook ? SchedulerOptions.LoopPatience(baseline) : TimeSpan.Zero,
@@ -648,6 +651,12 @@ public sealed class MtpTestRunner : ITestRunner
     /// <summary>The limit of one test, and some room for each further test of the batch.</summary>
     internal static TimeSpan BatchTimeout(TimeSpan one, int tests) => one + (TimeSpan.FromSeconds(10) * (tests - 1));
 
+    /// <summary>The limit of tests that took this long before: three times that, as the machine can be busier now, and never less than the usual limit.</summary>
+    private TimeSpan KnownTimeout(TimeSpan before, int tests) => TimeSpan.FromTicks(Math.Max(BatchTimeout(_options.CoverageTimeout, tests).Ticks, 3 * before.Ticks));
+
+    /// <summary>How long tests took in the coverage pass.</summary>
+    private TimeSpan BaselineOf(IEnumerable<string> testIds) => TimeSpan.FromTicks(testIds.Sum(id => _baselines.GetValueOrDefault(id).Ticks));
+
     /// <summary>
     /// Stands in for a fixed cost too small to measure: tests that report no time of their own get their request's, and leave nothing over.
     /// Zero would mean that it was not measured, and a mutant's slow tests would then run together with the fast ones.
@@ -666,16 +675,16 @@ public sealed class MtpTestRunner : ITestRunner
     private async Task<CoverageBatch> RunCoverageBatchAsync(TestHost host, DiscoveredTest[] batch, CancellationToken cancellationToken)
     {
         host.Page.StartCoverage();
-        TimeSpan timeout = BatchTimeout(_options.CoverageTimeout, batch.Length);
+        TimeSpan timeout = BatchTimeout(_options.FirstRunTimeout, batch.Length);
         Interlocked.Increment(ref _coverageRequests);
         string[] ids = [.. batch.Select(t => t.Id)];
-        HostRunResult run = await RunBatchAsync(host, ids, timeout, cancellationToken);
+        HostRunResult run = await RunBatchForTheFirstTimeAsync(host, batch, ids, timeout, cancellationToken);
         if (_classes is { } classes && run.Tests.Count < ids.Length && classes.ClassesOf(ids) != "")
         {
             // A test that is not found in the class it named: from now on it is looked for everywhere.
             classes.Forget(ids.Except(run.Tests.Select(t => t.Id)));
             host.Page.StartCoverage();
-            run = await RunBatchAsync(host, ids, timeout, cancellationToken);
+            run = await RunBatchForTheFirstTimeAsync(host, batch, ids, timeout, cancellationToken);
         }
 
         _options.Timings?.Add("coverage request", run.Elapsed);
@@ -708,7 +717,7 @@ public sealed class MtpTestRunner : ITestRunner
         HostRunResult again;
         try
         {
-            again = await RunBatchAsync(host, ids, timeout, cancellationToken);
+            again = await RunBatchAsync(host, ids, KnownTimeout(run.Elapsed, batch.Length), cancellationToken);
         }
         catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)
         {
@@ -751,6 +760,21 @@ public sealed class MtpTestRunner : ITestRunner
         catch (HostFailedException) when (_memory.LostOne())
         {
             throw new HostKilledException();
+        }
+    }
+
+    /// <summary>As above for tests that never ran before. When they do not end, no run can go on, so the error names them.</summary>
+    private async Task<HostRunResult> RunBatchForTheFirstTimeAsync(TestHost host, DiscoveredTest[] batch, string[] ids, TimeSpan timeout, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await RunBatchAsync(host, ids, timeout, cancellationToken);
+        }
+        catch (HostTimeoutException ex)
+        {
+            string names = string.Join(", ", batch.Take(3).Select(t => t.ReportName)) + (batch.Length > 3 ? $" and {batch.Length - 3} more" : "");
+            throw new HostFailedException(string.Create(System.Globalization.CultureInfo.InvariantCulture,
+                $"Without a mutant, {(batch.Length == 1 ? "this test" : "one of these tests")} did not end within {timeout.TotalSeconds:0} s: {names}. Make it end, or leave it out with --test-filter."), ex);
         }
     }
 
@@ -1084,7 +1108,7 @@ public sealed class MtpTestRunner : ITestRunner
         {
             foreach (TestStage stage in stages)
             {
-                HostRunResult run = await host.RunAsync(stage.TestIds, stopAtFirstFailure: false, _options.CoverageTimeout, cancellationToken);
+                HostRunResult run = await host.RunAsync(stage.TestIds, stopAtFirstFailure: false, KnownTimeout(BaselineOf(stage.TestIds), 1), cancellationToken);
                 failed.UnionWith(run.Tests.Where(t => t.Outcome == TestOutcome.Failed).Select(t => t.Id));
             }
         }, cancellationToken);
@@ -1153,7 +1177,7 @@ public sealed class MtpTestRunner : ITestRunner
     {
         try
         {
-            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: false, _options.CoverageTimeout, cancellationToken);
+            HostRunResult run = await host.RunAsync(testIds, stopAtFirstFailure: false, KnownTimeout(BaselineOf(testIds), 1), cancellationToken);
             return run.Tests.Count == testIds.Length && run.Tests.All(t => t.Outcome is TestOutcome.Passed or TestOutcome.Skipped);
         }
         catch (Exception ex) when (ex is HostTimeoutException or HostFailedException)

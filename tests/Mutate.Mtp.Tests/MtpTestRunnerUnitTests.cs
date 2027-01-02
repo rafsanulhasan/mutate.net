@@ -16,7 +16,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
     private MtpTestRunnerOptions Options(int concurrency = 1, int? maxConcurrency = null, string? filter = null, Func<DiscoveredTest, bool>? leaveOut = null, int? batchSize = null,
         RunTimings? timings = null, List<CoverageProgress>? progress = null, ITestDependencies? fingerprints = null, bool vary = false, TimeSpan? coverageTimeout = null,
-        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null, LoopGuards? guards = null, int mutants = 5) => new()
+        long? seed = null, List<PropertyTestInputsResult>? inputs = null, bool keep = false, string? mutated = null, IReadOnlyList<string>? more = null, Action? onProgress = null, Precompiler? precompiler = null, HostMemory? memory = null, LoopGuards? guards = null, int mutants = 5, TimeSpan? firstRunTimeout = null) => new()
         {
             TestApplicationPath = _output.Application,
             MutatedAssemblyPath = mutated ?? (more is null ? _output.Mutated : null),
@@ -39,6 +39,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
             Dependencies = fingerprints is null ? null : Task.FromResult<ITestDependencies?>(fingerprints),
             HitCountsVary = vary,
             CoverageTimeout = coverageTimeout ?? s_long,
+            FirstRunTimeout = firstRunTimeout ?? s_long,
             PropertySeed = seed,
             PropertyInputsFixed = inputs is null ? null : inputs.Add,
             KeepWorkingDirectory = keep,
@@ -823,6 +824,7 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
 
         Assert.Equal(Math.Max(1, Environment.ProcessorCount / 2), options.Concurrency);
         Assert.Equal(TimeSpan.FromMinutes(2), options.CoverageTimeout);
+        Assert.Equal(TimeSpan.FromMinutes(10), options.FirstRunTimeout);
         Assert.Equal(0, options.PropertySeed);
         Assert.Empty(options.MutatedAssemblyPaths);
         Assert.Throws<ArgumentNullException>(() => new MtpTestRunner(null!));
@@ -1093,6 +1095,45 @@ public sealed class MtpTestRunnerUnitTests : IDisposable
         Assert.Equal([true, false], coverage.Tests.Select(t => t.Repeatable));
         Assert.All(coverage.Tests, t => Assert.True(t.Passed));
         Assert.Empty(coverage.ProcessStateMutantIds);
+    }
+
+    [Theory]
+    [InlineData(1, "Without a mutant, this test did not end within 1 s: a. Make it end, or leave it out with --test-filter.")]
+    [InlineData(5, "Without a mutant, one of these tests did not end within 1 s: a, b, c and 2 more. Make it end, or leave it out with --test-filter.")]
+    public async Task Tests_that_do_not_end_the_first_time_are_named(int tests, string expected)
+    {
+        var platforms = new FakePlatforms([.. "abcde".Take(tests).Select(t => new FakeTest(t.ToString()))])
+        {
+            Configure = h => h.BeforeRun = _ => Task.Delay(Timeout.Infinite, Token),
+        };
+        // The batch of five gets 40 s more than one test.
+        await using MtpTestRunner runner = NewRunner(Options(batchSize: 5, firstRunTimeout: TimeSpan.FromMilliseconds(600) - (TimeSpan.FromSeconds(10) * (tests - 1))), platforms);
+
+        HostFailedException error = await Should.ThrowAsync<HostFailedException>(() => runner.RunCoveragePassAsync(Token));
+
+        Assert.Multiple(
+            () => error.Message.ShouldBe(expected),
+            () => error.InnerException.ShouldBeOfType<HostTimeoutException>());
+    }
+
+    [Fact]
+    public async Task A_slow_test_has_time_to_run_again_without_a_mutant()
+    {
+        // It said that it takes 10 s, more than the usual limit, and the check of its kill takes longer than that limit too.
+        var platforms = new FakePlatforms(FakeTest.Kills("slow", 1) with { Duration = TimeSpan.FromSeconds(10) })
+        {
+            Configure = h => h.BeforeRun = host => host.Runs.Count > 2 && host.ActiveMutant == 0 ? Task.Delay(700, Token) : Task.CompletedTask,
+        };
+        await using MtpTestRunner runner = NewRunner(Options(coverageTimeout: TimeSpan.FromMilliseconds(300)), platforms);
+        await runner.RunCoveragePassAsync(Token);
+
+        MutantRunResult result = await runner.RunMutantAsync(1, ["slow"], s_long, Token);
+        IReadOnlyCollection<int> doubtful = await runner.FindDoubtfulVerdictsAsync(Token);
+
+        Assert.Multiple(
+            () => result.Status.ShouldBe(MutantStatus.Killed),
+            () => doubtful.ShouldBeEmpty(),
+            () => platforms.Hosts.ShouldHaveSingleItem().Runs.Select(r => r.Mutant).ShouldContain(0));
     }
 
     [Theory]
