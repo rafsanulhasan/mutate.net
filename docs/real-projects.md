@@ -10,9 +10,9 @@ Linux, 4 virtual processors, 4 test hosts, .NET 10 target, the code of Preview 9
 | Project | Revision | Loads | Tests found | Mutants | Finishes | Same verdicts twice | Score | Time | CPU time | Memory |
 | --- | --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
 | [Scriban](https://github.com/scriban/scriban) | `f6b75de` | yes | 1,731 | 21,355 | 3 of 3 runs | yes | 66.0% | 27 min 44 s | 5,919 s | 11,589 MB |
-| [YamlDotNet](https://github.com/aaubry/YamlDotNet) | `96e9509` | yes | 2,153 | 10,912 | 3 of 3 runs | no: 1 differ | 66.3% | 33 min 45 s | 7,356 s | 2,504 MB |
+| [YamlDotNet](https://github.com/aaubry/YamlDotNet) | `96e9509` | yes | 2,153 | 10,912 | 3 of 3 runs | yes | 66.3% | 33 min 45 s | 7,356 s | 2,504 MB |
 | [Mapster](https://github.com/MapsterMapper/Mapster) | `cbc1e5f` | yes | 368 | 4,689 | 3 of 3 runs | yes | 66.0% | 25 min 32 s | 5,644 s | 3,710 MB |
-| [Polly](https://github.com/App-vNext/Polly) | `63b0c8b` | yes | 746 | 2,006 | 3 of 3 runs | no: 1 differ | 85.3% | 13 min 57 s | 886 s | 1,846 MB |
+| [Polly](https://github.com/App-vNext/Polly) | `63b0c8b` | yes | 746 | 2,006 | 3 of 3 runs | no: up to 3 differ | 85.3% | 13 min 57 s | 886 s | 1,846 MB |
 | [MoreLINQ](https://github.com/morelinq/MoreLINQ) | `d217ab1` | yes | 2,376 | 4,665 | 3 of 3 runs | yes | 84.0% | 3 min 51 s | 684 s | 3,333 MB |
 
 Windows 11, 8 of 16 logical processors, 8 test hosts, below-normal priority, on a PC that was in use, so take its times as approximate:
@@ -43,7 +43,7 @@ What is left are mutants whose result depends on the timing of threads or on cha
 | Polly | Linux | `ExecutionTrackingComponent.cs:35`, `Interlocked.Decrement` becomes a read and a write | The count is wrong only when two calls end at the same moment. Then a test that waits for the count to reach 0 runs into the time limit |
 
 Two more were races between two threads, and Preview 9 finds them every time now ([how](racing-tests.md)): `ResiliencePipelineRegistry.cs:273` in Polly, where `GetOrAdd` becomes a check and
-an add, and `DefaultObjectPool.cs:74` in YamlDotNet, a pool from which two threads got the same object. They are the two that differ in the table above, which has runs from before that.
+an add, and `DefaultObjectPool.cs:74` in YamlDotNet, a pool from which two threads got the same object.
 
 Mapster had 206 verdicts of 4,689 that differed before four fixes. Its mapping rules live in static settings that its tests change, and that made these kinds of wrong verdicts:
 
