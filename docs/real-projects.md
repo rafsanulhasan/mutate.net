@@ -9,11 +9,11 @@ Linux, 4 virtual processors, 4 test hosts, .NET 10 target, the code of Preview 9
 
 | Project | Revision | Loads | Tests found | Mutants | Finishes | Same verdicts twice | Score | Time | CPU time | Memory |
 | --- | --- | --- | ---: | ---: | --- | --- | ---: | ---: | ---: | ---: |
-| [Scriban](https://github.com/scriban/scriban) | `f6b75de` | yes | 1,731 | 21,355 | 3 of 3 runs | yes | 66.0% | 20 min 11 s | 4,284 s | 10,641 MB |
-| [YamlDotNet](https://github.com/aaubry/YamlDotNet) | `96e9509` | yes | 2,153 | 10,912 | 3 of 3 runs | no: 1 differ | 66.3% | 22 min 42 s | 4,936 s | 2,332 MB |
-| [Mapster](https://github.com/MapsterMapper/Mapster) | `cbc1e5f` | yes | 368 | 4,689 | 3 of 3 runs | yes | 66.0% | 19 min 46 s | 4,368 s | 3,080 MB |
-| [Polly](https://github.com/App-vNext/Polly) | `63b0c8b` | yes | 746 | 2,006 | 3 of 3 runs | no: 1 differ | 85.3% | 13 min 57 s | 587 s | 1,748 MB |
-| [MoreLINQ](https://github.com/morelinq/MoreLINQ) | `d217ab1` | yes | 2,376 | 4,665 | 3 of 3 runs | yes | 84.0% | 2 min 39 s | 453 s | 2,604 MB |
+| [Scriban](https://github.com/scriban/scriban) | `f6b75de` | yes | 1,731 | 21,355 | 3 of 3 runs | yes | 66.0% | 27 min 44 s | 5,919 s | 11,589 MB |
+| [YamlDotNet](https://github.com/aaubry/YamlDotNet) | `96e9509` | yes | 2,153 | 10,912 | 3 of 3 runs | no: 1 differ | 66.3% | 33 min 45 s | 7,356 s | 2,504 MB |
+| [Mapster](https://github.com/MapsterMapper/Mapster) | `cbc1e5f` | yes | 368 | 4,689 | 3 of 3 runs | yes | 66.0% | 25 min 32 s | 5,644 s | 3,710 MB |
+| [Polly](https://github.com/App-vNext/Polly) | `63b0c8b` | yes | 746 | 2,006 | 3 of 3 runs | no: 1 differ | 85.3% | 13 min 57 s | 886 s | 1,846 MB |
+| [MoreLINQ](https://github.com/morelinq/MoreLINQ) | `d217ab1` | yes | 2,376 | 4,665 | 3 of 3 runs | yes | 84.0% | 3 min 51 s | 684 s | 3,333 MB |
 
 Windows 11, 8 of 16 logical processors, 8 test hosts, below-normal priority, on a PC that was in use, so take its times as approximate:
 

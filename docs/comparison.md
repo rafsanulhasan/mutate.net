@@ -175,34 +175,38 @@ preview7 was slower than Mutato 0.9.10 on five of six runs, and preview8 faster 
 ### Three tools on five open source projects
 
 Five real projects at fixed revisions ([which ones, and how to repeat it](real-projects.md)), on the same container as the samples (4 vCPUs, 16 GB), with 4 processes for every tool.
-mutate.net (the final preview9 code) and Mutato 0.9.15 ran three times each, and the times are medians. Stryker.NET 5.2.0 ran once, because it takes the longest, and three times on Polly.
+All runs were made on one day, because the speed of a cloud machine changes from day to day. mutate.net (the final preview9 code) and Mutato 0.9.15 took turns, at least three runs each, and
+the times are medians. Stryker.NET 5.2.0 ran once right after them, because it takes the longest.
 
 | Project | Time, mutate.net | Mutato | Stryker.NET | Mutants, mutate.net | Mutato | Stryker.NET | Score, mutate.net | Mutato | Stryker.NET |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Scriban | 20 min 11 s | 4 min 11 s | 48 min 58 s | 21,286 | 8,923 | 11,949 | 66.0% | 71.4% | 63.7% |
-| YamlDotNet | 22 min 42 s | 9 min 33 s | 43 min 16 s | 10,859 | 4,463 | 5,836 | 66.3% | 70.2% | 65.6% |
-| Mapster | 19 min 46 s | 3 min 32 s | 20 min 45 s | 4,650 | 2,007 | 2,539 | 66.0% | 68.1% | 64.2% |
-| Polly | 13 min 57 s | 55 s | 19 min 50 s* | 1,953 | 484 | 942 | 85.3% | 91.3% | 79.9% |
-| MoreLINQ | 2 min 39 s | 27 s | 4 min 25 s | 4,651 | 1,259 | 2,642 | 84.0% | 84.4% | 80.7% |
+| Scriban | 27 min 44 s | 5 min 21 s | 68 min 18 s | 21,286 | 8,912 | 11,949 | 66.0% | 71.3% | 63.7% |
+| YamlDotNet | 33 min 45 s | 14 min 2 s | 56 min 27 s | 10,859 | 4,470 | 5,836 | 66.3% | 69.8% | 65.7% |
+| Mapster | 25 min 32 s | 4 min 9 s | 29 min 41 s | 4,650 | 2,007 | 2,539 | 66.0% | 68.2% | 64.3% |
+| Polly | 13 min 57 s | 67 s | 16 min 17 s | 1,953 | 482 | 942 | 85.3% | 91.3% | 79.9% |
+| MoreLINQ | 3 min 51 s | 37 s | 5 min 19 s | 4,651 | 1,259 | 2,642 | 84.0% | 84.4% | 80.7% |
 
 | Project | CPU time per mutant, mutate.net | Mutato | Stryker.NET | Peak memory, mutate.net | Mutato | Stryker.NET |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Scriban | 201 ms | 101 ms | 884 ms | 10.7 GB | 12.1 GB | 13.3 GB |
-| YamlDotNet | 455 ms | 318 ms | 1,577 ms | 2.4 GB | 3.5 GB | 7.5 GB |
-| Mapster | 939 ms | 366 ms | 1,753 ms | 3.2 GB | 4.6 GB | 10.9 GB |
-| Polly | 301 ms | 152 ms | 1,364 ms | 1.8 GB | 2.3 GB | 6.5 GB |
-| MoreLINQ | 97 ms | 52 ms | 346 ms | 2.7 GB | 1.7 GB | 5.7 GB |
+| Scriban | 278 ms | 129 ms | 1,250 ms | 11.3 GB | 9.7 GB | 12.6 GB |
+| YamlDotNet | 677 ms | 456 ms | 2,063 ms | 2.4 GB | 3.0 GB | 5.8 GB |
+| Mapster | 1,214 ms | 429 ms | 2,522 ms | 3.6 GB | 3.3 GB | 11.1 GB |
+| Polly | 453 ms | 241 ms | 1,395 ms | 1.8 GB | 2.4 GB | 7.6 GB |
+| MoreLINQ | 147 ms | 78 ms | 419 ms | 3.3 GB | 1.4 GB | 4.7 GB |
 
-- **Mutato is the fastest on all five,** 2.4 to 15 times as fast as mutate.net, with 23 to 43% as many mutants. It also uses 30 to 61% less processor time for each mutant.
-- **mutate.net is faster than Stryker.NET on all five:** 1.05× on Mapster, 1.7× on MoreLINQ, 1.9× on YamlDotNet and 2.4× on Scriban, with 1.8 times as many mutants.
+- **Mutato is the fastest on all five,** 2.4 to 13 times as fast as mutate.net, with 25 to 43% as many mutants. It also uses 33 to 65% less processor time for each mutant.
+- **mutate.net is faster than Stryker.NET on all five:** 1.2× on Mapster and Polly, 1.4× on MoreLINQ, 1.7× on YamlDotNet and 2.5× on Scriban, with about twice as many mutants.
 - **Why mutate.net needs longer than Mutato:** it runs more mutants, sends every request to a separate test process, and gives a mutant a fresh process where the code keeps state between tests. [What was done about it, and what is left](performance.md#large-real-projects).
-- **The verdicts:** between its three runs mutate.net changed 2 of 43,627 verdicts. Mutato changed up to 59 in one project. Stryker.NET's were compared on two projects: 0 changed on Polly and 17 on YamlDotNet (below).
-- **\* Stryker.NET on Polly** ran three times on another machine with nothing beside it, in turns with mutate.net: 912 to 1,446 s (median 1,190 s) against 803 to 957 s (884 s) there. So
-  mutate.net was 1.35× as fast, in every pair of runs, and 2.8× for each mutant that ran. Two settings are needed: the runner for Microsoft.Testing.Platform, which Stryker.NET calls a
-  preview, and `MinVerSkip=true`, because its test processes cannot load Polly with the version that MinVer gives it. Without that, none of its mutants gets a verdict.
-- **Stryker.NET on YamlDotNet, twice on a machine with nothing beside it:** 3,006 and 2,730 s, next to 1,753 s for one run of mutate.net there. That machine is slower than the one of the table,
-  so its times are not in it. Between the two runs 17 of Stryker.NET's 4,702 tested mutants changed between found and survived. Made by hand, all 17 pass the whole test suite, so
-  the "found" verdicts are wrong. mutate.net has 15 of the 17 and reports each as survived.
+- **Polly is mostly waiting.** Many of its mutants hang, and a test process waits up to 10 s for each, so the processor is nearly idle with 4 processes. Without `--concurrency`, mutate.net
+  starts more processes there and takes about half the time. The table has 4 for every tool.
+- **The verdicts:** on Scriban, YamlDotNet, Mapster and MoreLINQ no verdict of mutate.net changed between its three runs, over 41,000 mutants. On Polly up to 3 of 1,953 changed
+  ([why](real-projects.md#verdicts-that-differ)). Mutato's changed on four of the five: up to 137 on YamlDotNet, 18 on Mapster, 10 on Polly and 9 on Scriban. Stryker.NET's were compared on
+  two projects: 0 changed on Polly and 17 on YamlDotNet (below).
+- **Stryker.NET on Polly** needs two settings: the runner for Microsoft.Testing.Platform, which Stryker.NET calls a preview, and `MinVerSkip=true`, because its test processes cannot load
+  Polly with the version that MinVer gives it. Without that, none of its mutants gets a verdict. It also ran three times on another machine, in turns with mutate.net: 912 to 1,446 s
+  (median 1,190 s) against 803 to 957 s (884 s), so mutate.net was 1.35× as fast there.
+- **Stryker.NET on YamlDotNet, twice on another machine:** 3,006 and 2,730 s, next to 1,753 s for one run of mutate.net. Between the two runs 17 of Stryker.NET's 4,702 tested mutants
+  changed between found and survived. Made by hand, all 17 pass the whole test suite, so the "found" verdicts are wrong. mutate.net has 15 of the 17 and reports each as survived.
 
 ### mutate.net on its own code
 
