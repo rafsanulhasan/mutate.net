@@ -159,7 +159,7 @@ What the second looks take on the Calculator, with unit and integration tests on
 | Rust | 17 | 10 s | 18 s |
 | Python | 13 | 12 s | 22 s |
 
-So a small project like this one takes longer than with preview8, which left these mutants out of the score. On the Bank it does not show: only 2 of the 3,477 mutants of `Bank.Application` are stopped by a limit.
+So a small project like this one takes longer than with preview8, which left these mutants out of the score. On the Bank it does not show: only 4 of the 4,652 mutants of the C# Bank are stopped by a limit.
 Python and Rust pay the most for each mutant, because their loops run until the clock stops them. All times next to other tools are in [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
 ## Moving from preview8

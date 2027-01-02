@@ -6,22 +6,22 @@ mutate.net could take from each. Measured on 2026-12-21 with dotnet-mutate 1.0.0
 again with 1.0.0-preview5 on the same machine (rows marked preview5), and with 1.0.0-preview6 on a large
 banking-style solution (2026-12-22, rows marked preview6). On 2026-12-22 a build of 1.0.0-preview7
 was measured next to preview6, Stryker.NET 5.2.0 and StrykerJS 10.2.0 on one machine
-([preview7](#preview7)). On 2026-12-27 the two samples were measured in every language with preview8, next to cargo-mutants, Gremlins and
-mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and F# ones next to Mutato 0.9.10. On 2026-12-26 mutate.net,
+([preview7](#preview7)). On 2027-01-01 and 02 the two samples were measured in every language with preview9, next to cargo-mutants, Gremlins and
+mutmut too, Java, C, C++ and PHP next to PIT, Mull and Infection, and the C# and F# ones next to Mutato 0.9.15. On 2026-12-26 mutate.net,
 Stryker.NET and Mutato ran [on mutate.net's own code](#three-tools-on-mutatenets-own-code). The sample runs: [those are the current numbers](#the-bank-and-the-calculator-current-numbers). The feature table shows what each preview added.
 
 ## Summary
 
-- **Next to Mutato, a new C# and F# tool, mutate.net takes about the same time,** 0.7 to 1.1× its speed on seven runs with Mutato 0.9.15, with 55 to 74% more mutants. preview8 was faster than
-  the older Mutato 0.9.10 on five of six. Mutato is clearly faster on `Bank.Application` with unit tests alone (15.9 s against 22.0 s). See [next to Mutato](#next-to-mutato-a-new-c-and-f-tool).
+- **Next to Mutato, a new C# and F# tool, mutate.net takes about the same time on the Bank with all tests,** 0.96× its speed in C# and 1.03× in F#, with 58 to 81% more mutants. On the Calculator it has 0.81 to 0.95×.
+  Mutato is clearly faster on the Bank's unit tests alone: 38.1 s against 47.8 s in C#, 59.0 s against 91.4 s in F#. See [next to Mutato](#next-to-mutato-a-new-c-and-f-tool).
 - **On mutate.net's own code Mutato was faster on every project:** 180 minutes against 457 for mutate.net and 981 for Stryker.NET on the 16 projects that all three
   could test, with about half as many mutants as mutate.net. mutate.net and Mutato left 0.5% and 0.6% of their mutants, Stryker.NET 10.8%. mutate.net's times are from
   before its newest speed change. See [three tools on mutate.net's own code](#three-tools-on-mutatenets-own-code).
-- **On the two samples it is faster than Stryker.NET, StrykerJS, cargo-mutants, Gremlins, mutmut and Infection:** 12.5× and 10.8× Stryker.NET's speed, 1.1× and 1.2× that of StrykerJS on Vitest (0.7× and 0.8× with preview8),
-  8.8× and 14.7× cargo-mutants, 6.2× and 2.5× Gremlins (which needs a memory limit to finish the Bank), 3.2× and 1.3× mutmut, 1.7× and 2.5× Infection.
-  These are the tools' defaults. Stryker.NET with 4 processes instead of its own 2 is faster: mutate.net then has 7.0× and 6.0× its speed.
-- **Java, C, C++ and PHP are experimental.** mutate.net is level with PIT on the Calculator (0.9×) and 2.0× as fast on the Bank. Mull is faster on the Calculator in C and C++ (mutate.net has 0.4× and 0.5× its speed, with over
-  twice as many mutants). On the Bank mutate.net has 14.4× Mull's speed in C and 1.4× in C++.
+- **On the two samples it is faster than Stryker.NET, StrykerJS, cargo-mutants, Gremlins, mutmut and Infection:** 9.3× and 7.6× Stryker.NET's speed on the Calculator and the Bank, 1.1× on both that of StrykerJS on Vitest (0.7× and 0.8× with preview8),
+  8.7× and 15.1× cargo-mutants, 6.5× and 2.9× Gremlins (which needs a memory limit to finish the Bank), 3.2× and 1.3× mutmut, 1.7× and 2.4× Infection.
+  These are the tools' defaults. With 4 processes for every tool mutate.net has 6.6× and 2.7× Stryker.NET's speed.
+- **Java, C, C++ and PHP are experimental.** mutate.net is level with PIT on the Calculator (1.0×) and 2.0× as fast on the Bank. Mull is faster on the Calculator in C and C++ (mutate.net has 0.3× and 0.5× its speed, with over
+  twice as many mutants). On the Bank mutate.net has 13.7× Mull's speed in C and 1.7× in C++.
 - **mutate.net's own tests kill 99.3% of the mutants of its whole solution:** 24,109 of 24,279 in 12 projects with
   preview7, and 99.5% (40,509 of 40,726 in 20 projects) with the code of preview8 ([self-mutation.md](self-mutation.md)).
 - **Stryker.NET and Mutato are the real competitors for C#.** mutate.net preview7 is 5.3× as fast as
@@ -90,41 +90,40 @@ These points describe the preview3 to preview6 tables. The preview7 table has it
 
 ### The Bank and the Calculator (current numbers)
 
-The two [samples](../samples/README.md) with their unit and integration tests, measured on 2026-12-30 and 31 with a Release build of the final preview9 code,
-all on one cloud container (4 vCPUs, 15 GB). Every time is the median of three runs. Other containers are faster or slower, so compare times only within this table.
+The two [samples](../samples/README.md) with their unit and integration tests, measured on 2027-01-01 and 02 with a Release build of the final preview9 code,
+all on one cloud container (4 vCPUs, 15 GB). Every time is the median of three to seven runs, and the tools took turns. Other containers are faster or slower, so compare times only within this table.
 Mutants is killed + survived + not covered, and the score is killed ÷ mutants. For every tool a timeout and a hit limit count as killed, which is [the rule since preview9](loop-detection.md#the-second-look-killed-survived-or-unconfirmed);
 compile errors and runtime errors are left out. Core time per mutant is wall time × 4 cores ÷ the mutants that ran.
 
 | Sample | Other tool | mutate.net | Other tool's time | Speed | Mutants, mutate.net | Other tool | Score, mutate.net | Other tool | Core time per mutant, mutate.net | Other tool |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Calculator, C# | Stryker.NET 5.2.0 | 20.4 s | 4 min 16 s | **12.5×** | 604 | 371 | 98.2% | 97.6% | 135 ms | 2,758 ms |
-| Calculator, C# | Mutato 0.9.15 | 20.4 s | 20.9 s | **1.0×** | 604 | 348 | 98.2% | 96.8% | 135 ms | 241 ms |
-| Calculator, F# | Mutato 0.9.15 | 23.9 s | 26.9 s | **1.1×** | 508 | 302 | 96.5% | 94.7% | 188 ms | 357 ms |
-| Calculator, TypeScript | StrykerJS 10.2.0 | 33.7 s | 38.6 s | **1.1×** | 721 | 654 | 96.0% | 95.3% | 187 ms | 236 ms |
-| Calculator, Rust | cargo-mutants 27.1.0 | 16.4 s | 2 min 24 s | **8.8×** | 396 | 386 | 97.0% | 96.9% | 167 ms | 1,496 ms |
-| Calculator, Go | Gremlins 0.9.2 | 4.1 s | 25.5 s | **6.2×** | 232 | 227 | 96.1% | 96.0% | 71 ms | 449 ms |
-| Calculator, Python | mutmut 3.10.0 | 20.4 s | 65.7 s | **3.2×** | 806 | 755 | 95.0% | 95.0% | 102 ms | 348 ms |
-| Calculator, Java | PIT 1.24.0 | 21.5 s | 20.2 s | **0.9×** | 313 | 268 | 97.1% | 97.0% | 274 ms | 302 ms |
-| Calculator, C | Mull 0.40.0 | 3.4 s | 1.2 s | **0.4×** | 457 | 214 | 92.1% | 91.6% | 30 ms | 22 ms |
-| Calculator, C++ | Mull 0.40.0 | 33.0 s | 15.2 s | **0.5×** | 385 | 165 | 93.2% | 88.5% | 343 ms | 368 ms |
-| Calculator, PHP | Infection 0.35.16 | 10.4 s | 17.7 s | **1.7×** | 613 | 509 | 94.6% | 95.1% | 68 ms | 139 ms |
-| Bank, C# `Bank.Application` | Stryker.NET 5.2.0 | 94.9 s | 17 min 1 s | **10.8×** | 3,477 | 2,550 | 81.2% | 75.8% | 111 ms | 1,634 ms |
-| Bank, C# `Bank.Application` | Mutato 0.9.15 | 94.9 s | 94.3 s | **1.0×** | 3,477 | 2,042 | 81.2% | 83.7% | 111 ms | 188 ms |
-| Bank, C# `Bank.Domain` | Mutato 0.9.15 | 56.7 s | 50.7 s | **0.9×** | 685 | 441 | 75.0% | 67.3% | 346 ms | 496 ms |
-| Bank, F# `Bank.Application` | Mutato 0.9.15 | 74.7 s | 71.3 s | **1.0×** | 2,939 | 1,869 | 82.0% | 79.3% | 103 ms | 155 ms |
-| Bank, TypeScript React module | StrykerJS 10.2.0 | 2 min 13 s | 2 min 35 s | **1.2×** | 448 | 368 | 86.2% | 88.6% | 1,201 ms | 1,699 ms |
-| Bank, Rust | cargo-mutants 27.1.0 | 68.3 s | 16 min 46 s | **14.7×** | 2,204 | 2,017 | 79.8% | 80.7% | 129 ms | 1,994 ms |
-| Bank, Go | Gremlins 0.9.2 | 59.6 s | 2 min 29 s | **2.5×** | 1,692 | 1,648 | 80.1% | 67.4% | 144 ms | 408 ms |
-| Bank, Python | mutmut 3.10.0 | 4 min 19 s | 5 min 35 s | **1.3×** | 9,176 | 8,247 | 84.9% | 85.5% | 115 ms | 164 ms |
-| Bank, Java | PIT 1.24.0 | 80.4 s | 2 min 37 s | **2.0×** | 2,350 | 1,975 | 82.9% | 84.6% | 144 ms | 333 ms |
-| Bank, C | Mull 0.40.0 | 56.5 s | 13 min 33 s | **14.4×** | 3,474 | 1,739 | 78.3% | 80.1% | 69 ms | 1,870 ms |
-| Bank, C++ | Mull 0.40.0 | 5 min 48 s | 7 min 57 s | **1.4×** | 2,511 | 689 | 80.2% | 82.9% | 583 ms | 2,767 ms |
-| Bank, PHP | Infection 0.35.16 | 95.8 s | 4 min 2 s | **2.5×** | 4,760 | 3,836 | 78.2% | 81.0% | 84 ms | 252 ms |
+| Calculator, C# | Stryker.NET 5.2.0 | 28.6 s | 4 min 27 s | **9.3×** | 604 | 371 | 98.2% | 97.6% | 189 ms | 2,878 ms |
+| Calculator, C# | Mutato 0.9.15 | 28.6 s | 23.2 s | **0.8×** | 604 | 348 | 98.2% | 96.8% | 189 ms | 267 ms |
+| Calculator, F# | Mutato 0.9.15 | 33.7 s | 32.0 s | **0.9×** | 508 | 302 | 96.5% | 94.7% | 266 ms | 424 ms |
+| Calculator, TypeScript | StrykerJS 10.2.0 | 41.7 s | 46.4 s | **1.1×** | 721 | 654 | 96.0% | 95.3% | 232 ms | 284 ms |
+| Calculator, Rust | cargo-mutants 27.1.0 | 17.1 s | 2 min 29 s | **8.7×** | 396 | 386 | 97.0% | 96.9% | 173 ms | 1,548 ms |
+| Calculator, Go | Gremlins 0.9.2 | 4.3 s | 27.9 s | **6.5×** | 232 | 227 | 96.1% | 96.0% | 74 ms | 492 ms |
+| Calculator, Python | mutmut 3.10.0 | 20.8 s | 66.0 s | **3.2×** | 806 | 755 | 95.0% | 95.0% | 104 ms | 350 ms |
+| Calculator, Java | PIT 1.24.0 | 23.0 s | 23.6 s | **1.0×** | 313 | 268 | 97.1% | 97.0% | 293 ms | 353 ms |
+| Calculator, C | Mull 0.40.0 | 3.7 s | 1.3 s | **0.3×** | 457 | 214 | 92.1% | 91.6% | 33 ms | 24 ms |
+| Calculator, C++ | Mull 0.40.0 | 37.1 s | 17.4 s | **0.5×** | 385 | 165 | 93.2% | 88.5% | 386 ms | 422 ms |
+| Calculator, PHP | Infection 0.35.16 | 11.5 s | 19.0 s | **1.7×** | 613 | 509 | 94.6% | 95.1% | 75 ms | 149 ms |
+| Bank, C# | Stryker.NET 5.2.0 | 4 min 14 s | 32 min 6 s | **7.6×** | 4,652 | 3,164 | 79.8% | 76.4% | 224 ms | 2,524 ms |
+| Bank, C# | Mutato 0.9.15 | 4 min 14 s | 4 min 4 s | **1.0×** | 4,652 | 2,564 | 79.8% | 80.0% | 224 ms | 393 ms |
+| Bank, F# | Mutato 0.9.15 | 2 min 38 s | 2 min 42 s | **1.0×** | 3,735 | 2,370 | 79.8% | 75.0% | 175 ms | 283 ms |
+| Bank, TypeScript React module | StrykerJS 10.2.0 | 2 min 41 s | 3 min 3 s | **1.1×** | 448 | 368 | 86.2% | 88.6% | 1,453 ms | 2,012 ms |
+| Bank, Rust | cargo-mutants 27.1.0 | 71.6 s | 18 min 5 s | **15.1×** | 2,204 | 2,017 | 79.8% | 80.7% | 135 ms | 2,152 ms |
+| Bank, Go | Gremlins 0.9.2 | 61.5 s | 2 min 58 s | **2.9×** | 1,692 | 1,648 | 80.1% | 67.4% | 149 ms | 487 ms |
+| Bank, Python | mutmut 3.10.0 | 4 min 28 s | 5 min 59 s | **1.3×** | 9,176 | 8,247 | 84.9% | 85.5% | 119 ms | 176 ms |
+| Bank, Java | PIT 1.24.0 | 84.0 s | 2 min 50 s | **2.0×** | 2,350 | 1,975 | 82.9% | 84.6% | 150 ms | 361 ms |
+| Bank, C | Mull 0.40.0 | 60.3 s | 13 min 46 s | **13.7×** | 3,474 | 1,739 | 78.3% | 80.2% | 74 ms | 1,900 ms |
+| Bank, C++ | Mull 0.40.0 | 5 min 29 s | 9 min 5 s | **1.7×** | 2,511 | 689 | 80.2% | 82.9% | 552 ms | 3,163 ms |
+| Bank, PHP | Infection 0.35.16 | 1 min 49 s | 4 min 16 s | **2.4×** | 4,760 | 3,836 | 78.2% | 81.0% | 95 ms | 267 ms |
 
 cargo-mutants reports no uncovered mutants: they count as survived there. Mull and Infection leave out mutants on lines that no test
 reaches, so their mutants and scores are about tested code only. Counted that way, mutate.net scores 82.9% on the Bank in C, 84.3% in C++ and 81.4% in PHP. Gremlins ran the Bank with `--test-memory-limit 1G`.
 
-mutate.net is faster than the established tool of each language here, except Mull on the C and C++ Calculator and PIT on the Java Calculator, where it is level.
+mutate.net is faster than the established tool of each language here, except Mull on the C and C++ Calculator. It is level with PIT on the Java Calculator and with Mutato on the Bank, and a little slower than Mutato on the Calculator.
 Killed and survived counts, ranges, CPU, memory, F#, Angular, Blazor and every test framework are in
 [benchmarks.md](benchmarks.md#the-two-samples-in-every-language).
 
@@ -153,23 +152,23 @@ So a score of one tool says nothing next to a score of the other. Compare a proj
 
 ### Next to Mutato, a new C# and F# tool
 
-Mutato 0.9.15 from NuGet and the final preview9 code, on 2026-12-31 on the same container as the table above: medians of 3 runs. Both tools compile the
+Mutato 0.9.15 from NuGet and the final preview9 code, on 2027-01-01 and 02 on the same container as the table above: medians of 3 to 7 runs, the two tools in turns. Both tools compile the
 tests ahead of time; a repeat run finds that done. CPU, memory, ranges and method are in [benchmarks.md](benchmarks.md#next-to-mutato).
 
 | Project and tests | mutate.net | Mutato | mutate.net's speed | Repeat run, mutate.net | Mutato | mutate.net's speed | Mutants, mutate.net | Mutato | Score, mutate.net | Mutato |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Calculator, C#, unit | 17.4 s | 18.0 s | **1.04×** | 15.4 s | 15.2 s | **0.99×** | 604 | 348 | 87.7% | 85.9% |
-| Calculator, C#, unit and integration | 20.4 s | 20.9 s | **1.02×** | 20.2 s | 18.5 s | **0.91×** | 604 | 348 | 98.2% | 96.8% |
-| Calculator, F#, unit and integration | 23.9 s | 26.9 s | **1.13×** | 20.8 s | 24.9 s | **1.19×** | 508 | 302 | 96.5% | 94.7% |
-| `Bank.Application`, C#, unit | 22.0 s | 15.9 s | **0.72×** | 17.3 s | 13.4 s | **0.78×** | 3,477 | 2,042 | 33.9% | 38.6% |
-| `Bank.Application`, C#, unit and integration | 94.9 s | 94.3 s | **0.99×** | 91.3 s | 1 min 59 s | **1.30×** | 3,477 | 2,042 | 81.2% | 83.7% |
-| `Bank.Application`, F#, unit and integration | 74.7 s | 71.3 s | **0.95×** | 74.0 s | 68.3 s | **0.92×** | 2,939 | 1,869 | 82.0% | 79.3% |
-| `Bank.Domain`, C#, unit and integration | 56.7 s | 50.7 s | **0.89×** | 52.6 s | 51.1 s | **0.97×** | 685 | 441 | 75.0% | 67.3% |
+| Calculator, C#, unit | 20.8 s | 19.0 s | **0.91×** | 15.9 s | 15.8 s | **0.99×** | 604 | 348 | 87.7% | 85.9% |
+| Calculator, C#, unit and integration | 28.6 s | 23.2 s | **0.81×** | 19.7 s | 20.8 s | **1.06×** | 604 | 348 | 98.2% | 96.8% |
+| Calculator, F#, unit and integration | 33.7 s | 32.0 s | **0.95×** | 19.5 s | 25.8 s | **1.32×** | 508 | 302 | 96.5% | 94.7% |
+| Bank, C#, unit | 47.8 s | 38.1 s | **0.80×** | 36.8 s | 31.7 s | **0.86×** | 4,162 | 2,483 | 39.9% | 41.6% |
+| Bank, C#, unit and integration | 4 min 14 s | 4 min 4 s | **0.96×** | 3 min 50 s | 4 min 1 s | **1.05×** | 4,652 | 2,564 | 79.8% | 80.0% |
+| Bank, F#, unit | 91.4 s | 59.0 s | **0.65×** | 63.4 s | 43.6 s | **0.69×** | 3,689 | 2,348 | 47.2% | 38.5% |
+| Bank, F#, unit and integration | 2 min 38 s | 2 min 42 s | **1.03×** | 2 min 7 s | 2 min 15 s | **1.07×** | 3,735 | 2,370 | 79.8% | 75.0% |
 
-**The two take about the same time on six of the seven first runs, and mutate.net tests 55 to 74% more mutants in it.** Mutato is clearly faster on `Bank.Application` with unit tests alone.
-mutate.net uses 1.4 to 2.5 times the processor time, because it runs up to three test processes per core while cores are idle; Mutato runs 3 in all.
-With 4 processes for every tool, mutate.net and Mutato are level on the C# Calculator (19.1 s and 18.4 s), and Mutato is twice as fast on `Bank.Application` with all tests (97.9 s against 3 min 15 s), where mutate.net
-gains most from processes beyond the number of cores. Stryker.NET, which starts 2 by itself on this machine, takes 2 min 24 s and 9 min 28 s with 4: then mutate.net is 7.5× and 2.9× as fast.
+**With all tests the two take about the same time on the Bank, and mutate.net tests 58 to 81% more mutants in it.** On the Calculator a first run of mutate.net takes 5 to 23% longer, and a repeat run takes the same time or less.
+Mutato is clearly faster on the unit tests of the Bank alone. mutate.net uses 1.5 to 2.3 times the processor time, because it runs up to three test processes per core while cores are idle; Mutato runs 3 in all.
+With 4 processes for every tool, mutate.net and Mutato are close on the C# Calculator (23.1 s and 21.3 s), and Mutato is 1.7× as fast on the Bank with all tests (3 min 39 s against 6 min 14 s), where mutate.net
+gains most from processes beyond the number of cores. Stryker.NET, which starts 2 by itself on this machine, takes 2 min 33 s and 16 min 38 s with 4: then mutate.net is 6.6× and 2.7× as fast.
 
 preview7 was slower than Mutato 0.9.10 on five of six runs, and preview8 faster on five of six. What changed is in [performance.md](performance.md#what-mutato-shows).
 
