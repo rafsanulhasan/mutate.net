@@ -63,7 +63,22 @@ public sealed class MtpHostTests : IDisposable
     [Fact]
     public void An_application_is_started_without_reports_and_without_leftovers_of_this_process()
     {
-        Microsoft.Testing.Platform.ServerMode.Client.MtpServerClientOptions options = MtpHost.ServerOptions("page.ctl");
+        // mutate.net starts the hosts of its own tests with these two already set, and then ServerOptions leaves them alone.
+        string[] limits = ["DOTNET_GCgen0size", "DOTNET_Thread_DefaultStackSize"];
+        string?[] before = [.. limits.Select(Environment.GetEnvironmentVariable)];
+        Microsoft.Testing.Platform.ServerMode.Client.MtpServerClientOptions options;
+        try
+        {
+            Array.ForEach(limits, name => Environment.SetEnvironmentVariable(name, null));
+            options = MtpHost.ServerOptions("page.ctl");
+        }
+        finally
+        {
+            for (int i = 0; i < limits.Length; i++)
+            {
+                Environment.SetEnvironmentVariable(limits[i], before[i]);
+            }
+        }
 
         Assert.Equal("mutate.net", options.ClientName);
         Assert.Equal(TimeSpan.FromSeconds(60), options.ConnectionTimeout);
