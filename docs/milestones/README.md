@@ -363,10 +363,10 @@ Where it stands:
 | Real projects: verdicts | Five open-source projects showed faults that the samples did not: wrong kills, crashes, endless waits, full memory. [What they found](../real-projects.md#what-they-found) is fixed. The last runs showed three more: a crash that hid a kill, a kill by what an earlier test had left behind, and mutants of generated code that changed from run to run. | done ([PR 158](https://github.com/rafsanulhasan/mutate.net/pull/158) to [177](https://github.com/rafsanulhasan/mutate.net/pull/177)) |
 | Mutants that depend on threads | One mutant each in Polly and YamlDotNet changed its verdict from run to run. C# and F# now [find both every time](../racing-tests.md). | done ([PR 180](https://github.com/rafsanulhasan/mutate.net/pull/180)) |
 | Mutants that never end | A memory limit, a larger stack, and shorter waits: [what Preview 9 made better](../loop-detection.md#what-preview-9-made-better). | done |
-| Samples | Every tool three times on the Calculator and the Bank, [in every language](../benchmarks.md#the-two-samples-in-every-language). | done ([PR 169](https://github.com/rafsanulhasan/mutate.net/pull/169)), and mutate.net again with the final code |
+| Samples | Every tool three times on the Calculator and the Bank, [in every language](../benchmarks.md#the-two-samples-in-every-language). | done ([PR 169](https://github.com/rafsanulhasan/mutate.net/pull/169)), and all of them again with the final code |
 | Speed on large projects | Mutato was 6 to 27 times as fast on the five projects. On the same machine and day they went from 5 to 38 min down to 3 to 23 min, and Mutato is now 2.4 to 13 times as fast; [what changed](../performance.md#large-real-projects). | done ([PR 171](https://github.com/rafsanulhasan/mutate.net/pull/171), [173](https://github.com/rafsanulhasan/mutate.net/pull/173)) |
 | Real projects: times | mutate.net, Mutato and Stryker.NET [on the five projects](../comparison.md#three-tools-on-five-open-source-projects), with the final code. | done on Linux; Windows in progress |
-| All of mutate.net with three tools | Every project of mutate.net on Windows. | in progress |
+| All of mutate.net with three tools | Every project of mutate.net, on Linux and Windows. | in progress |
 | Installing | Installing, upgrading and removing on Linux and Windows: [what was tested](../installation.md#what-was-tested). | done |
 
 Done when:

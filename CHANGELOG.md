@@ -62,8 +62,8 @@ its own notes in [docs/release-notes](docs/release-notes).
   [docs/performance.md](docs/performance.md#the-coverage-fixes-of-preview-9).
 - C# and F# runs on large projects take less time: the mutated assembly runs optimized although the project was built as Debug, NUnit looks only for the tests a mutant needs, up to
   5,000 tests have coverage of their own, and a mutant that hangs waits 10 s instead of 30 s where tests start threads. A mutant in code that fills a cache runs only the tests
-  that can reach it, not every test. MoreLINQ takes 160 s instead of 315 s, Polly 13 min instead of 22 to 26, YamlDotNet 26 instead of 37,
-  Scriban 22 instead of 35 to 38 and Mapster 21 instead of 26 to 30. See [docs/performance.md](docs/performance.md#large-real-projects).
+  that can reach it, not every test. On the same machine and day MoreLINQ took 2 min 39 s instead of about 5 min,
+  Polly 14 min instead of 22 to 26, YamlDotNet 23 instead of 37, Scriban 20 instead of 35 to 38 and Mapster 20 instead of 26 to 30. See [docs/performance.md](docs/performance.md#large-real-projects).
 - PHP runs take less time, processor time and memory: one PHPUnit process that has loaded everything makes a copy of itself for each mutant, instead of several that each load
   everything. See [docs/php.md](docs/php.md#speed).
 - PHP: a mutant that makes the tests take more than twice their usual memory, and more than 16 MB, is stopped and reported as a hit limit.
