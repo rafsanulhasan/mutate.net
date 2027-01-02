@@ -269,8 +269,8 @@ Draft: what says "open" comes with the last runs.
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `Mutate.CSharp` | open |  |  | open |  |  | open |  |  |
 | `Mutate.Cli` | open |  |  | open |  |  | open |  |  |
-| `Mutate.Mtp` | open |  |  | open |  |  | open |  |  |
-| `Mutate.FSharp` | 26 min 40 s | 98.0% of 4,423 | 90 min, 3.8 GB | 21 min 58 s | 98.1% of 2,375 | 82 min, 3.5 GB | open |  |  |
+| `Mutate.Mtp` | no result |  |  | 16 min 4 s | 84.0% of 2,925 | 45 min, 10.2 GB | open |  |  |
+| `Mutate.FSharp` | 26 min 40 s | 98.0% of 4,423 | 90 min, 3.8 GB | 21 min 58 s | 98.1% of 2,375 | 82 min, 3.5 GB | 1 h 44 min | 64.5% of 3,032 | 390 min, 4.4 GB |
 | `Mutate.Core` | 10 min 26 s | 89.4% of 9,957 | 24 min, 1.9 GB | 10 min 41 s | 89.0% of 4,944 | 40 min, 2.2 GB | 37 min 44 s | 85.4% of 6,278 | 132 min, 6.8 GB |
 | `Mutate.Dashboard` | 42 min 14 s | 98.3% of 2,637 | 130 min, 4.1 GB | 23 min 45 s | 97.9% of 1,333 | 80 min, 3.9 GB | 1 h 55 min | 97.4% of 1,788 | 304 min, 10.1 GB |
 | `Mutate.JavaScript` | 32 min 31 s | 98.8% of 598 | 109 min, 3.8 GB | 6 min 35 s | 98.2% of 280 | 19 min, 2.3 GB | no result |  |  |

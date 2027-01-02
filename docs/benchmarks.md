@@ -260,9 +260,9 @@ Both tools compile the test assemblies to machine code and keep them for the nex
 | Calculator, C#, unit and integration | **mutate.net** | 28.6 s | 23.1 s | 69 s | 1.35 GB | 153 ms |
 | Calculator, C#, unit and integration | Mutato 0.9.15 | 23.2 s | 21.3 s | 44 s | 0.95 GB | 245 ms |
 | Calculator, C#, unit and integration | Stryker.NET 5.2.0 | 4 min 27 s | 2 min 33 s | 549 s | 3.19 GB | 1,652 ms |
-| Bank, C#, unit and integration | **mutate.net** | 4 min 14 s | 6 min 14 s | 654 s | 3.33 GB | 329 ms |
-| Bank, C#, unit and integration | Mutato 0.9.15 | 4 min 4 s | 3 min 39 s | 459 s | 2.02 GB | 353 ms |
-| Bank, C#, unit and integration | Stryker.NET 5.2.0 | 32 min 6 s | 16 min 38 s | 1714 s | 6.46 GB | 1,309 ms |
+| Bank, C#, unit and integration | **mutate.net** | 4 min 14 s | 6 min 12 s | 642 s | 3.33 GB | 327 ms |
+| Bank, C#, unit and integration | Mutato 0.9.15 | 4 min 4 s | 3 min 39 s | 454 s | 2.02 GB | 353 ms |
+| Bank, C#, unit and integration | Stryker.NET 5.2.0 | 32 min 6 s | 16 min 33 s | 1697 s | 6.44 GB | 1,301 ms |
 
 - **"Its own choice" ran some hours earlier, when the cloud machine was slower,** so compare the tools within a column.
 - **On the C# Calculator mutate.net and Mutato stay close:** 23.1 s and 21.3 s.
@@ -316,16 +316,16 @@ their 420 mutants are left out here, so that the same code is compared.
 
 | Language | Calculator | Next to C# | Bank | Next to C# |
 | --- | ---: | ---: | ---: | ---: |
-| C# | 604 | 100% | 4,232 | 100% |
-| F# | 508 | 84% | 3,735 | 88% |
+| C# | 604 | 100% | 4,652 | 100% |
+| F# | 508 | 84% | 3,735 | 80% |
 | TypeScript | 721 | 119% |  |  |
-| Rust | 396 | 66% | 2,204 | 52% |
-| Go | 232 | 38% | 1,692 | 40% |
-| Python | 806 | 133% | 9,176 | 217% |
-| Java | 313 | 52% | 2,350 | 56% |
-| C | 457 | 76% | 3,474 | 82% |
-| C++ | 385 | 64% | 2,511 | 59% |
-| PHP | 613 | 101% | 4,760 | 112% |
+| Rust | 396 | 66% | 2,204 | 47% |
+| Go | 232 | 38% | 1,692 | 36% |
+| Python | 806 | 133% | 9,176 | 197% |
+| Java | 313 | 52% | 2,350 | 51% |
+| C | 457 | 76% | 3,474 | 75% |
+| C++ | 385 | 64% | 2,511 | 54% |
+| PHP | 613 | 101% | 4,760 | 102% |
 
 - **The changes that every language has come out alike.** Mutants of the Bank by kind, with the same rules in each port:
 
