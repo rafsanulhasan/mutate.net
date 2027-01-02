@@ -243,7 +243,7 @@ on a PC in normal use, so the times are approximate. Draft: what says "open" com
 | `Mutate.Core` | open |  |  | 8 min 28 s | 89.0% of 4,925 | 49 min, 2.8 GB | 29 min 17 s | 88.6% of 6,287 | 168 min, 6.2 GB |
 | `Mutate.Dashboard` | open |  |  | 25 min 30 s | 97.8% of 1,290 | 147 min, 7.4 GB | 1 h 38 min | 97.0% of 1,788 | 511 min, 12.8 GB |
 | `Mutate.JavaScript` | open |  |  | 8 min 48 s | 98.2% of 271 | 35 min, 3.1 GB | open |  |  |
-| `Mutate.Dashboard.Client` | open |  |  | 9 min 56 s | 100.0% of 159 | 42 min, 6.5 GB | cannot analyze it |  |  |
+| `Mutate.Dashboard.Client` | open |  |  | 9 min 56 s | 100.0% of 159 | 42 min, 6.5 GB | cannot compile its changes |  |  |
 | `Mutate.Java` | open |  |  | 5 min 30 s | 99.1% of 548 | 23 min, 2.7 GB | 22 min 9 s | 98.5% of 654 | 106 min, 3.1 GB |
 | `Mutate.Cpp` | open |  |  | 7 min 35 s | 98.8% of 480 | 33 min, 2.8 GB | 39 min 20 s | 99.2% of 622 | 194 min, 3.1 GB |
 | `Mutate.Python` | open |  |  | 7 min 22 s | 100.0% of 352 | 17 min, 2.6 GB | 29 min 7 s | 97.7% of 440 | 88 min, 2.1 GB |
@@ -251,7 +251,7 @@ on a PC in normal use, so the times are approximate. Draft: what says "open" com
 | `Mutate.Rust` | open |  |  | 3 min 18 s | 99.7% of 331 | 12 min, 2.4 GB | 22 min 19 s | 100.0% of 420 | 110 min, 3.1 GB |
 | `Mutate.Php` | open |  |  | 4 min 28 s | 95.7% of 278 | 16 min, 2.8 GB | 14 min 7 s | 88.7% of 372 | 54 min, 3.0 GB |
 | `Mutate.Compiled` | open |  |  | 6 min 21 s | 94.6% of 168 | 28 min, 4.4 GB | 10 min 34 s | 89.1% of 238 | 40 min, 3.3 GB |
-| `Mutate.Assembly` | open |  |  | 1 min 42 s | 99.8% of 1,122 | 9 min, 2.8 GB | cannot analyze it |  |  |
+| `Mutate.Assembly` | open |  |  | 1 min 42 s | 99.8% of 1,122 | 9 min, 2.8 GB | 3 min 37 s | 94.9% of 1,576 | 23 min, 7.1 GB |
 | `Mutate.Runtime` | open |  |  | finds no mutants |  |  | 26 min 5 s | 94.7% of 319 | 117 min, 9.1 GB |
 | `Mutate.Tool` | open |  |  | no test reaches a mutant |  |  | 52 min 20 s | 100.0% of 11 | 292 min, 11.5 GB |
 | `Mutate.Tree` | open |  |  | 63 s | 97.9% of 192 | 4 min, 2.6 GB | 88 s | 97.0% of 303 | 6 min, 2.0 GB |
@@ -261,6 +261,8 @@ on a PC in normal use, so the times are approximate. Draft: what says "open" com
 - **The score** is killed mutants, timeouts included, of all mutants with a verdict. Compile errors and what a tool leaves out are not in the number.
 - **Mutato leaves kills out that it could not confirm:** 2,047 of 4,596 in `Mutate.CSharp`, 368 of 2,378 in `Mutate.FSharp` and 177 of 2,977 in `Mutate.Mtp`.
 - **Stryker.NET's 62% in `Mutate.FSharp`** comes from static code: 1,081 of its 1,129 survivors are there. Without them it is about 96%.
+- **Two projects needed a changed test project for Stryker.NET.** It finds a project only when the test project refers to it directly. With such a reference `Mutate.Assembly` works, and all
+  three tools ran with it. `Mutate.Dashboard.Client`, a Blazor WebAssembly app, still has no result: Stryker.NET cannot compile its changed version (CS8805).
 
 **Linux, Preview 9.** The same projects, commit and tests on a cloud container with 4 processors, 4 processes at once and nothing else running.
 Draft: what says "open" comes with the last runs.
