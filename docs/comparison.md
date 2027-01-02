@@ -273,7 +273,7 @@ Draft: what says "open" comes with the last runs.
 
 | Project | mutate.net: time | Score | CPU time and memory | Mutato: time | Score | CPU time and memory | Stryker.NET: time | Score | CPU time and memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Mutate.CSharp` | 2 h 19 min | 95.8% of 8,946 | 510 min, 5.0 GB | 2 h 54 min | 97.4% of 4,576 | 669 min, 12.8 GB | open |  |  |
+| `Mutate.CSharp` | 2 h 19 min | 95.8% of 8,946 | 510 min, 5.0 GB | 2 h 54 min | 97.4% of 4,576 | 669 min, 12.8 GB | no result |  |  |
 | `Mutate.Cli` | open |  |  | open |  |  | open |  |  |
 | `Mutate.Mtp` | 59 min 16 s | 84.2% of 5,940 | 124 min, 11.0 GB | 16 min 4 s | 84.0% of 2,925 | 45 min, 10.2 GB | 2 h 34 min | 83.4% of 3,603 | 481 min, 13.2 GB |
 | `Mutate.FSharp` | 26 min 40 s | 98.0% of 4,423 | 90 min, 3.8 GB | 21 min 58 s | 98.1% of 2,375 | 82 min, 3.5 GB | 1 h 44 min | 64.5% of 3,032 | 390 min, 4.4 GB |
@@ -294,6 +294,9 @@ Draft: what says "open" comes with the last runs.
 | `Mutate.Tree` | 1 min 56 s | 99.8% of 434 | 4 min, 1.6 GB | 75 s | 99.5% of 192 | 2 min, 1.3 GB | 90 s | 99.0% of 303 | 4 min, 1.7 GB |
 | `Mutate.Site` | 31 s | 100.0% of 769 | 1 min, 1.0 GB | 17 s | 100.0% of 446 | 1 min, 0.9 GB | 89 s | 99.6% of 544 | 5 min, 1.8 GB |
 | `Mutate.Testing` | 29 s | 95.5% of 22 | 0 min, 0.5 GB | 8 s | 77.8% of 9 | 0 min, 0.4 GB | 26 s | 90.9% of 11 | 1 min, 0.5 GB |
+
+- **Stryker.NET ran out of memory on two projects here.** On `Mutate.CSharp` the system ended it after 1 h 42 min and on `Mutate.JavaScript` after 57 min, without a report: the machine has 16 GB.
+  On Windows, with 80 GB, it finished `Mutate.CSharp` and needed 47.4 GB. mutate.net and Mutato finished both projects here.
 
 **Linux and Windows, Preview 8.** mutate.net, Stryker.NET 5.2.0 and Mutato 0.9.10 on the same commit of mutate.net (`1dda211`, 2026-12-26), with the same tests: one run per tool
 and project. The 16 projects that all three could test:
