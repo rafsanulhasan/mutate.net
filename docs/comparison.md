@@ -246,7 +246,7 @@ on a PC in normal use, so the times are approximate. Draft: what says "open" com
 | `Mutate.FSharp` | open |  |  | 30 min 36 s | 98.0% of 2,010 | 184 min, 6.2 GB | 2 h 44 min | 62.0% of 3,035 | 925 min, 8.4 GB |
 | `Mutate.Core` | open |  |  | 8 min 28 s | 89.0% of 4,925 | 49 min, 2.8 GB | 29 min 17 s | 88.6% of 6,287 | 168 min, 6.2 GB |
 | `Mutate.Dashboard` | open |  |  | 25 min 30 s | 97.8% of 1,290 | 147 min, 7.4 GB | 1 h 38 min | 97.0% of 1,788 | 511 min, 12.8 GB |
-| `Mutate.JavaScript` | open |  |  | 8 min 48 s | 98.2% of 271 | 35 min, 3.1 GB | open |  |  |
+| `Mutate.JavaScript` | open |  |  | 8 min 48 s | 98.2% of 271 | 35 min, 3.1 GB | 1 h 34 min | 98.5% of 388 | 673 min, 39.0 GB |
 | `Mutate.Dashboard.Client` | open |  |  | 8 min 36 s | 100.0% of 159 | 39 min, 6.5 GB | cannot compile its changes |  |  |
 | `Mutate.Java` | open |  |  | 5 min 30 s | 99.1% of 548 | 23 min, 2.7 GB | 22 min 9 s | 98.5% of 654 | 106 min, 3.1 GB |
 | `Mutate.Cpp` | open |  |  | 7 min 35 s | 98.8% of 480 | 33 min, 2.8 GB | 39 min 20 s | 99.2% of 622 | 194 min, 3.1 GB |
@@ -296,7 +296,7 @@ Draft: what says "open" comes with the last runs.
 | `Mutate.Testing` | 29 s | 95.5% of 22 | 0 min, 0.5 GB | 8 s | 77.8% of 9 | 0 min, 0.4 GB | 26 s | 90.9% of 11 | 1 min, 0.5 GB |
 
 - **Stryker.NET ran out of memory on two projects here.** On `Mutate.CSharp` the system ended it after 1 h 42 min and on `Mutate.JavaScript` after 57 min, without a report: the machine has 16 GB.
-  On Windows, with 80 GB, it finished `Mutate.CSharp` and needed 47.4 GB. mutate.net and Mutato finished both projects here.
+  On Windows, with 80 GB, it finished both and needed 47.4 and 39 GB. mutate.net and Mutato finished both projects here.
 
 **Linux and Windows, Preview 8.** mutate.net, Stryker.NET 5.2.0 and Mutato 0.9.10 on the same commit of mutate.net (`1dda211`, 2026-12-26), with the same tests: one run per tool
 and project. The 16 projects that all three could test:
