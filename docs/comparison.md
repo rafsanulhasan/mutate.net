@@ -236,8 +236,8 @@ on a PC in normal use, so the times are approximate. Draft: what says "open" com
 
 | Project | mutate.net: time | Score | CPU time and memory | Mutato: time | Score | CPU time and memory | Stryker.NET: time | Score | CPU time and memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Mutate.CSharp` | open |  |  | 2 h 14 min | 97.5% of 2,549 | 894 min, 6.2 GB | open |  |  |
-| `Mutate.Cli` | open |  |  | open |  |  | open |  |  |
+| `Mutate.CSharp` | open |  |  | 2 h 14 min | 97.5% of 2,549 | 894 min, 6.2 GB | 12 h 56 min | 75.6% of 5,590 | 5,234 min, 47.4 GB |
+| `Mutate.Cli` | open |  |  | 8 h 38 min | 96.5% of 3,735 | 3,104 min, 9.2 GB | open |  |  |
 | `Mutate.Mtp` | open |  |  | 23 min 49 s | 85.1% of 2,800 | 128 min, 5.0 GB | 1 h 46 min | 81.3% of 3,613 | 557 min, 28.7 GB |
 | `Mutate.FSharp` | open |  |  | 30 min 36 s | 98.0% of 2,010 | 184 min, 6.2 GB | 2 h 44 min | 62.0% of 3,035 | 925 min, 8.4 GB |
 | `Mutate.Core` | open |  |  | 8 min 28 s | 89.0% of 4,925 | 49 min, 2.8 GB | 29 min 17 s | 88.6% of 6,287 | 168 min, 6.2 GB |
