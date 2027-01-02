@@ -269,7 +269,7 @@ Draft: what says "open" comes with the last runs.
 
 | Project | mutate.net: time | Score | CPU time and memory | Mutato: time | Score | CPU time and memory | Stryker.NET: time | Score | CPU time and memory |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `Mutate.CSharp` | 2 h 19 min | 95.8% of 8,946 | 510 min, 5.0 GB | open |  |  | open |  |  |
+| `Mutate.CSharp` | 2 h 19 min | 95.8% of 8,946 | 510 min, 5.0 GB | 2 h 54 min | 97.4% of 4,576 | 669 min, 12.8 GB | open |  |  |
 | `Mutate.Cli` | open |  |  | open |  |  | open |  |  |
 | `Mutate.Mtp` | 59 min 16 s | 84.2% of 5,940 | 124 min, 11.0 GB | 16 min 4 s | 84.0% of 2,925 | 45 min, 10.2 GB | 2 h 34 min | 83.4% of 3,603 | 481 min, 13.2 GB |
 | `Mutate.FSharp` | 26 min 40 s | 98.0% of 4,423 | 90 min, 3.8 GB | 21 min 58 s | 98.1% of 2,375 | 82 min, 3.5 GB | 1 h 44 min | 64.5% of 3,032 | 390 min, 4.4 GB |
